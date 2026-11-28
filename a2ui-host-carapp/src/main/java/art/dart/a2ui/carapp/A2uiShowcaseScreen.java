@@ -371,12 +371,14 @@ public final class A2uiShowcaseScreen extends Screen {
             return null;
         }
         A2uiComponent pruned = A2uiPruner.prune(surface.project(DemoTrace.ROOT_ID), allowed);
+        // One snapshot: source and reading can never mix two updates (TOCTOU).
+        CarUxRestrictionsUtil.RestrictionsSnapshot snapshot =
+                override != null ? null : mRestrictions.getRestrictionsSnapshot();
         A2uiValueLimits limits = override != null
                 // An override carries no vehicle configuration; zeroes select the conservative
                 // limits.
                 ? A2uiValueLimits.from(override, 0, 0, 0)
-                : limitsFor(mRestrictions.getRestrictionsSource(),
-                        mRestrictions.getCurrentRestrictions());
+                : limitsFor(snapshot.getSource(), snapshot.getRestrictions());
         if (pruned != null) {
             pruned = A2uiPruner.applyLimits(pruned, limits);
         }
@@ -420,10 +422,13 @@ public final class A2uiShowcaseScreen extends Screen {
     /** The allowed set for the current reading, demo override honoured. */
     @NonNull
     private Set<ComponentType> allowedNow(@Nullable Integer override) {
-        return override != null
-                ? A2uiRestrictionPolicy.allowedComponents(override)
-                : allowedFor(mRestrictions.getRestrictionsSource(),
-                        mRestrictions.getCurrentRestrictions());
+        if (override != null) {
+            return A2uiRestrictionPolicy.allowedComponents(override);
+        }
+        // One snapshot: source and reading can never mix two updates (TOCTOU).
+        CarUxRestrictionsUtil.RestrictionsSnapshot snapshot =
+                mRestrictions.getRestrictionsSnapshot();
+        return allowedFor(snapshot.getSource(), snapshot.getRestrictions());
     }
 
     @NonNull
@@ -433,10 +438,12 @@ public final class A2uiShowcaseScreen extends Screen {
         Set<ComponentType> allowed = allowedNow(override);
 
         A2uiComponent pruned = renderedRoot(mSurfaceId, override, allowed);
+        // One snapshot: source and reading can never mix two updates (TOCTOU).
+        CarUxRestrictionsUtil.RestrictionsSnapshot snapshot =
+                override != null ? null : mRestrictions.getRestrictionsSnapshot();
         A2uiValueLimits limits = override != null
                 ? A2uiValueLimits.from(override, 0, 0, 0)
-                : limitsFor(mRestrictions.getRestrictionsSource(),
-                        mRestrictions.getCurrentRestrictions());
+                : limitsFor(snapshot.getSource(), snapshot.getRestrictions());
 
         UseCaseCorpus.TemplateCapability routed =
                 pruned == null ? null : routedCapability(mSurfaceId);
