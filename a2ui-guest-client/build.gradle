@@ -1,0 +1,32 @@
+/* Copyright (C) 2026 Dart Technologies
+ * Licensed under the Apache License, Version 2.0.
+ */
+
+// Framed drive/admit client for the QNX policy daemon. Pure JVM + org.json
+// (no Android APIs), so the whole module unit-tests on a local JVM
+// (Robolectric runner supplies real org.json).
+
+apply plugin: 'com.android.library'
+
+android {
+    namespace = 'art.dart.a2ui.guest'
+    compileSdk = gradle.ext.aaosLatestSDK
+
+    defaultConfig {
+        minSdk = 28
+        targetSdk = gradle.ext.aaosTargetSDK
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    api libs.androidx.annotation
+
+    testImplementation libs.junit
+    testImplementation libs.truth
+    testImplementation libs.robolectric
+}
