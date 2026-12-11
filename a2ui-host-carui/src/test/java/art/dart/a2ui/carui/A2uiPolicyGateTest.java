@@ -554,6 +554,25 @@ public class A2uiPolicyGateTest {
     }
 
     @Test
+    public void diceCachedNarrationIsNotSpokenWhileDrivingOrOnRepark() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
+            start(server, DiceErrand.SURFACE_ID);
+            await(() -> titles().contains("Target"));
+            mask.set(511);
+            drive(mActivity, 511);
+            assertThat(mActivity.selectCase("dice-route")).isTrue();
+            LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            await(() -> dashboard.getChildCount() == 1);
+            assertThat(ShadowTextToSpeech.getLastTextToSpeechInstance()).isNull();
+            mask.set(0);
+            drive(mActivity, 0);
+            await(() -> dashboard.getChildCount() > 1);
+            assertThat(ShadowTextToSpeech.getLastTextToSpeechInstance()).isNull();
+        }
+    }
+
+    @Test
     public void diceVoiceTurnSpeaksOnlyAfterAdmissionAndDoesNotEnableActions() throws Exception {
         try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger(),
                 "CONFIRM", new AtomicInteger())) {

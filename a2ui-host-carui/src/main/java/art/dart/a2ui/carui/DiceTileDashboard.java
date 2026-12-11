@@ -27,6 +27,7 @@ import java.util.Map;
 final class DiceTileDashboard {
     private final LinearLayout mContent;
     private final Map<A2uiComponent, CheckTile> mChecks = new IdentityHashMap<>();
+    private boolean mHasTiles;
 
     private record CheckTile(LinearLayout panel, TextView icon, CheckBox check) {}
     private record Accent(String glyph, int color, int surface) {}
@@ -40,6 +41,7 @@ final class DiceTileDashboard {
     boolean render(A2uiComponent root, boolean parked, A2uiActionBinder binder,
             CarUiRenderer.CheckBoxState checks) {
         mChecks.clear();
+        mHasTiles = false;
         mContent.removeAllViews();
         LinearLayout row = null;
         int columns = mContent.getResources().getConfiguration().screenWidthDp >= 900 ? 3 : 2;
@@ -67,9 +69,14 @@ final class DiceTileDashboard {
                 LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
                 params.setMargins(dp(8), dp(8), dp(8), dp(8));
                 row.addView(tile(component, binder, checks), params);
+                mHasTiles = true;
             }
         }
         return mContent.getChildCount() != 0;
+    }
+
+    boolean hasTiles() {
+        return mHasTiles;
     }
 
     private View tile(A2uiComponent component, A2uiActionBinder binder,

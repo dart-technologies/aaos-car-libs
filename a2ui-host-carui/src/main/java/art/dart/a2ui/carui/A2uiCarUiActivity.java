@@ -1674,7 +1674,9 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             if (admission != null && mPendingDiceSpeech != null) {
                 String speech = mPendingDiceSpeech;
                 mPendingDiceSpeech = null;
-                if (shown) speak(speech);
+                if (shown && (mDiceVoiceTurn || (parked && mDiceDashboard.hasTiles()))) {
+                    speak(speech);
+                }
             }
             return;
         }
