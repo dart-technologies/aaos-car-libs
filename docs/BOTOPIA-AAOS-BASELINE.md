@@ -26,7 +26,8 @@ scripts/botopia-aaos-baseline.sh ~/botopia-baseline/run --device
 ```
 
 [`scripts/botopia-aaos-baseline.sh`](../scripts/botopia-aaos-baseline.sh) records the toolchain,
-builds every module and runs the Host B and `a2ui-model` JVM suites with `--offline`, then (with
+builds every module and runs the Host B and `a2ui-model` JVM suites with `--offline --rerun-tasks`
+(Robolectric's own jar fetch and the device phase's plugin rebuild are outside `--offline`), then (with
 `--device`) runs `ensure-test-env.sh --fix` (plugin swap, en-US, no animations), installs and starts
 Host B, and captures the driver display at park → drive → park through
 `cmd car_service emulate-driving-state`. Exit 0 pass, 1 fail, 2 could not run.

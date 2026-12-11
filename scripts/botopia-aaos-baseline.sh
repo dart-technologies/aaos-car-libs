@@ -17,8 +17,10 @@
 #   scripts/botopia-aaos-baseline.sh <out-dir>            # host checks + offline build/tests
 #   scripts/botopia-aaos-baseline.sh <out-dir> --device   # also prepare the AVD, install, screenshot
 #
-# Offline on purpose: a pass proves the Outpost needs no network for the gate. If it fails on
-# "No cached version", run once without --offline to fill ~/.gradle, then re-run this.
+# Offline on purpose: the build and both JVM suites run with --offline --rerun-tasks, so a pass
+# proves Gradle needs no network for them. If it fails on "No cached version", run once without
+# --offline to fill ~/.gradle, then re-run this. Not covered: Robolectric fetches its android-all
+# jar outside Gradle (the cached ones are listed), and ensure-test-env.sh's plugin rebuild.
 # ensure-test-env.sh starts the emulator with nohup; it still dies with the shell's tmux session, so
 # run this from a session that stays open if the emulator is needed afterwards.
 # Exit codes: 0 pass, 1 a check failed, 2 a check could not be run.
@@ -56,8 +58,11 @@ done
   || fail "avd $AVD missing; create it as in docs/DEMO.md#fresh-aaos-host"
 [[ $JAVA_HOME == *21* || "$($JAVA_HOME/bin/java -version 2>&1)" == *'"21'* ]] || fail "JDK 21 not found"
 
+note "robolectric_cached=$(ls $HOME/.m2/repository/org/robolectric/android-all-instrumented 2>/dev/null | tr '\n' ' ')"
+
 note "=== offline build + JVM suites ==="
-( cd $GP && ./gradlew --offline --console=plain assembleDebug \
+rm -rf $GP/build/{a2ui-host-carui,a2ui-model}/test-results/testDebugUnitTest
+( cd $GP && ./gradlew --offline --rerun-tasks --console=plain assembleDebug \
     :a2ui-host-carui:testDebugUnitTest :a2ui-model:testDebugUnitTest --continue ) \
   > $OUT/gradle.log 2>&1 || fail "offline gradle build/tests (see gradle.log)"
 grep -m3 "No cached version" $OUT/gradle.log | sed 's/^/  /' | tee -a $REPORT
@@ -77,6 +82,7 @@ tail -n 2 $REPORT
 
 if (( DEVICE )); then
   note "=== device: $AVD ==="
+  [[ -f $HOME/.android/avd/$AVD.avd/config.ini ]] || { note "result=FAIL (no AVD, device phase not run)"; exit 2 }
   # 8 GiB host: a resident 3 GiB Gradle daemon and the 3 GiB AVD do not fit together.
   ( cd $GP && ./gradlew --stop ) > /dev/null 2>&1
   export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon=false"
