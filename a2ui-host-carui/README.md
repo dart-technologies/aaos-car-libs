@@ -47,16 +47,15 @@ it would not notice Host A changing (see [STATUS](../docs/STATUS.md)).
 
 Start the development daemon with `--demo-tcp 8788 --admit-bind-state` and feed it simulated
 safety readings through its separate operator-only signal socket. Do not enable client snapshots.
-Then launch Host B with the flat winter `drive` request from the shared fixture:
+Host B sends the bundled winter `drive` fixture when launched in Winter Commute mode:
 
 ```bash
 adb reverse tcp:8788 tcp:8788
-proposal="$(jq -c . a2ui-automotive/botopia/winter-commute.json)"
 adb shell "am start --user current -n art.dart.a2ui.carui/.A2uiCarUiActivity \
-  --es art.dart.a2ui.carui.extra.POLICY_PROPOSAL '$proposal'"
+  --ez art.dart.a2ui.carui.extra.WINTER_COMMUTE true"
 ```
 
-The extra opts a fresh Activity into the debug policy path. It never falls back to the local
+The extra opens the same gated case as the debug console's Winter Commute entry. It never falls back to the local
 demo; normal launches are unchanged. AAOS UXR still applies a local veto, and the APK does not
 send safety state. Apply is simulated and requires a fresh daemon verdict on tap and confirmation.
 The loopback development link is not a server authentication mechanism.

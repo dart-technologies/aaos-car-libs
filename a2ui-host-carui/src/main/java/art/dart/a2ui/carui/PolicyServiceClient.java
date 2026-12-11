@@ -8,7 +8,6 @@ import art.dart.a2ui.model.A2uiComponent;
 import art.dart.a2ui.model.ComponentType;
 import art.dart.a2ui.policy.A2uiActionClass;
 import art.dart.a2ui.policy.A2uiActionPolicy.Decision;
-import art.dart.a2ui.protocol.A2uiSurface;
 
 import java.io.EOFException;
 import java.io.IOException;
@@ -49,13 +48,6 @@ final class PolicyServiceClient {
 
     static final class Proposal {
         private final Map<?, ?> mRequest;
-
-        Proposal(A2uiSurface surface, String root) {
-            mRequest = fields("op", "drive", "surfaceId", surface.getSurfaceId(),
-                    "version", surface.getVersion(), "catalogId", "automotive", "display", DISPLAY,
-                    "root", root, "components", new ArrayList<>(surface.getComponents().values()),
-                    "dataModel", surface.getDataModel());
-        }
 
         Proposal(String json) throws IOException {
             if (json.length() > MAX_REQUEST_BYTES) throw protocolError();

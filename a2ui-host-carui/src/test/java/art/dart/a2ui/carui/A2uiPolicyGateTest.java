@@ -83,7 +83,6 @@ public class A2uiPolicyGateTest {
                 assertThat(replied.await(2, TimeUnit.SECONDS)).isTrue();
                 shadowOf(Looper.getMainLooper()).idle();
                 assertThat(titles()).isEmpty();
-                assertThat(mActivity.selectCase("poi_discovery_order")).isFalse();
                 mActivity.onHeard("apply");
                 assertThat(mApplied.get()).isEqualTo(0);
                 assertThat(mCorpusCalls.get()).isEqualTo(0);
@@ -224,9 +223,8 @@ public class A2uiPolicyGateTest {
         drive(mActivity, 0);
         mActivity.mProcessor.setActionSink((surface, component, action, payload) ->
                 mCorpusCalls.incrementAndGet());
-        mActivity.setPolicyGateForTesting(server.client(),
-                new PolicyServiceClient.Proposal(PolicyServiceClientTest.PROPOSAL),
-                mApplied::incrementAndGet);
+        mActivity.setPolicyClientForTesting(server.client(), mApplied::incrementAndGet);
+        assertThat(mActivity.selectCase("winter")).isTrue();
     }
 
     private java.util.List<String> titles() {
@@ -254,7 +252,7 @@ public class A2uiPolicyGateTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(milliseconds));
     }
 
-    private static void await(BooleanSupplier ready) throws Exception {
+    static void await(BooleanSupplier ready) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
         do {
             shadowOf(Looper.getMainLooper()).idle();
@@ -271,6 +269,23 @@ public class A2uiPolicyGateTest {
     private static String parked() {
         return PolicyServiceClientTest.drive(0, PARKED,
                 "{\"apply\":\"CONFIRM\",\"option\":\"ALLOW\"}");
+    }
+
+    static LoopbackPolicyServer winterServer() throws Exception {
+        return new LoopbackPolicyServer((in, out) -> {
+            Map<?, ?> call = request(in);
+            if ("invoke".equals(call.get("op"))) {
+                boolean option = "select".equals(call.get("action"));
+                reply(out, option ? invoke("select", "ALLOW", "NAVIGATION")
+                        : invoke("applyWinterSetup", "CONFIRM", "DESTRUCTIVE"));
+            } else {
+                assertThat(call.get("surfaceId")).isEqualTo("winter");
+                assertThat((java.util.List<?>) call.get("components")).hasSize(4);
+                reply(out, parked());
+                assertThat(request(in).get("op")).isEqualTo("admit");
+                reply(out, "{\"admit\":\"allow\"}");
+            }
+        });
     }
 
     private static String invoke(String action, String verdict, String cls) {
