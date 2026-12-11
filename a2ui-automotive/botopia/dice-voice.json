@@ -86,12 +86,12 @@
           "title": "6:35 PM",
           "subtitle": "Preview · Queens Center · garage, then walk to Target"
         },
-        "next": "",
+        "next": "Enter at 92nd St, then the Level 2 skybridge",
         "tiles": [
           {
             "kind": "parking",
-            "title": "Parking garage",
-            "subtitle": "Queens Center garage entrance",
+            "title": "Entrance B",
+            "subtitle": "92nd Street · closest to Target",
             "action": ""
           },
           {
@@ -103,7 +103,7 @@
           {
             "kind": "walk",
             "title": "4 min",
-            "subtitle": "Walk to Target",
+            "subtitle": "Level 2 skybridge to Target",
             "action": ""
           },
           {

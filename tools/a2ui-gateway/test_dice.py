@@ -95,7 +95,7 @@ class ComposeTest(unittest.TestCase):
                 self.assertNotIn("errand", (c["title"] + c.get("subtitle", "")).lower())
         _, plan = dice.compose({"speech": DINNER["speech"], **DINNER["answer"]})
         self.assertEqual([c["id"] for c in plan["components"]],
-                         ["root", "route-hero", "tile-route-1", "tile-dinner-1", "tile-info-1",
+                         ["root", "route-hero", "route-next", "tile-route-1", "tile-dinner-1", "tile-info-1",
                           "tile-parking-1", "tile-dinner-2"])
 
     def test_model_cannot_name_ids_actions_or_the_word(self):
