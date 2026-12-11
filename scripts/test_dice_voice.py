@@ -75,6 +75,15 @@ class DriverTest(unittest.TestCase):
         self.assertNotIn(voice.EXTRA + "PROPOSAL", command)
         self.assertEqual(session.history, [])
 
+    def test_token_resolves_like_the_gateway(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {}, clear=True):
+            env = pathlib.Path(tmp) / ".env"
+            self.assertEqual(voice.gateway_token(env), "a2ui-dev-local")
+            env.write_text('A2UI_GATEWAY_TOKEN=first\nexport A2UI_GATEWAY_TOKEN="stage"\n')
+            self.assertEqual(voice.gateway_token(env), "stage")
+            env.write_text('A2UI_GATEWAY_TOKEN=first\nA2UI_GATEWAY_TOKEN=""\n')
+            self.assertEqual(voice.gateway_token(env), "a2ui-dev-local")
+
     def test_unknown_beat_is_refused(self):
         with self.assertRaises(voice.Failure):
             self.session().beat("nope")

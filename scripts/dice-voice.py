@@ -27,6 +27,7 @@ import http.client
 import json
 import os
 import pathlib
+import re
 import shutil
 import ssl
 import subprocess
@@ -47,6 +48,7 @@ CA = CA_BUNDLE if CA_BUNDLE.is_file() else LOCAL_CA
 ACTION = "art.dart.a2ui.carui.action.DICE_TURN"
 EXTRA = "art.dart.a2ui.carui.extra."
 SCHEMA = "dice.voice.v1"
+ENV_LINE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$")  # as core.py
 DRIVER_VOICE = "JBFqnCBsd6RMkjVDRZzb"  # ElevenLabs "George", the NYC demo's guest voice.
 TTS_MODEL, STT_MODEL = "eleven_multilingual_v2", "scribe_v2"
 
@@ -100,19 +102,17 @@ class Gateway:
         raise Failure("unreachable")
 
 
-def gateway_token() -> str:
-    """The token serve.py uses: A2UI_GATEWAY_TOKEN from the environment, then .env."""
-    if os.environ.get("A2UI_GATEWAY_TOKEN"):
-        return os.environ["A2UI_GATEWAY_TOKEN"]
-    env = ROOT / ".env"
-    for line in env.read_text(encoding="utf-8").splitlines() if env.is_file() else []:
-        name, _, value = line.strip().partition("=")
-        if name.strip() == "A2UI_GATEWAY_TOKEN" and value.strip():
-            value = value.strip()
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
-                value = value[1:-1]
-            return value
-    return "a2ui-dev-local"
+def gateway_token(env: pathlib.Path = ROOT / ".env") -> str:
+    """The token serve.py ends up with: the environment, else the last .env line, else default."""
+    value = os.environ.get("A2UI_GATEWAY_TOKEN", "")
+    if not value and env.is_file():
+        for line in env.read_text(encoding="utf-8").splitlines():
+            match = ENV_LINE.match(line)
+            if match and match.group(1) == "A2UI_GATEWAY_TOKEN":
+                value = match.group(2)
+                if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+                    value = value[1:-1]
+    return value or "a2ui-dev-local"
 
 
 def b64(text: str) -> str:
