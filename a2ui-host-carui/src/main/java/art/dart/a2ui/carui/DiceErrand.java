@@ -29,6 +29,7 @@ import java.util.Set;
 
 final class DiceErrand {
     static final String SURFACE_ID = "dice-errand";
+    private static final String PARKING_SAVE_ID = "action-1";
     enum Beat {
         ROUTE("dice-route", "Queens Center is about 35 minutes in this preview. "
                 + "I’ve put the direct trip and the dinner option side by side."),
@@ -201,32 +202,60 @@ final class DiceErrand {
     }
 
     private void composeBeat(Beat beat) throws JSONException {
-        add(ComponentType.TEXT, "route-hero", mDestination,
-                "Preview · " + mOrigin + " → " + mDestination + " · " + mEta + " min",
-                null, null);
+        String minutes = mEta + " min";
+        String level = mPreview.getString("level");
+        String area = mPreview.getString("area");
+        String dinner = mPreview.getString("dinner");
+        String dinnerArea = mPreview.getString("dinnerArea");
+        String walk = mPreview.getInt("walkMinutes") + " min";
+        String home = mPreview.getInt("homeMinutes") + " min";
+        String arrival = mPreview.getString("arrivalTime");
+        String headline = switch (beat) {
+            case ROUTE -> minutes;
+            case ARRIVAL -> arrival;
+            case SHOPPING -> home;
+        };
+        String next = switch (beat) {
+            case ROUTE -> mOrigin + " → " + mDestination + " · arrives " + arrival;
+            case ARRIVAL -> mDestination + " · garage, then walk to Target";
+            case SHOPPING -> mDestination + " → " + mOrigin + " · trip home";
+        };
+        add(ComponentType.TEXT, "route-hero", headline, "Preview · " + next, null, null);
         switch (beat) {
             case ROUTE -> {
-                add(ComponentType.CARD, "tile-route-1", mEta + " min", "Direct route",
-                        null, null);
-                add(ComponentType.CARD, "tile-dinner-1", mPreview.getString("dinner"),
-                        "Dinner at your destination · no extra driving", null, null);
+                card("tile-route-1", minutes, "Direct to " + mDestination);
+                card("tile-dinner-1", "+" + mPreview.getInt("dinnerExtraMinutes") + " min",
+                        "Dinner stop · " + dinner);
+                card("tile-info-1", arrival, "Direct arrival");
+                card("tile-parking-1", mPreview.getString("garage"), mDestination);
+                card("tile-dinner-2", dinner, "Dinner preview · " + dinnerArea);
             }
             case ARRIVAL -> {
-                add(ComponentType.CARD, "tile-parking-1", mPreview.getString("garage"),
-                        mPreview.getString("entrance"), null, null);
-                add(ComponentType.CARD, "tile-walk-1", "Target", mPreview.getString("walk"),
-                        null, null);
+                card("tile-parking-1", mPreview.getString("garage"),
+                        mPreview.getString("entrance"));
+                card("tile-parking-2", level, area);
+                card("tile-walk-1", walk, "Walk to Target");
+                card("tile-store-1", mPreview.getString("targetHours"), "Target hours · preview");
+                boolean saved = mCheckedItems.contains(PARKING_SAVE_ID);
+                add(ComponentType.BUTTON, PARKING_SAVE_ID, saved ? "Spot saved" : "Save spot",
+                        null, saved ? null : "select",
+                        saved ? null : () -> mCheckedItems.add(PARKING_SAVE_ID));
             }
             case SHOPPING -> {
-                add(ComponentType.CARD, "tile-store-1", "Target", "Household essentials",
-                        null, null);
-                add(ComponentType.CARD, "tile-dinner-1", mPreview.getString("dinner"),
-                        "Dinner · separate stop", null, null);
-                add(ComponentType.CHECK_BOX, "check-1", "Paper towels", null, "select", null);
-                add(ComponentType.CHECK_BOX, "check-2", "Laundry detergent",
-                        null, "select", null);
+                Store target = findStore("target");
+                card("tile-store-1", target.name(), "Household essentials");
+                card("tile-dinner-1", dinner, "Separate stop · " + dinnerArea);
+                card("tile-route-1", home, "Route home · " + mOrigin);
+                for (int i = 0; i < target.items().size(); i++) {
+                    add(ComponentType.CHECK_BOX, "check-" + (i + 1), target.items().get(i),
+                            null, "select", null);
+                }
             }
         }
+    }
+
+    private void card(String id, String value, String label) {
+        add(ComponentType.CARD, id, value, label, null, null);
     }
 
     private JSONObject proposal() throws JSONException {

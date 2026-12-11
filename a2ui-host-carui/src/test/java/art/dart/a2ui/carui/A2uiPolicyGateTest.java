@@ -38,6 +38,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
+import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowTextToSpeech;
 
@@ -502,6 +503,7 @@ public class A2uiPolicyGateTest {
     }
 
     @Test
+    @Config(qualifiers = "w1408dp")
     public void diceDashboardRestoresTilesOnlyAfterFreshParkedAdmission() throws Exception {
         AtomicInteger mask = new AtomicInteger();
         AtomicInteger admissions = new AtomicInteger();
@@ -509,18 +511,24 @@ public class A2uiPolicyGateTest {
                 admissions)) {
             start(server, "dice-route");
             LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
-            await(() -> dashboard.getChildCount() == 2);
+            await(() -> dashboard.getChildCount() == 3);
             assertThat(((TextView) ((LinearLayout) dashboard.getChildAt(0)).getChildAt(0))
-                    .getText().toString()).isEqualTo("Queens Center");
+                    .getText().toString()).isEqualTo("35 min");
             assertThat(dashboard.getChildAt(0).getLayoutParams().width).isEqualTo(-1);
-            assertThat(((LinearLayout) dashboard.getChildAt(1)).getChildCount()).isEqualTo(2);
+            assertThat(((LinearLayout) dashboard.getChildAt(1)).getChildCount()).isEqualTo(3);
+            assertThat(((LinearLayout) dashboard.getChildAt(2)).getChildCount()).isEqualTo(2);
             int routeAdmissions = admissions.get();
             assertThat(mActivity.selectCase("dice-arrival")).isTrue();
-            await(() -> admissions.get() > routeAdmissions && dashboard.getChildCount() == 2);
+            await(() -> admissions.get() > routeAdmissions && dashboard.getChildCount() == 3);
             LinearLayout garage = (LinearLayout) ((LinearLayout) dashboard.getChildAt(1))
                     .getChildAt(0);
             assertThat(((TextView) garage.getChildAt(1)).getText().toString())
                     .isEqualTo("Parking garage");
+            LinearLayout arrivalRow = (LinearLayout) dashboard.getChildAt(2);
+            arrivalRow.getChildAt(1).performClick();
+            await(() -> dashboard.getChildCount() == 3
+                    && ((TextView) ((LinearLayout) ((LinearLayout) dashboard.getChildAt(2))
+                    .getChildAt(1)).getChildAt(1)).getText().toString().equals("Spot saved"));
 
             assertThat(mActivity.selectCase("dice-shopping")).isTrue();
             await(() -> dashboard.getChildCount() == 3);
@@ -566,8 +574,14 @@ public class A2uiPolicyGateTest {
     }
 
     private static CheckBox dashboardCheckBox(LinearLayout dashboard) {
-        LinearLayout row = (LinearLayout) dashboard.getChildAt(2);
-        return (CheckBox) ((LinearLayout) row.getChildAt(0)).getChildAt(0);
+        for (int i = 1; i < dashboard.getChildCount(); i++) {
+            LinearLayout row = (LinearLayout) dashboard.getChildAt(i);
+            for (int j = 0; j < row.getChildCount(); j++) {
+                LinearLayout tile = (LinearLayout) row.getChildAt(j);
+                if (tile.getChildAt(1) instanceof CheckBox check) return check;
+            }
+        }
+        throw new AssertionError("No checklist tile rendered");
     }
 
     private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes)

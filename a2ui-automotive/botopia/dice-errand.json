@@ -3,10 +3,17 @@
   "destination": "Queens Center",
   "etaMinutes": 35,
   "preview": {
-    "dinner": "Food court",
+    "dinner": "Court Square Diner",
+    "dinnerArea": "Long Island City",
+    "dinnerExtraMinutes": 8,
+    "arrivalTime": "6:35 PM",
     "garage": "Parking garage",
-    "entrance": "Illustrative garage-to-store route",
-    "walk": "Garage → mall entrance → Target"
+    "entrance": "Queens Center garage entrance",
+    "level": "Level 2",
+    "area": "Garage area B",
+    "walkMinutes": 4,
+    "targetHours": "Until 10 PM",
+    "homeMinutes": 38
   },
   "stores": [
     {"id": "target", "name": "Target", "detail": "Pick up household essentials",

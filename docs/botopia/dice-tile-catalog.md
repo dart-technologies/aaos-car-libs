@@ -7,7 +7,7 @@ admitted UTF-8 projection strictly below 4096 bytes. No URLs, layout hints, or e
 
 | Component | ID | Title (large) | Subtitle | Host glyph |
 |---|---|---|---|---|
-| Text | `route-hero` | Destination | Short next fact, including “Preview” for cached data | None |
+| Text | `route-hero` | ETA or arrival time | Short next fact, including “Preview” for cached data | None |
 | Text | `route-next` (optional) | Next step | Optional detail | None |
 | Card | `tile-<kind>-<n>` | Value or place | Context | See kinds below |
 | CheckBox | `check-<n>` | Item name | Optional | Native checkbox |
@@ -30,7 +30,9 @@ on the main thread in the active debug host, on the driver display. Pass the ful
 speaks once through DemoAudio after rendering a current admitted dashboard; refused, replaced
 and stopped turns do not speak. Keep speech safe for the glanceable display as well as parked.
 
-At trusted mask 0 in both AAOS and a2uid, show the full-width hero and two-column dashboard.
+At trusted mask 0 in both AAOS and a2uid, show the full-width hero and a three-column
+dashboard (two columns on narrow displays). Use a Card's title for its large value and
+its subtitle for the label.
 With any restriction, unknown state or untrusted reading, show at most the admitted hero; at
 511 the daemon also prunes Card and CheckBox. If admission is unavailable, show no tiles or
 hero. Restoration after repark requires fresh drive → admit. All interactive tiles use the

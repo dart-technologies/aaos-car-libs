@@ -1785,7 +1785,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     }
 
     private boolean policyDemoChecked(A2uiComponent component) {
-        return showingDice() ? mDice != null && mDice.isChecked(component)
+        return showingDice() ? !mDiceVoiceTurn && mDice != null && mDice.isChecked(component)
                 : mWinter != null && isWinterOption(component) && mWinter.isOptionChecked();
     }
 
