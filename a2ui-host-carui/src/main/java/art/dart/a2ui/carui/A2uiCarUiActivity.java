@@ -729,6 +729,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
 
     static final String EXTRA_WINTER_COMMUTE = "art.dart.a2ui.carui.extra.WINTER_COMMUTE";
     static final String EXTRA_DICE_ERRAND = "art.dart.a2ui.carui.extra.DICE_ERRAND";
+    private static final String STATE_DICE_ERRAND = "diceErrand";
     private static final String WINTER_OPTION_ACTION = "select";
     private PolicyRenderGate mPolicyGate;
     private AlertDialog mPolicyConfirmation;
@@ -924,12 +925,21 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mUnlimitedList.setAdapter(mUnlimited);
         mLimiter.setAdapter(mLimited);
 
-        if (getIntent().getBooleanExtra(EXTRA_DICE_ERRAND, false)) {
-            selectCase(DiceErrand.SURFACE_ID);
+        Bundle diceState = savedInstanceState == null ? null
+                : savedInstanceState.getBundle(STATE_DICE_ERRAND);
+        if (diceState != null || getIntent().getBooleanExtra(EXTRA_DICE_ERRAND, false)) {
+            selectCase(DiceErrand.SURFACE_ID, diceState);
         } else if (getIntent().getBooleanExtra(EXTRA_WINTER_COMMUTE, false)) {
             selectCase(WinterOnboarding.SURFACE_ID);
         }
         registerDemoReceiverIfDebuggable();
+    }
+
+    @Override
+    @SuppressWarnings("ProtectedMember")
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (showingDice() && mDice != null) outState.putBundle(STATE_DICE_ERRAND, mDice.saveState());
     }
 
     private void setPolicyGate(PolicyServiceClient client,
@@ -959,6 +969,10 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     void setPolicyClientForTesting(PolicyServiceClient client, Runnable action) {
         mPolicyClient = client;
         mWinterAppliedListener = action;
+        if (showingDice() && mPolicyGate != null) {
+            mPolicyGate.close();
+            setPolicyGate(client, diceProposal());
+        }
     }
 
     @Override
@@ -3239,6 +3253,10 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
 
     @VisibleForTesting
     boolean selectCase(@Nullable String caseId) {
+        return selectCase(caseId, null);
+    }
+
+    private boolean selectCase(@Nullable String caseId, @Nullable Bundle diceState) {
         boolean dice = DiceErrand.SURFACE_ID.equals(caseId);
         if (dice || WinterOnboarding.SURFACE_ID.equals(caseId)) {
             if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0
@@ -3254,6 +3272,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             if (dice && mDice == null) {
                 try {
                     mDice = DiceErrand.load(this);
+                    if (diceState != null) mDice.restoreState(diceState);
                 } catch (IOException | JSONException invalid) {
                     Log.w(TAG, "DICE errand data unavailable", invalid);
                 }

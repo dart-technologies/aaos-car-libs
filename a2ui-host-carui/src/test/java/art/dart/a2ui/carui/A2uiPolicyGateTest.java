@@ -12,6 +12,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.AlertDialog;
+import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
 
@@ -221,11 +222,86 @@ public class A2uiPolicyGateTest {
     @Test
     public void diceComposesAndAdmitsEachJourneyAndStoreIntent() throws Exception {
         AtomicInteger mask = new AtomicInteger();
-        try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
+            start(server, "dice-errand");
+            await(() -> titles().contains("Start trip"));
+            assertThat(titles()).containsExactly("Queens Center", "Start trip", "Target", "Food court")
+                    .inOrder();
+            tap("Start trip");
+            await(() -> !titles().contains("Start trip") && titles().contains("Target"));
+            mask.set(511);
+            drive(mActivity, 511);
+            await(() -> titles().equals(java.util.List.of("Queens Center")));
+            assertThat(row("Queens Center").getOnClickListener()).isNull();
+            mask.set(0);
+            drive(mActivity, 0);
+            await(() -> titles().contains("Arrived: Queens Center"));
+            tap("Target");
+            await(() -> titles().contains("Save list"));
+            tap("Add stop");
+            await(() -> titles().contains("Stop added"));
+            saveDiceList();
+            tap("All stores");
+            await(() -> titles().contains("Saved list: Target"));
+            tap("Food court");
+            await(() -> titles().contains("Save list"));
+            saveDiceList();
+            tap("All stores");
+            await(() -> titles().contains("Saved list: Food court"));
+            assertThat(titles()).containsAtLeast("Saved list: Target", "Saved list: Food court");
+            assertThat(mCorpusCalls.get()).isEqualTo(0);
+        }
+    }
+
+    @Test
+    public void diceRestoresJourneyWithoutReusingAnAdmission() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
+            start(server, "dice-errand");
+            await(() -> titles().contains("Start trip"));
+            tap("Start trip");
+            await(() -> !titles().contains("Start trip") && titles().contains("Target"));
+            mask.set(511);
+            drive(mActivity, 511);
+            await(() -> titles().equals(java.util.List.of("Queens Center")));
+            mask.set(0);
+            drive(mActivity, 0);
+            await(() -> titles().contains("Arrived: Queens Center"));
+            tap("Target");
+            await(() -> titles().contains("Save list"));
+            tap("Add stop");
+            await(() -> titles().contains("Stop added"));
+            saveDiceList();
+            Bundle state = new Bundle();
+            mController.saveInstanceState(state).pause().stop().destroy();
+            mController = Robolectric.buildActivity(A2uiCarUiActivity.class).create(state);
+            mActivity = mController.get();
+            assertThat(titles()).isEmpty();
+            mActivity.setPolicyClientForTesting(server.client(), mApplied::incrementAndGet);
+            drive(mActivity, 0);
+            mController.start().resume();
+            await(() -> titles().contains("Arrived: Queens Center"));
+            assertThat(titles()).containsAtLeast("List saved", "Stop added");
+            tap("All stores");
+            await(() -> titles().contains("Saved list: Target"));
+        }
+    }
+
+    private void saveDiceList() throws Exception {
+        tap("Save list");
+        await(() -> confirmation() != null && confirmation().isShowing());
+        confirmation().findViewById(R.id.a2ui_confirm_ok).performClick();
+        await(() -> titles().contains("List saved"));
+    }
+
+    private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes)
+            throws Exception {
+        return new LoopbackPolicyServer((in, out) -> {
             Map<?, ?> call = request(in);
             if ("invoke".equals(call.get("op"))) {
                 assertThat(mask.get()).isEqualTo(0);
                 String action = (String) call.get("action");
+                if ("diceSaveList".equals(action)) saveInvokes.incrementAndGet();
                 reply(out, "diceSaveList".equals(action)
                         ? invoke(action, "CONFIRM", "DESTRUCTIVE")
                         : invoke(action, "ALLOW", "NAVIGATION"));
@@ -252,41 +328,7 @@ public class A2uiPolicyGateTest {
                     decisions.toString()));
             assertThat(request(in).get("op")).isEqualTo("admit");
             reply(out, "{\"admit\":\"allow\"}");
-        })) {
-            start(server, "dice-errand");
-            await(() -> titles().contains("Start trip"));
-            assertThat(titles()).containsExactly("Queens Center", "Start trip", "Target", "Food court")
-                    .inOrder();
-            tap("Start trip");
-            await(() -> !titles().contains("Start trip") && titles().contains("Target"));
-            mask.set(511);
-            drive(mActivity, 511);
-            await(() -> titles().equals(java.util.List.of("Queens Center")));
-            assertThat(row("Queens Center").getOnClickListener()).isNull();
-            mask.set(0);
-            drive(mActivity, 0);
-            await(() -> titles().contains("Arrived: Queens Center"));
-            tap("Target");
-            await(() -> titles().contains("Save list"));
-            tap("Add stop");
-            await(() -> titles().contains("Stop added"));
-            tap("Save list");
-            await(() -> confirmation() != null && confirmation().isShowing());
-            confirmation().findViewById(R.id.a2ui_confirm_ok).performClick();
-            await(() -> titles().contains("List saved"));
-            tap("All stores");
-            await(() -> titles().contains("Saved list: Target"));
-            tap("Food court");
-            await(() -> titles().contains("Save list"));
-            tap("Save list");
-            await(() -> confirmation() != null && confirmation().isShowing());
-            confirmation().findViewById(R.id.a2ui_confirm_ok).performClick();
-            await(() -> titles().contains("List saved"));
-            tap("All stores");
-            await(() -> titles().contains("Saved list: Food court"));
-            assertThat(titles()).containsAtLeast("Saved list: Target", "Saved list: Food court");
-            assertThat(mCorpusCalls.get()).isEqualTo(0);
-        }
+        });
     }
 
     private void tap(String title) {

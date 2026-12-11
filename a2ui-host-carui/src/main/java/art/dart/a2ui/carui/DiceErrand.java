@@ -5,6 +5,7 @@
 package art.dart.a2ui.carui;
 
 import android.content.Context;
+import android.os.Bundle;
 
 import androidx.annotation.Nullable;
 
@@ -76,6 +77,41 @@ final class DiceErrand {
             mStores.add(new Store(store.getString("id"), store.getString("name"),
                     store.getString("detail"), list));
         }
+    }
+
+    Bundle saveState() {
+        Bundle state = new Bundle();
+        state.putString("journey", mJourney.name());
+        state.putBoolean("sawDriving", mSawDriving);
+        if (mDetails != null) state.putString("details", mDetails.id());
+        if (mStop != null) state.putString("stop", mStop.id());
+        ArrayList<String> saved = new ArrayList<>();
+        for (Store store : mSavedLists) saved.add(store.id());
+        state.putStringArrayList("saved", saved);
+        return state;
+    }
+
+    void restoreState(Bundle state) {
+        mJourney = Journey.valueOf(state.getString("journey", Journey.PLAN.name()));
+        mSawDriving = state.getBoolean("sawDriving");
+        mDetails = findStore(state.getString("details"));
+        mStop = findStore(state.getString("stop"));
+        mSavedLists.clear();
+        List<String> saved = state.getStringArrayList("saved");
+        if (saved != null) {
+            for (String id : saved) {
+                Store store = findStore(id);
+                if (store != null) mSavedLists.add(store);
+            }
+        }
+    }
+
+    @Nullable
+    private Store findStore(@Nullable String id) {
+        for (Store store : mStores) {
+            if (store.id().equals(id)) return store;
+        }
+        return null;
     }
 
     JSONObject compose() throws JSONException {
