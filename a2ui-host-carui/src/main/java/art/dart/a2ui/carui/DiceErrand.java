@@ -187,13 +187,18 @@ final class DiceErrand {
         return mCheckedItems.contains(component.getId());
     }
 
-    boolean apply(A2uiComponent component, @Nullable Boolean checked) {
-        if (!handles(component)) return false;
-        Row row = mRows.get(component.getId());
-        if (row.type() == ComponentType.CHECK_BOX) {
-            return checked != null && (checked
-                    ? mCheckedItems.add(row.id()) : mCheckedItems.remove(row.id()));
+    void setChecked(A2uiComponent component, boolean checked) {
+        if (!handles(component) || component.getType() != ComponentType.CHECK_BOX) return;
+        if (checked) {
+            mCheckedItems.add(component.getId());
+        } else {
+            mCheckedItems.remove(component.getId());
         }
+    }
+
+    boolean apply(A2uiComponent component) {
+        Row row = mRows.get(component.getId());
+        if (!handles(component) || row.intent() == null) return false;
         row.intent().run();
         return true;
     }

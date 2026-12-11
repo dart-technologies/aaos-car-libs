@@ -15,9 +15,15 @@ import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
+import android.view.View;
+import android.widget.CheckBox;
+import android.widget.FrameLayout;
+
+import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.car.ui.core.CarUiInstaller;
 import com.android.car.ui.recyclerview.CarUiContentListItem;
+import com.android.car.ui.recyclerview.CarUiRecyclerView;
 import com.android.car.ui.utils.CarUxRestrictionsUtil;
 
 import org.junit.After;
@@ -31,6 +37,8 @@ import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowAlertDialog;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -327,6 +335,59 @@ public class A2uiPolicyGateTest {
             assertThat(row("Paper towels").isChecked()).isTrue();
             row("Paper towels").setChecked(false);
             await(() -> titles().contains("Paper towels") && !row("Paper towels").isChecked());
+        }
+    }
+
+    @Test
+    public void diceCheckboxToggleRebindsOnlyItsOwnRow() throws Exception {
+        try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger())) {
+            start(server, "dice-errand");
+            await(() -> titles().contains("Target"));
+            tap("Target");
+            await(() -> titles().contains("Paper towels"));
+            CarUiRecyclerView list = mActivity.findViewById(R.id.limited_list);
+            @SuppressWarnings("unchecked")
+            RecyclerView.Adapter<RecyclerView.ViewHolder> adapter =
+                    (RecyclerView.Adapter<RecyclerView.ViewHolder>) list.getAdapter();
+            int checkbox = titles().indexOf("Paper towels");
+            int chevron = titles().indexOf("All stores");
+            RecyclerView.ViewHolder holder = adapter.createViewHolder(
+                    new FrameLayout(mActivity), adapter.getItemViewType(checkbox));
+            CheckBox widget = holder.itemView.findViewById(
+                    com.android.car.ui.R.id.car_ui_list_item_checkbox_widget);
+            View arrow = holder.itemView.findViewById(
+                    com.android.car.ui.R.id.car_ui_list_item_supplemental_icon);
+            adapter.onBindViewHolder(holder, chevron);
+            assertThat(widget.getVisibility()).isEqualTo(View.GONE);
+            assertThat(arrow.getVisibility()).isEqualTo(View.VISIBLE);
+            adapter.onBindViewHolder(holder, checkbox);
+            assertThat(widget.getVisibility()).isEqualTo(View.VISIBLE);
+            assertThat(arrow.getVisibility()).isEqualTo(View.GONE);
+
+            List<String> changes = new ArrayList<>();
+            adapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+                @Override
+                public void onChanged() {
+                    changes.add("full refresh");
+                }
+
+                @Override
+                public void onItemRangeChanged(int start, int count, Object payload) {
+                    changes.add(start + ":" + count);
+                }
+            });
+            List<String> before = titles();
+            CarUiContentListItem original = row("Paper towels");
+            widget.setChecked(true);
+            await(original::isChecked);
+            assertThat(row("Paper towels")).isSameInstanceAs(original);
+            assertThat(titles()).containsExactlyElementsIn(before).inOrder();
+            assertThat(changes).containsExactly(checkbox + ":1", checkbox + ":1");
+            adapter.onBindViewHolder(holder, checkbox);
+            assertThat(widget.isChecked()).isTrue();
+            adapter.onBindViewHolder(holder, chevron);
+            assertThat(widget.getVisibility()).isEqualTo(View.GONE);
+            assertThat(arrow.getVisibility()).isEqualTo(View.VISIBLE);
         }
     }
 

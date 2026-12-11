@@ -1680,7 +1680,10 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             }
             if (confirmed || decision == A2uiActionPolicy.Decision.ALLOW) {
                 if (showingDice()) {
-                    if (mDice.apply(component, checked)) {
+                    if (component.getType() == ComponentType.CHECK_BOX && checked != null) {
+                        mDice.setChecked(component, checked);
+                        showPolicyDemoOption(component);
+                    } else if (mDice.apply(component)) {
                         mPolicyGate.replaceProposal(diceProposal());
                     }
                 } else if (checked != null && isWinterOption(component)) {
@@ -1719,7 +1722,12 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         row.setOnCheckedChangeListener(null);
         row.setChecked(policyDemoChecked(component));
         row.setOnCheckedChangeListener(listener);
-        mLimitedDelegate.notifyDataSetChanged();
+        mItemSignatures.set(index, HostRows.signature(row));
+        if (HostRows.exposesAll(mLimited, mItems.size(),
+                mLimited.getScrollingLimitedMessageViewType())) {
+            mLimited.notifyItemChanged(index, ComponentType.CHECK_BOX);
+        }
+        mUnlimited.notifyItemChanged(index, ComponentType.CHECK_BOX);
     }
 
     private static final long CROSSFADE_MS = 180;
