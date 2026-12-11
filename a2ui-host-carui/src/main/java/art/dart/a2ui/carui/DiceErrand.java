@@ -34,7 +34,7 @@ final class DiceErrand {
 
     private record Store(String id, String name, String detail, List<String> items) {}
 
-    private record Row(ComponentType type, String id, String title, String subtitle,
+    private record Row(ComponentType type, String id, String title, @Nullable String subtitle,
             @Nullable String action, @Nullable Runnable intent) {
         JSONObject toJson() throws JSONException {
             return new JSONObject().put("id", id).put("component", type.catalogName())
@@ -51,6 +51,7 @@ final class DiceErrand {
     private Store mDetails;
     private Store mStop;
     private final Set<Store> mSavedLists = new LinkedHashSet<>();
+    private final Set<String> mCheckedItems = new LinkedHashSet<>();
     private boolean mSawDriving;
 
     static DiceErrand load(Context context) throws IOException, JSONException {
@@ -88,6 +89,7 @@ final class DiceErrand {
         ArrayList<String> saved = new ArrayList<>();
         for (Store store : mSavedLists) saved.add(store.id());
         state.putStringArrayList("saved", saved);
+        state.putStringArrayList("checked", new ArrayList<>(mCheckedItems));
         return state;
     }
 
@@ -104,6 +106,9 @@ final class DiceErrand {
                 if (store != null) mSavedLists.add(store);
             }
         }
+        mCheckedItems.clear();
+        List<String> checked = state.getStringArrayList("checked");
+        if (checked != null) mCheckedItems.addAll(checked);
     }
 
     @Nullable
@@ -138,13 +143,18 @@ final class DiceErrand {
             add(ComponentType.CARD, "stop", mStop == store ? "Stop added" : "Add stop", store.name(),
                     "select", () -> mStop = store);
             if (mJourney != Journey.EN_ROUTE) {
+                boolean saved = mSavedLists.contains(store);
                 add(ComponentType.CARD, "save",
-                        mSavedLists.contains(store) ? "List saved" : "Save list",
-                        String.join(" · ", store.items()), "diceSaveList",
-                        () -> mSavedLists.add(store));
+                        saved ? "List saved" : "Save list",
+                        String.join(" · ", store.items()),
+                        saved ? null : "diceSaveList", saved ? null : () -> mSavedLists.add(store));
             }
             add(ComponentType.CARD, "stores", "All stores", mDestination, "open",
                     () -> mDetails = null);
+            for (int i = 0; i < store.items().size(); i++) {
+                add(ComponentType.CHECK_BOX, "item-" + store.id() + "-" + i,
+                        store.items().get(i), null, "select", null);
+            }
         }
         if (mDetails == null) {
             for (Store store : mSavedLists) {
@@ -162,19 +172,30 @@ final class DiceErrand {
                 .put("root", "root").put("components", components).put("dataModel", new JSONObject());
     }
 
-    private void add(ComponentType type, String id, String title, String subtitle,
+    private void add(ComponentType type, String id, String title, @Nullable String subtitle,
             @Nullable String action, @Nullable Runnable intent) {
         mRows.put(id, new Row(type, id, title, subtitle, action, intent));
     }
 
     boolean handles(A2uiComponent component) {
         Row row = mRows.get(component.getId());
-        return row != null && row.intent() != null && row.type() == component.getType()
+        return row != null && row.type() == component.getType() && row.action() != null
                 && row.action().equals(component.getAction());
     }
 
-    void apply(A2uiComponent component) {
-        if (handles(component)) mRows.get(component.getId()).intent().run();
+    boolean isChecked(A2uiComponent component) {
+        return mCheckedItems.contains(component.getId());
+    }
+
+    boolean apply(A2uiComponent component, @Nullable Boolean checked) {
+        if (!handles(component)) return false;
+        Row row = mRows.get(component.getId());
+        if (row.type() == ComponentType.CHECK_BOX) {
+            return checked != null && (checked
+                    ? mCheckedItems.add(row.id()) : mCheckedItems.remove(row.id()));
+        }
+        row.intent().run();
+        return true;
     }
 
     boolean updateJourney(boolean parked, boolean driving) {

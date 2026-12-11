@@ -189,6 +189,43 @@ def assert_has_verdict(verdicts, *, op, **fields):
 
 
 def dice_arc(serial, display, output, verdict_path, advance, daemon, record):
+    def wait_for_rows(*titles):
+        deadline = time.monotonic() + 12
+        while True:
+            nodes = dump_ui_nodes(serial)
+            if all(find_node(nodes, title) for title in titles):
+                return nodes
+            if time.monotonic() >= deadline:
+                raise CheckFailure(f"expected DICE rows {titles}, got {nodes}")
+
+    def tap_node(nodes, title, class_substr=None):
+        node = find_node(nodes, title, class_substr)
+        if not node or not node["enabled"]:
+            raise CheckFailure(f"DICE control {title!r} is not available")
+        x, y = bounds_center(node["bounds"])
+        run_adb(serial, "shell", "input", "tap", str(x), str(y))
+
+    def save_store(store):
+        tap_node(wait_for_rows(store), store)
+        nodes = wait_for_rows("Save list")
+        _, position = read_verdicts_since(verdict_path, 0)
+        tap_node(nodes, "Save list")
+        nodes = wait_for_rows("Save list?", "Confirm")
+        verdicts, _ = read_verdicts_since(verdict_path, position)
+        assert_has_verdict(verdicts, op="invoke", action="diceSaveList", mask=0,
+                           source="delivered", decision="CONFIRM")
+        tap_node(nodes, "Confirm", "Button")
+        nodes = wait_for_rows("List saved", "All stores")
+        verdicts, _ = read_verdicts_since(verdict_path, position)
+        saves = [v for v in verdicts if v.get("op") == "invoke"
+                 and v.get("action") == "diceSaveList"]
+        if (len(saves) != 2 or saves[1].get("decision") not in ("ALLOW", "CONFIRM")
+                or saves[1].get("mask") != 0 or saves[1].get("source") != "delivered"):
+            raise CheckFailure(f"{store}: expected fresh parked confirmation invoke, got {saves}")
+        tap_node(nodes, "All stores")
+        wait_for_rows(f"Saved list: {store}")
+        record("dice-save-list", {"store": store, "invokes": len(saves)})
+
     def phase(name, mask, summary, *, rich, source="delivered"):
         deadline = time.monotonic() + 12
         while True:
@@ -215,11 +252,7 @@ def dice_arc(serial, display, output, verdict_path, advance, daemon, record):
     phase.position = 0
     transition()
     nodes = phase("01-dice-park", 0, "Queens Center", rich=True)
-    start = find_node(nodes, "Start trip")
-    if not start or not start["enabled"]:
-        raise CheckFailure("DICE parked departure is not available")
-    x, y = bounds_center(start["bounds"])
-    run_adb(serial, "shell", "input", "tap", str(x), str(y))
+    tap_node(nodes, "Start trip")
     nodes = phase("02-dice-depart", 0, "En route · demo ETA 35 min", rich=True)
     if find_node(nodes, "Start trip"):
         raise CheckFailure("Departure action remained visible after fresh admission")
@@ -229,6 +262,12 @@ def dice_arc(serial, display, output, verdict_path, advance, daemon, record):
     phase("03-dice-drive", 511, "Queens Center", rich=False)
     transition()
     phase("04-dice-repark", 0, "Arrived: Queens Center", rich=True)
+    save_store("Target")
+    save_store("Food court")
+    wait_for_rows("Saved list: Target", "Saved list: Food court")
+    capture_screenshot(serial, display, os.path.join(output, "04-dice-saved-lists.png"))
+    record("dice-saved-lists-retained", {"stores": ["Target", "Food court"]})
+    _, phase.position = read_verdicts_since(verdict_path, 0)
     advance(1)
     time.sleep(3)
     phase("05-dice-stale", 511, "Arrived: Queens Center", rich=False, source="never-delivered")

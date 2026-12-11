@@ -537,9 +537,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
      * The one confirmation layout, tapped or spoken: the question and its detail on one left edge,
      * Cancel and Confirm in one row at the bottom right. car-ui's builder offers no custom view
      * and stacks its buttons in a column at the side, so the dialog's content is replaced whole.
-     * The framework's buttons keep the listeners and the AlertDialog contract; the visible pills
-     * press them, so a press is decided exactly as it was. Replaced, they are in no window: there
-     * is one "Confirm" for touch, rotary and uiautomator.
+     * The visible pills handle touch, rotary and uiautomator; the framework buttons remain
+     * detached from the window.
      */
     @VisibleForTesting
     @NonNull
@@ -561,7 +560,14 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         content.findViewById(R.id.a2ui_confirm_cancel).setOnClickListener(
                 ignored -> dialog.getButton(AlertDialog.BUTTON_NEGATIVE).performClick());
         content.findViewById(R.id.a2ui_confirm_ok).setOnClickListener(
-                ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick());
+                ignored -> {
+                    if (!dialog.isShowing()) return;
+                    try {
+                        onConfirm.onClick(dialog, AlertDialog.BUTTON_POSITIVE);
+                    } finally {
+                        dialog.dismiss();
+                    }
+                });
         android.view.Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawableResource(R.drawable.a2ui_dialog_background);
@@ -1590,14 +1596,13 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                 new CarUiRenderer.CheckBoxState() {
                     @Override
                     public boolean isChecked(A2uiComponent component) {
-                        return mWinter != null && isWinterOption(component)
-                                && mWinter.isOptionChecked();
+                        return policyDemoChecked(component);
                     }
 
                     @Override
                     public void onChecked(A2uiComponent component, boolean checked) {
                         if (!currentPolicyDemoAction(component, generation)) return;
-                        showWinterOption(winterRow(component));
+                        showPolicyDemoOption(component);
                         authorizePolicyDemoAction(component, generation, false, checked);
                     }
                 });
@@ -1675,11 +1680,12 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             }
             if (confirmed || decision == A2uiActionPolicy.Decision.ALLOW) {
                 if (showingDice()) {
-                    mDice.apply(component);
-                    mPolicyGate.replaceProposal(diceProposal());
+                    if (mDice.apply(component, checked)) {
+                        mPolicyGate.replaceProposal(diceProposal());
+                    }
                 } else if (checked != null && isWinterOption(component)) {
                     mWinter.setOptionChecked(checked);
-                    showWinterOption(winterRow(component));
+                    showPolicyDemoOption(component);
                 } else if (!isWinterOption(component)) {
                     if (mWinter.mProcessor.confirmAction(WinterOnboarding.SURFACE_ID,
                             component.getId(), component.getAction(), null,
@@ -1701,15 +1707,17 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         });
     }
 
-    private CarUiContentListItem winterRow(A2uiComponent component) {
-        int index = CarUiRenderer.renderableRows(mRenderedRoot).indexOf(component);
-        return (CarUiContentListItem) mItems.get(index);
+    private boolean policyDemoChecked(A2uiComponent component) {
+        return showingDice() ? mDice != null && mDice.isChecked(component)
+                : mWinter != null && isWinterOption(component) && mWinter.isOptionChecked();
     }
 
-    private void showWinterOption(CarUiContentListItem row) {
+    private void showPolicyDemoOption(A2uiComponent component) {
+        int index = CarUiRenderer.renderableRows(mRenderedRoot).indexOf(component);
+        CarUiContentListItem row = (CarUiContentListItem) mItems.get(index);
         CarUiContentListItem.OnCheckedChangeListener listener = row.getOnCheckedChangeListener();
         row.setOnCheckedChangeListener(null);
-        row.setChecked(mWinter.isOptionChecked());
+        row.setChecked(policyDemoChecked(component));
         row.setOnCheckedChangeListener(listener);
         mLimitedDelegate.notifyDataSetChanged();
     }

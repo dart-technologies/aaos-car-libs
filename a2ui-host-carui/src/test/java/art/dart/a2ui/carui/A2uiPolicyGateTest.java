@@ -294,16 +294,109 @@ public class A2uiPolicyGateTest {
         await(() -> titles().contains("List saved"));
     }
 
+    @Test
+    public void diceCheckBoxesAreScopedToTheStoreAndSurviveRepark() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
+            start(server, "dice-errand");
+            await(() -> titles().contains("Target"));
+            tap("Target");
+            await(() -> titles().contains("Paper towels"));
+            assertThat(row("Paper towels").getAction())
+                    .isEqualTo(CarUiContentListItem.Action.CHECK_BOX);
+            assertThat(row("Paper towels").isChecked()).isFalse();
+            row("Paper towels").setChecked(true);
+            await(() -> titles().contains("Paper towels") && row("Paper towels").isChecked());
+            tap("All stores");
+            await(() -> titles().contains("Food court"));
+            tap("Food court");
+            await(() -> titles().contains("Dinner to go"));
+            assertThat(row("Dinner to go").isChecked()).isFalse();
+            tap("All stores");
+            await(() -> titles().contains("Start trip") && titles().contains("Target"));
+            tap("Start trip");
+            await(() -> !titles().contains("Start trip") && titles().contains("Target"));
+            mask.set(511);
+            drive(mActivity, 511);
+            await(() -> titles().equals(java.util.List.of("Queens Center")));
+            mask.set(0);
+            drive(mActivity, 0);
+            await(() -> titles().contains("Arrived: Queens Center"));
+            tap("Target");
+            await(() -> titles().contains("Paper towels"));
+            assertThat(row("Paper towels").isChecked()).isTrue();
+            row("Paper towels").setChecked(false);
+            await(() -> titles().contains("Paper towels") && !row("Paper towels").isChecked());
+        }
+    }
+
+    @Test
+    public void diceConfirmReinvokesOnceAndCannotReplayTheSave() throws Exception {
+        for (String secondDecision : new String[]{"ALLOW", "CONFIRM"}) {
+            AtomicInteger mask = new AtomicInteger();
+            AtomicInteger saveInvokes = new AtomicInteger();
+            try (LoopbackPolicyServer server = diceServer(mask, saveInvokes, secondDecision)) {
+                start(server, "dice-errand");
+                await(() -> titles().contains("Target"));
+                tap("Target");
+                await(() -> titles().contains("Save list"));
+                tap("Save list");
+                await(() -> confirmation() != null && confirmation().isShowing());
+                assertThat(saveInvokes.get()).isEqualTo(1);
+                assertThat(titles()).doesNotContain("List saved");
+                AlertDialog dialog = confirmation();
+                dialog.findViewById(R.id.a2ui_confirm_ok).performClick();
+                assertThat(dialog.isShowing()).isFalse();
+                dialog.findViewById(R.id.a2ui_confirm_ok).performClick();
+                await(() -> titles().contains("List saved"));
+                assertThat(row("List saved").getOnClickListener()).isNull();
+                assertThat(saveInvokes.get()).isEqualTo(2);
+            } finally {
+                mController.pause().stop().destroy();
+                mController = null;
+            }
+        }
+    }
+
+    @Test
+    public void diceConfirmRefusesAfterDrivingInvalidatesTheDialog() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        AtomicInteger saveInvokes = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, saveInvokes)) {
+            start(server, "dice-errand");
+            await(() -> titles().contains("Target"));
+            tap("Target");
+            await(() -> titles().contains("Save list"));
+            tap("Save list");
+            await(() -> confirmation() != null && confirmation().isShowing());
+            AlertDialog stale = confirmation();
+            mask.set(511);
+            drive(mActivity, 511);
+            assertThat(stale.isShowing()).isFalse();
+            mask.set(0);
+            drive(mActivity, 0);
+            await(() -> titles().contains("Save list"));
+            stale.findViewById(R.id.a2ui_confirm_ok).performClick();
+            saveDiceList();
+            assertThat(saveInvokes.get()).isEqualTo(3);
+        }
+    }
+
     private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes)
             throws Exception {
+        return diceServer(mask, saveInvokes, "CONFIRM");
+    }
+
+    private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes,
+            String secondDecision) throws Exception {
         return new LoopbackPolicyServer((in, out) -> {
             Map<?, ?> call = request(in);
             if ("invoke".equals(call.get("op"))) {
                 assertThat(mask.get()).isEqualTo(0);
                 String action = (String) call.get("action");
-                if ("diceSaveList".equals(action)) saveInvokes.incrementAndGet();
                 reply(out, "diceSaveList".equals(action)
-                        ? invoke(action, "CONFIRM", "DESTRUCTIVE")
+                        ? invoke(action, saveInvokes.incrementAndGet() % 2 == 1
+                                ? "CONFIRM" : secondDecision, "DESTRUCTIVE")
                         : invoke(action, "ALLOW", "NAVIGATION"));
                 return;
             }
