@@ -164,19 +164,23 @@ def elevenlabs(path: str, body: bytes, content_type: str, timeout: float = 30) -
         return response.read()
 
 
-SILENCE = re.compile(r"silence_(start|end): (-?[0-9.]+)")
+SILENCE = re.compile(r"silence_(start|end): (-?[0-9.]+(?:e[-+]?[0-9]+)?)")
 
 
-def speech_ended(lines, lead: float = 0.3) -> bool:
-    """True at the first pause after speech, reading ffmpeg silencedetect output line by line."""
-    heard = False
+def speech_ended(lines, min_speech: float = 0.3) -> bool:
+    """True at the first pause after at least `min_speech` s of sound, from silencedetect lines.
+
+    Shorter bursts (a click, a door) between silences are ignored, so they cannot end a turn.
+    """
+    sound_from = 0.0
     for line in lines:
         match = SILENCE.search(line)
         if not match:
             continue
+        at = float(match.group(2))
         if match.group(1) == "end":
-            heard = True
-        elif heard or float(match.group(2)) > lead:
+            sound_from = at
+        elif at - sound_from >= min_speech:
             return True
     return False
 

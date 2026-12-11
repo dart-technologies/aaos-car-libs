@@ -104,6 +104,9 @@ class DriverTest(unittest.TestCase):
         self.assertTrue(voice.speech_ended([line("start", 3.4)]))
         self.assertFalse(voice.speech_ended([line("start", 0), "size=12kB\n"]))
         self.assertFalse(voice.speech_ended([line("start", 0), line("end", 1.2)]))
+        self.assertFalse(voice.speech_ended([line("start", "2.08333e-05")]))
+        self.assertFalse(voice.speech_ended([line("start", 0), line("end", 1.2),
+                                             line("start", 1.35)]))
 
     def test_token_resolves_like_the_gateway(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {}, clear=True):
