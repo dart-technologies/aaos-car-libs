@@ -76,7 +76,7 @@ scripts/dice-voice.py --mode cached listen
 ```
 
 Run this from the repo with the gateway and Host B running. Allow microphone access if
-macOS prompts. Speak a beat and press Enter when done. `--mode cached` prevents model calls;
+macOS prompts. Speak a beat; the turn ends 0.7 s after you stop talking (`--pause`), or press Enter. `--mode cached` prevents model calls;
 drop it when the gateway is configured for audience prompts.
 
 For a fresh local gateway on macOS, generate its certificates with Homebrew OpenSSL
@@ -105,7 +105,7 @@ ffmpeg -i build/dice-voice/plan.mp3 -ac 2 -ar 48000 \
   -f audiotoolbox -audio_device_index 2 -
 ```
 
-Press Enter in the driver terminal after playback. Repeat with `park.mp3` and `list.mp3`.
+The turn ends on the pause after playback. Repeat with `park.mp3` and `list.mp3`.
 The JSON output shows the transcript (`heard`), cache hit (`source: "beat"` and the beat ID),
 and `sttMs` (local transcription time). `endToEndMs` includes capture and ends when the adb
 broadcast returns; it does not measure the first rendered frame or spoken reply.

@@ -11,7 +11,7 @@ never reaches the screen.
   scripts/dice-voice.py prepare                # record the three beats' driver voice once
   scripts/dice-voice.py beat plan              # recorded voice + cached answer (the recording)
   scripts/dice-voice.py say "is there coffee on the way"   # typed audience prompt, live
-  scripts/dice-voice.py listen                 # push-to-talk mic, speech-to-text, live
+  scripts/dice-voice.py listen                 # mic until you pause, speech-to-text, live
   scripts/dice-voice.py talk                   # stage loop: Enter=mic, 1-3=beats, text=prompt
 
 Live answers need a realtime API key in the gateway's .env (or the worker tunnel,
@@ -28,6 +28,7 @@ import json
 import os
 import pathlib
 import re
+import select
 import shutil
 import ssl
 import subprocess
@@ -163,25 +164,65 @@ def elevenlabs(path: str, body: bytes, content_type: str, timeout: float = 30) -
         return response.read()
 
 
-def record(path: pathlib.Path, seconds: float, device: str) -> None:
-    """Push-to-talk: record until Enter (or `seconds`), 16 kHz mono WAV."""
+SILENCE = re.compile(r"silence_(start|end): (-?[0-9.]+)")
+
+
+def speech_ended(lines, lead: float = 0.3) -> bool:
+    """True at the first pause after speech, reading ffmpeg silencedetect output line by line."""
+    heard = False
+    for line in lines:
+        match = SILENCE.search(line)
+        if not match:
+            continue
+        if match.group(1) == "end":
+            heard = True
+        elif heard or float(match.group(2)) > lead:
+            return True
+    return False
+
+
+def record(path: pathlib.Path, seconds: float, device: str, pause: float = 0.7) -> None:
+    """Record 16 kHz mono WAV until the speaker pauses for `pause` s, Enter, or `seconds`."""
     if not shutil.which("ffmpeg"):
         raise Failure("listen needs ffmpeg on PATH")
     source = ["-f", "avfoundation", "-i", f":{device}"] if sys.platform == "darwin" else \
         ["-f", "pulse", "-i", device]
-    proc = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", *source, "-t", str(seconds),
-                             "-ac", "1", "-ar", "16000", str(path)], stdin=subprocess.PIPE)
-    print("listening… press Enter when done", file=sys.stderr, flush=True)
-    stopper = threading.Thread(target=lambda: (sys.stdin.readline(), _stop(proc)), daemon=True)
-    stopper.start()
-    if proc.wait(timeout=seconds + 5):
-        raise Failure(f"ffmpeg could not record from {device!r}")
+    proc = subprocess.Popen(["ffmpeg", "-hide_banner", "-nostats", "-loglevel", "info", "-y",
+                             *source, "-t", str(seconds),
+                             "-af", f"silencedetect=noise=-35dB:d={pause}",
+                             "-ac", "1", "-ar", "16000", str(path)],
+                            stdin=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    print("listening… stops when you pause (or press Enter)", file=sys.stderr, flush=True)
+    log: list[str] = []
+
+    def lines():
+        for line in proc.stderr:
+            log.append(line)
+            yield line
+
+    endpoint = threading.Thread(target=lambda: speech_ended(lines()) and _stop(proc), daemon=True)
+    endpoint.start()
+    deadline = time.monotonic() + seconds + 5
+    while proc.poll() is None and time.monotonic() < deadline:
+        # Poll stdin rather than block on it, so an auto-stopped turn leaves no reader behind
+        # to swallow the next line typed into `talk`.
+        if sys.stdin.isatty() and select.select([sys.stdin], [], [], 0.05)[0]:
+            sys.stdin.readline()
+            _stop(proc)
+        else:
+            time.sleep(0.05)
+    if proc.wait(timeout=5):
+        raise Failure(f"ffmpeg could not record from {device!r}: {''.join(log[-3:]).strip()}")
+    endpoint.join(timeout=1)
 
 
 def _stop(proc: subprocess.Popen) -> None:
     if proc.poll() is None and proc.stdin:
-        proc.stdin.write(b"q")
-        proc.stdin.flush()
+        try:
+            proc.stdin.write("q")
+            proc.stdin.flush()
+        except (BrokenPipeError, ValueError):
+            pass
 
 
 def transcribe(path: pathlib.Path) -> str:
@@ -272,7 +313,7 @@ class Session:
         wav = CLIPS / "mic.wav"
         CLIPS.mkdir(parents=True, exist_ok=True)
         capture_started = time.monotonic()
-        record(wav, self.args.max_seconds, self.args.mic_device)
+        record(wav, self.args.max_seconds, self.args.mic_device, self.args.pause)
         stt_started = time.monotonic()
         heard = transcribe(wav)
         if not heard:
@@ -318,6 +359,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-audio", action="store_true", help="do not play the beat clips")
     parser.add_argument("--json", action="store_true", help="also print the full reply")
     parser.add_argument("--max-seconds", type=float, default=12)
+    parser.add_argument("--pause", type=float, default=0.7,
+                        help="seconds of silence after speech that end a mic turn")
     parser.add_argument("--mic-device", default="default",
                         help="ffmpeg input: AVFoundation audio name or index on macOS, PulseAudio source on Linux")
     commands = parser.add_subparsers(dest="command", required=True)

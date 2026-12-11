@@ -41,7 +41,7 @@ class DriverTest(unittest.TestCase):
         args = voice.main.__globals__["argparse"].Namespace(
             host="127.0.0.1", port=self.httpd.server_address[1], token="tok",
             cacert=pathlib.Path(__file__), serial="emulator-5554", mode="auto", restrictions=0,
-            dry_run=False, no_audio=True, json=False, max_seconds=1)
+            dry_run=False, no_audio=True, json=False, max_seconds=1, pause=0.7)
         plain = lambda host, port, context, timeout: voice.http.client.HTTPConnection(
             host, port, timeout=timeout)
         with mock.patch.object(voice.ssl, "create_default_context",
@@ -89,13 +89,21 @@ class DriverTest(unittest.TestCase):
             clock.monotonic.side_effect = [0, 7, 8, 8.25, 8.5]
             reply = session.listen()
         wav = pathlib.Path(tmp) / "mic.wav"
-        record.assert_called_once_with(wav, 1, "Microsoft Teams Audio")
+        record.assert_called_once_with(wav, 1, "Microsoft Teams Audio", 0.7)
         transcribe.assert_called_once_with(wav)
         deliver.assert_called_once_with(heard, reply, "emulator-5554")
         self.assertEqual(reply["source"], "beat")
         stats = json.loads(show.call_args.args[0])
         self.assertEqual(stats["sttMs"], 1000)
         self.assertEqual(stats["endToEndMs"], 8500)
+
+    def test_mic_turn_ends_at_the_first_pause_after_speech(self):
+        line = "[silencedetect @ 0x1] silence_{}: {}\n".format
+        self.assertTrue(voice.speech_ended([line("start", 0), line("end", 1.2),
+                                            line("start", 4.1)]))
+        self.assertTrue(voice.speech_ended([line("start", 3.4)]))
+        self.assertFalse(voice.speech_ended([line("start", 0), "size=12kB\n"]))
+        self.assertFalse(voice.speech_ended([line("start", 0), line("end", 1.2)]))
 
     def test_token_resolves_like_the_gateway(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {}, clear=True):
