@@ -9,9 +9,9 @@
     "stops": [
       {
         "kind": "dinner",
-        "name": "Queens Center food court",
-        "detail": "Dinner to go, about 4 minutes added",
-        "addsMinutes": 4
+        "name": "Court Square Diner",
+        "detail": "Long Island City, about 8 minutes added",
+        "addsMinutes": 8
       },
       {
         "kind": "store",
@@ -26,7 +26,7 @@
     "parking": {
       "name": "Garage entrance B, 92nd Street",
       "detail": "Level 2, closest to Target",
-      "walkMinutes": 2,
+      "walkMinutes": 4,
       "walk": "Take the Level 2 skybridge, Target is on your right"
     }
   },
