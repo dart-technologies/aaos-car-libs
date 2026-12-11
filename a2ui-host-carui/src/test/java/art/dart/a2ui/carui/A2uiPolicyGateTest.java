@@ -5,6 +5,7 @@
 package art.dart.a2ui.carui;
 
 import static art.dart.a2ui.carui.A2uiHostCardsTest.drive;
+import static art.dart.a2ui.carui.A2uiHostCardsTest.reading;
 import static art.dart.a2ui.carui.LoopbackPolicyServer.reply;
 import static art.dart.a2ui.carui.LoopbackPolicyServer.request;
 import static com.google.common.truth.Truth.assertThat;
@@ -189,7 +190,7 @@ public class A2uiPolicyGateTest {
             await(() -> confirmation() != null && confirmation().isShowing());
             AlertDialog stale = confirmation();
 
-            drive(mActivity, 511);
+            CarUxRestrictionsUtil.getInstance(mActivity).setUxRestrictions(reading(511));
             assertThat(titles()).isEmpty();
             assertThat(stale.isShowing()).isFalse();
             await(() -> titles().contains("Apply"));

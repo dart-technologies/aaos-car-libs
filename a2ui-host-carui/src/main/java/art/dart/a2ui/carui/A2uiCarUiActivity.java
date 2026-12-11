@@ -1514,10 +1514,14 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             mPolicyConfirmation = null;
         }
         CarUxRestrictions restrictions = snapshot.getRestrictions();
+        Set<ComponentType> allowed = allowedFor(snapshot.getSource(), restrictions);
+        if (mDemoMedia != null) {
+            mDemoMedia.setImagesAllowed(allowed.contains(ComponentType.IMAGE));
+        }
         PolicyServiceClient.Admission admission = mPolicyGate.current();
         A2uiComponent tree = admission == null ? null : admission.mTree;
         if (tree != null) {
-            tree = A2uiPruner.prune(tree, allowedFor(snapshot.getSource(), restrictions));
+            tree = A2uiPruner.prune(tree, allowed);
             if (tree != null) {
                 Set<ComponentType> remoteAllowed = admission.mReading.trustworthy()
                         ? A2uiRestrictionPolicy.allowedComponents(admission.mReading.mask())
