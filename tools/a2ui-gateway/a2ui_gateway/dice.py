@@ -37,8 +37,7 @@ ACTIONS = ("", "navigate", "open", "select")
 BEAT_MATCH = 0.82
 WORD_MATCH = 0.7
 # Words a re-phrasing adds without changing the question ("we are" for "we're", "um").
-_FILLER = frozenset("a am an and are can could do does have i is it just not of please so the "
-                    "to uh um we will would you".split())
+_FILLER = frozenset(["a", "am", "an", "and", "are", "can", "could", "do", "does", "have", "i", "is", "it", "just", "not", "of", "please", "so", "the", "to", "uh", "um", "we", "will", "would", "you"])
 DEFAULT_DEADLINE_MS = 6000
 LIVE_MAX_TOKENS = 1200
 _WORD = re.compile(r"\berrand(s)?\b", re.IGNORECASE)
