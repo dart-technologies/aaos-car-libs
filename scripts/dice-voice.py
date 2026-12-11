@@ -39,7 +39,11 @@ import uuid
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DATA = ROOT / "a2ui-automotive" / "botopia" / "dice-voice.json"
 CLIPS = ROOT / "build" / "dice-voice"
-CA = ROOT / "tools" / "a2ui-gateway" / "certs" / "dev-ca.pem"
+# Host B's debug trust bundle: the worker CA after `demo-gateway-tunnel.sh ca`, plus this
+# machine's own dev CA. Without a tunnel setup, the local CA alone.
+CA_BUNDLE = ROOT / "a2ui-host-carui" / "src" / "debug" / "devca" / "res" / "raw" / "a2ui_dev_ca.pem"
+LOCAL_CA = ROOT / "tools" / "a2ui-gateway" / "certs" / "dev-ca.pem"
+CA = CA_BUNDLE if CA_BUNDLE.is_file() else LOCAL_CA
 ACTION = "art.dart.a2ui.carui.action.DICE_TURN"
 EXTRA = "art.dart.a2ui.carui.extra."
 SCHEMA = "dice.voice.v1"
