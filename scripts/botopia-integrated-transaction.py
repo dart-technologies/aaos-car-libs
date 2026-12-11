@@ -211,8 +211,10 @@ def main(argv=None):
 
     os.makedirs(args.out_dir, exist_ok=True)
     verdict_path = os.path.join(args.out_dir, "verdicts.jsonl")
-    if os.path.exists(verdict_path):
-        os.unlink(verdict_path)
+    report_path = os.path.join(args.out_dir, "report.json")
+    for stale in (verdict_path, report_path):
+        if os.path.exists(stale):
+            os.unlink(stale)
 
     sock_dir = tempfile.mkdtemp(prefix="botopia-tx-")
     sock_path = os.path.join(sock_dir, "a2ui.sock")
@@ -404,11 +406,15 @@ def main(argv=None):
         record("recovery", {"verdicts": len(vs)})
 
         results["result"] = "PASS"
-        with open(os.path.join(args.out_dir, "report.json"), "w", encoding="utf-8") as handle:
+        with open(report_path, "w", encoding="utf-8") as handle:
             json.dump(results, handle, indent=2)
         print("ALL INTEGRATED TRANSACTION CHECKS PASSED")
         return 0
     except CheckFailure as exc:
+        results["result"] = "FAIL"
+        results["error"] = str(exc)
+        with open(report_path, "w", encoding="utf-8") as handle:
+            json.dump(results, handle, indent=2)
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
     finally:
