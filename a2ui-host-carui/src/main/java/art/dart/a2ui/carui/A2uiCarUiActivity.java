@@ -183,9 +183,18 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     boolean mShowingAgent;
 
     @Nullable private WinterOnboarding mWinter;
+    @Nullable private DiceErrand mDice;
 
     private boolean showingWinter() {
         return !mShowingAgent && WinterOnboarding.SURFACE_ID.equals(mSurfaceId);
+    }
+
+    private boolean showingDice() {
+        return !mShowingAgent && DiceErrand.SURFACE_ID.equals(mSurfaceId);
+    }
+
+    private boolean showingPolicyDemo() {
+        return showingWinter() || showingDice();
     }
 
     /** The corpus surface to return to before the lane replaces its surfaces. */
@@ -381,7 +390,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     /** The current surface projected from its root, or null (renders nothing: fail closed). */
     @Nullable
     private A2uiComponent currentProjection() {
-        if (showingWinter()) return null;
+        if (showingPolicyDemo()) return null;
         A2uiSurface surface = surfaceProcessor().getSurface(mSurfaceId);
         try {
             return surface == null ? null : surface.project(DemoTrace.ROOT_ID);
@@ -719,6 +728,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     private Integer mDemoOverride;
 
     static final String EXTRA_WINTER_COMMUTE = "art.dart.a2ui.carui.extra.WINTER_COMMUTE";
+    static final String EXTRA_DICE_ERRAND = "art.dart.a2ui.carui.extra.DICE_ERRAND";
     private static final String WINTER_OPTION_ACTION = "select";
     private PolicyRenderGate mPolicyGate;
     private AlertDialog mPolicyConfirmation;
@@ -914,8 +924,9 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mUnlimitedList.setAdapter(mUnlimited);
         mLimiter.setAdapter(mLimited);
 
-        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
-                && getIntent().getBooleanExtra(EXTRA_WINTER_COMMUTE, false)) {
+        if (getIntent().getBooleanExtra(EXTRA_DICE_ERRAND, false)) {
+            selectCase(DiceErrand.SURFACE_ID);
+        } else if (getIntent().getBooleanExtra(EXTRA_WINTER_COMMUTE, false)) {
             selectCase(WinterOnboarding.SURFACE_ID);
         }
         registerDemoReceiverIfDebuggable();
@@ -939,7 +950,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mCardList.setVisibility(View.GONE);
         mVisualPanel.setVisibility(View.GONE);
         mChangeStrip.setVisibility(View.GONE);
-        mSurfaceHeading.setText("Winter commute setup");
+        mSurfaceHeading.setText(showingDice() ? "DICE · Errand concierge" : "Winter commute setup");
         applyToolbarVisibility(mDiagnosticsExpanded);
         if (mStarted) mPolicyGate.start();
     }
@@ -1136,7 +1147,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     // Package-private so A2uiVoiceGateTest can pin that this method asks the gate.
     @VisibleForTesting
     void startListening() {
-        if (showingWinter()) return;
+        if (showingPolicyDemo()) return;
         // The vehicle is asked first, before the permission and the recogniser, so the refusal
         // depends on neither.
         CarUxRestrictionsUtil.RestrictionsSnapshot snapshot =
@@ -1218,7 +1229,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
      */
     @VisibleForTesting
     void onHeard(@Nullable String spoken) {
-        if (showingWinter()) return;
+        if (showingPolicyDemo()) return;
         // Asked here too, not only in startListening(): the debug SPEAK receiver calls this
         // directly, and a result in flight can outlive the reading that authorised the session.
         CarUxRestrictionsUtil.RestrictionsSnapshot snapshot =
@@ -1520,6 +1531,16 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             mDemoMedia.setImagesAllowed(allowed.contains(ComponentType.IMAGE));
         }
         PolicyServiceClient.Admission admission = mPolicyGate.current();
+        if (showingDice() && mDice != null && admission != null
+                && admission.mReading.trustworthy()
+                && mDice.updateJourney(
+                        admission.mReading.mask() == 0 && isParked(snapshot.getSource(), restrictions),
+                        (admission.mReading.mask()
+                                & A2uiRestrictionPolicy.UX_RESTRICTIONS_FULLY_RESTRICTED)
+                                == A2uiRestrictionPolicy.UX_RESTRICTIONS_FULLY_RESTRICTED)) {
+            mPolicyGate.replaceProposal(diceProposal());
+            return;
+        }
         A2uiComponent tree = admission == null ? null : admission.mTree;
         if (tree != null) {
             tree = A2uiPruner.prune(tree, allowed);
@@ -1543,12 +1564,12 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                 if (!admission.mReading.trustworthy() || admission.mReading.mask() != 0) {
                     return A2uiActionPolicy.Decision.REFUSE;
                 }
-                return stricterWinterDecision(component, remote);
+                return stricterPolicyDemoDecision(component, remote);
             }
 
             @Override
             public void onInvoke(A2uiComponent component) {
-                authorizeWinterAction(component, generation, false);
+                authorizePolicyDemoAction(component, generation, false, null);
             }
         };
         List<CarUiListItem> rows = CarUiRenderer.render(mRenderedRoot, binder,
@@ -1561,14 +1582,21 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
 
                     @Override
                     public void onChecked(A2uiComponent component, boolean checked) {
-                        if (!currentWinterAction(component, generation)) return;
+                        if (!currentPolicyDemoAction(component, generation)) return;
                         showWinterOption(winterRow(component));
-                        authorizeWinterAction(component, generation, false, checked);
+                        authorizePolicyDemoAction(component, generation, false, checked);
                     }
                 });
         List<String> keys = new ArrayList<>();
         List<A2uiComponent> drawn = CarUiRenderer.renderableRows(mRenderedRoot);
-        for (A2uiComponent component : drawn) keys.add(mRowEpoch + ":" + component.getId());
+        for (int i = 0; i < drawn.size(); i++) {
+            A2uiComponent component = drawn.get(i);
+            keys.add(mRowEpoch + ":" + component.getId());
+            if (showingDice() && component.getType() == ComponentType.CARD) {
+                ((CarUiContentListItem) rows.get(i)).setIcon(
+                        getDrawable(android.R.drawable.ic_menu_info_details));
+            }
+        }
         mLimitedList.setVisibility(rows.isEmpty() ? View.INVISIBLE : View.VISIBLE);
         applyRows(rows, keys, true);
         updateBanner(snapshot.getSource(), restrictions.getActiveRestrictions());
@@ -1577,10 +1605,12 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mEmptyState.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
-    private A2uiActionPolicy.Decision localWinterDecision(A2uiComponent component) {
-        if (!(WinterOnboarding.APPLY_ID.equals(component.getId())
+    private A2uiActionPolicy.Decision localPolicyDemoDecision(A2uiComponent component) {
+        boolean handled = showingDice() ? mDice != null && mDice.handles(component)
+                : (WinterOnboarding.APPLY_ID.equals(component.getId())
                 && WinterOnboarding.APPLY_ACTION.equals(component.getAction())
-                && component.getType() == ComponentType.BUTTON) && !isWinterOption(component)) {
+                && component.getType() == ComponentType.BUTTON) || isWinterOption(component);
+        if (!handled) {
             return A2uiActionPolicy.Decision.REFUSE;
         }
         CarUxRestrictionsUtil.RestrictionsSnapshot snapshot = mRestrictions.getRestrictionsSnapshot();
@@ -1598,9 +1628,9 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                 && WINTER_OPTION_ACTION.equals(component.getAction());
     }
 
-    private A2uiActionPolicy.Decision stricterWinterDecision(A2uiComponent component,
+    private A2uiActionPolicy.Decision stricterPolicyDemoDecision(A2uiComponent component,
             @Nullable A2uiActionPolicy.Decision remote) {
-        A2uiActionPolicy.Decision local = localWinterDecision(component);
+        A2uiActionPolicy.Decision local = localPolicyDemoDecision(component);
         if (local == A2uiActionPolicy.Decision.REFUSE || remote == null
                 || remote == A2uiActionPolicy.Decision.REFUSE) {
             return A2uiActionPolicy.Decision.REFUSE;
@@ -1610,23 +1640,19 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                 ? A2uiActionPolicy.Decision.CONFIRM : A2uiActionPolicy.Decision.ALLOW;
     }
 
-    private boolean currentWinterAction(A2uiComponent component, long generation) {
+    private boolean currentPolicyDemoAction(A2uiComponent component, long generation) {
         return mPolicyGate != null && generation == mPolicyGate.generation()
                 && mPolicyGate.current() != null
                 && findRendered(mRenderedRoot, component.getId()) == component
-                && localWinterDecision(component) != A2uiActionPolicy.Decision.REFUSE;
+                && localPolicyDemoDecision(component) != A2uiActionPolicy.Decision.REFUSE;
     }
 
-    private void authorizeWinterAction(A2uiComponent component, long generation, boolean confirmed) {
-        authorizeWinterAction(component, generation, confirmed, null);
-    }
-
-    private void authorizeWinterAction(A2uiComponent component, long generation, boolean confirmed,
+    private void authorizePolicyDemoAction(A2uiComponent component, long generation, boolean confirmed,
             @Nullable Boolean checked) {
-        if (!currentWinterAction(component, generation)) return;
+        if (!currentPolicyDemoAction(component, generation)) return;
         mPolicyGate.authorize(generation, component.getAction(), verdict -> {
-            if (!currentWinterAction(component, generation)) return;
-            A2uiActionPolicy.Decision decision = stricterWinterDecision(component,
+            if (!currentPolicyDemoAction(component, generation)) return;
+            A2uiActionPolicy.Decision decision = stricterPolicyDemoDecision(component,
                     verdict.decision());
             if (decision == A2uiActionPolicy.Decision.REFUSE
                     || !verdict.reading().trustworthy() || verdict.reading().mask() != 0) {
@@ -1634,7 +1660,10 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                 return;
             }
             if (confirmed || decision == A2uiActionPolicy.Decision.ALLOW) {
-                if (checked != null && isWinterOption(component)) {
+                if (showingDice()) {
+                    mDice.apply(component);
+                    mPolicyGate.replaceProposal(diceProposal());
+                } else if (checked != null && isWinterOption(component)) {
                     mWinter.setOptionChecked(checked);
                     showWinterOption(winterRow(component));
                 } else if (!isWinterOption(component)) {
@@ -1652,7 +1681,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                         confirmMessage(component), (dialog, which) -> {
                             if (mPolicyConfirmation != dialog) return;
                             mPolicyConfirmation = null;
-                            authorizeWinterAction(component, generation, true, checked);
+                            authorizePolicyDemoAction(component, generation, true, checked);
                         });
             }
         });
@@ -2884,7 +2913,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
      */
     @VisibleForTesting
     boolean onPassengerRequest(@Nullable String media) {
-        if (showingWinter()) return false;
+        if (showingPolicyDemo()) return false;
         boolean taken = PassengerDisplay.request(media);
         if (!taken && PassengerMedia.forName(media) != null) {
             Log.i(TAG, "no passenger surface yet; the request plays when one starts: adb shell am"
@@ -2897,7 +2926,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     /** The closing card, only on a trusted parked reading; refresh() takes it away on any other. */
     @VisibleForTesting
     boolean showEndCard() {
-        if (showingWinter()) return false;
+        if (showingPolicyDemo()) return false;
         CarUxRestrictionsUtil.RestrictionsSnapshot snapshot =
                 mRestrictions.getRestrictionsSnapshot();
         if (!isParked(snapshot.getSource(), snapshot.getRestrictions())) {
@@ -3210,14 +3239,25 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
 
     @VisibleForTesting
     boolean selectCase(@Nullable String caseId) {
-        if (WinterOnboarding.SURFACE_ID.equals(caseId)) {
+        boolean dice = DiceErrand.SURFACE_ID.equals(caseId);
+        if (dice || WinterOnboarding.SURFACE_ID.equals(caseId)) {
             if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0
                     || mRestrictions.getDisplayId() != Display.DEFAULT_DISPLAY) return false;
             if (mPolicyGate != null) {
-                mPolicyGate.restart();
-                return true;
+                if (caseId.equals(mSurfaceId)) {
+                    mPolicyGate.restart();
+                    return true;
+                }
+                mPolicyGate.close();
+                mPolicyGate = null;
             }
-            if (mWinter == null) {
+            if (dice && mDice == null) {
+                try {
+                    mDice = DiceErrand.load(this);
+                } catch (IOException | JSONException invalid) {
+                    Log.w(TAG, "DICE errand data unavailable", invalid);
+                }
+            } else if (!dice && mWinter == null) {
                 try {
                     mWinter = new WinterOnboarding(this);
                 } catch (IOException | JSONException | A2uiProtocolException invalid) {
@@ -3230,7 +3270,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             mAgentBadge = null;
             mSurfaceId = caseId;
             mRowEpoch++;
-            setPolicyGate(mPolicyClient, mWinter == null ? null : mWinter.mProposal);
+            setPolicyGate(mPolicyClient, dice ? diceProposal()
+                    : (mWinter == null ? null : mWinter.mProposal));
             return true;
         }
         if (caseId == null || mProcessor.getSurface(caseId) == null) return false;
@@ -3250,6 +3291,17 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mAgentBadge = null;
         showSurface(caseId);
         return true;
+    }
+
+    @Nullable
+    private PolicyServiceClient.Proposal diceProposal() {
+        if (mDice == null) return null;
+        try {
+            return new PolicyServiceClient.Proposal(mDice.compose().toString());
+        } catch (IOException | JSONException invalid) {
+            Log.w(TAG, "DICE errand proposal unavailable", invalid);
+            return null;
+        }
     }
 
     /** Switches the rendered surface; {@link #mShowingAgent} says which processor owns it. */
@@ -3289,7 +3341,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         @Override
         public void onSurface(@NonNull String surfaceId, @NonNull AgentProvider provider,
                 @NonNull String badge) {
-            if (showingWinter()) return;
+            if (showingPolicyDemo()) return;
             mAgentThinking = false;
             mAgentBadge = badge;
             mShowingAgent = true;
@@ -3299,7 +3351,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
 
         @Override
         public void onAssistantText(@NonNull String text) {
-            if (showingWinter()) return;
+            if (showingPolicyDemo()) return;
             speak(text);
         }
 
@@ -3330,7 +3382,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     /** Sends one ask through the lane. The reply renders through refresh() like any surface. */
     @VisibleForTesting
     boolean askAgent(@Nullable String text) {
-        if (showingWinter()) return false;
+        if (showingPolicyDemo()) return false;
         if (mAgent == null || text == null || text.trim().isEmpty()) return false;
         // Back to the corpus first: the lane is about to replace the surface on screen.
         if (mShowingAgent) selectCase(mCorpusSurfaceId);
@@ -3369,7 +3421,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     /** Switches provider. The session resets the LANE's processor; the corpus is not touched. */
     @VisibleForTesting
     boolean selectAgentProvider(@Nullable AgentProvider provider) {
-        if (showingWinter()) return false;
+        if (showingPolicyDemo()) return false;
         if (mAgent == null || provider == null) return false;
         boolean switched = mAgent.provider() != provider;
         boolean reask = mShowingAgent && mAgent.lastAsk() != null;
@@ -3476,7 +3528,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     }
 
     private void showHandoffTargets() {
-        if (showingWinter()) return;
+        if (showingPolicyDemo()) return;
         android.view.Display[] displays = getSystemService(
                 android.hardware.display.DisplayManager.class).getDisplays();
         CharSequence[] labels = new CharSequence[displays.length];
@@ -3503,7 +3555,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
      */
     @VisibleForTesting
     void demonstrateHandoff(int destinationDisplayId) {
-        if (showingWinter()) return;
+        if (showingPolicyDemo()) return;
         // Logged: a handoff that silently lands on its own display looks like one that worked.
         StringBuilder visible = new StringBuilder();
         android.hardware.display.DisplayManager dm =

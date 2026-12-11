@@ -1,0 +1,146 @@
+/*
+ * Copyright (C) 2026 Dart Technologies
+ * Licensed under the Apache License, Version 2.0.
+ */
+package art.dart.a2ui.carui;
+
+import android.content.Context;
+
+import androidx.annotation.Nullable;
+
+import art.dart.a2ui.model.A2uiComponent;
+import art.dart.a2ui.model.ComponentType;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+final class DiceErrand {
+    static final String SURFACE_ID = "dice-errand";
+
+    private enum Journey { PLAN, EN_ROUTE, ARRIVED }
+
+    private record Store(String id, String name, String detail, List<String> items) {}
+
+    private record Row(ComponentType type, String id, String title, String subtitle,
+            @Nullable String action, @Nullable Runnable intent) {
+        JSONObject toJson() throws JSONException {
+            return new JSONObject().put("id", id).put("component", type.catalogName())
+                    .put("title", title).put("subtitle", subtitle).put("action", action);
+        }
+    }
+
+    private final String mOrigin;
+    private final String mDestination;
+    private final int mEta;
+    private final List<Store> mStores = new ArrayList<>();
+    private final Map<String, Row> mRows = new LinkedHashMap<>();
+    private Journey mJourney = Journey.PLAN;
+    private Store mDetails;
+    private Store mStop;
+    private Store mSavedList;
+    private boolean mSawDriving;
+
+    static DiceErrand load(Context context) throws IOException, JSONException {
+        try (InputStream input = context.getAssets().open("dice-errand.json")) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            byte[] buffer = new byte[1024];
+            int count;
+            while ((count = input.read(buffer)) != -1) bytes.write(buffer, 0, count);
+            return new DiceErrand(new JSONObject(new String(bytes.toByteArray(),
+                    StandardCharsets.UTF_8)));
+        }
+    }
+
+    DiceErrand(JSONObject data) throws JSONException {
+        mOrigin = data.getString("origin");
+        mDestination = data.getString("destination");
+        mEta = data.getInt("etaMinutes");
+        JSONArray stores = data.getJSONArray("stores");
+        for (int i = 0; i < stores.length(); i++) {
+            JSONObject store = stores.getJSONObject(i);
+            JSONArray items = store.getJSONArray("items");
+            List<String> list = new ArrayList<>();
+            for (int item = 0; item < items.length(); item++) list.add(items.getString(item));
+            mStores.add(new Store(store.getString("id"), store.getString("name"),
+                    store.getString("detail"), list));
+        }
+    }
+
+    JSONObject compose() throws JSONException {
+        mRows.clear();
+        String title = mJourney == Journey.ARRIVED ? "Arrived: " + mDestination : mDestination;
+        String route = switch (mJourney) {
+            case PLAN -> mOrigin + " · demo ETA " + mEta + " min";
+            case EN_ROUTE -> "En route · demo ETA " + mEta + " min";
+            case ARRIVED -> mStop == null ? "Ready for your errand" : "Next stop: " + mStop.name();
+        };
+        add(ComponentType.TEXT, "summary", title, route, null, null);
+        if (mJourney == Journey.PLAN) {
+            add(ComponentType.CARD, "depart", "Start trip", "Show route context on this display",
+                    "navigate", () -> mJourney = Journey.EN_ROUTE);
+        }
+        if (mDetails == null) {
+            for (Store store : mStores) {
+                add(ComponentType.CARD, "store-" + store.id(), store.name(), store.detail(),
+                        "open", () -> mDetails = store);
+            }
+        } else {
+            Store store = mDetails;
+            add(ComponentType.CARD, "details", store.name(), store.detail(), null, null);
+            add(ComponentType.CARD, "stop", mStop == store ? "Stop added" : "Add stop", store.name(),
+                    "select", () -> mStop = store);
+            if (mJourney != Journey.EN_ROUTE) {
+                add(ComponentType.CARD, "save", mSavedList == store ? "List saved" : "Save list",
+                        String.join(" · ", store.items()), "diceSaveList", () -> mSavedList = store);
+            }
+            add(ComponentType.CARD, "stores", "All stores", mDestination, "open",
+                    () -> mDetails = null);
+        }
+        if (mSavedList != null && mDetails == null) {
+            add(ComponentType.CARD, "saved", "Saved list: " + mSavedList.name(),
+                    String.join(" · ", mSavedList.items()), null, null);
+        }
+        JSONArray components = new JSONArray();
+        components.put(new JSONObject().put("id", "root")
+                .put("component", ComponentType.COLUMN.catalogName())
+                .put("children", new JSONArray(new ArrayList<>(mRows.keySet()))));
+        for (Row row : mRows.values()) components.put(row.toJson());
+        return new JSONObject().put("op", "drive").put("surfaceId", SURFACE_ID)
+                .put("version", "1.0").put("catalogId", "automotive").put("display", "driver")
+                .put("root", "root").put("components", components).put("dataModel", new JSONObject());
+    }
+
+    private void add(ComponentType type, String id, String title, String subtitle,
+            @Nullable String action, @Nullable Runnable intent) {
+        mRows.put(id, new Row(type, id, title, subtitle, action, intent));
+    }
+
+    boolean handles(A2uiComponent component) {
+        Row row = mRows.get(component.getId());
+        return row != null && row.intent() != null && row.type() == component.getType()
+                && row.action().equals(component.getAction());
+    }
+
+    void apply(A2uiComponent component) {
+        if (handles(component)) mRows.get(component.getId()).intent().run();
+    }
+
+    boolean updateJourney(boolean parked, boolean driving) {
+        if (mJourney != Journey.EN_ROUTE) return false;
+        if (driving) mSawDriving = true;
+        if (!parked || !mSawDriving) return false;
+        mJourney = Journey.ARRIVED;
+        mDetails = null;
+        return true;
+    }
+}

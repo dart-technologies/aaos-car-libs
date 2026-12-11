@@ -44,6 +44,7 @@ import xml.etree.ElementTree as ET
 ACTIVITY = "art.dart.a2ui.carui/.A2uiCarUiActivity"
 PACKAGE = "art.dart.a2ui.carui"
 EXTRA_WINTER = "art.dart.a2ui.carui.extra.WINTER_COMMUTE"
+EXTRA_DICE = "art.dart.a2ui.carui.extra.DICE_ERRAND"
 HOST_B_PORT = 8788
 
 
@@ -187,6 +188,60 @@ def assert_has_verdict(verdicts, *, op, **fields):
     raise CheckFailure(f"missing verdict op={op!r} fields={fields!r} in {verdicts[-4:]!r}")
 
 
+def dice_arc(serial, display, output, verdict_path, advance, daemon, record):
+    def phase(name, mask, summary, *, rich, source="delivered"):
+        deadline = time.monotonic() + 12
+        while True:
+            nodes = dump_ui_nodes(serial)
+            if (find_node(nodes, summary) and bool(find_node(nodes, "Target")) == rich
+                    and bool(find_node(nodes, "Food court")) == rich):
+                break
+            if time.monotonic() >= deadline:
+                raise CheckFailure(f"{name}: unexpected DICE rows: {nodes}")
+        verdicts, _ = read_verdicts_since(verdict_path, phase.position)
+        fields = {"surface": "dice-errand", "mask": mask, "source": source}
+        assert_has_verdict(verdicts, op="drive", **fields)
+        assert_has_verdict(verdicts, op="admit", admit="allow")
+        _, phase.position = read_verdicts_since(verdict_path, 0)
+        capture_screenshot(serial, display, os.path.join(output, f"{name}.png"))
+        record(name, {"mask": mask, "rich": rich, "verdicts": len(verdicts)})
+        return nodes
+
+    def transition():
+        events = advance(2)
+        if events[0].get("ack") != "ok\n" or events[1].get("rc") != 0:
+            raise CheckFailure(f"DICE simulator event failed: {events}")
+
+    phase.position = 0
+    transition()
+    nodes = phase("01-dice-park", 0, "Queens Center", rich=True)
+    start = find_node(nodes, "Start trip")
+    if not start or not start["enabled"]:
+        raise CheckFailure("DICE parked departure is not available")
+    x, y = bounds_center(start["bounds"])
+    run_adb(serial, "shell", "input", "tap", str(x), str(y))
+    nodes = phase("02-dice-depart", 0, "En route · demo ETA 35 min", rich=True)
+    if find_node(nodes, "Start trip"):
+        raise CheckFailure("Departure action remained visible after fresh admission")
+    verdicts, _ = read_verdicts_since(verdict_path, 0)
+    assert_has_verdict(verdicts, op="invoke", action="navigate", decision="ALLOW")
+    transition()
+    phase("03-dice-drive", 511, "Queens Center", rich=False)
+    transition()
+    phase("04-dice-repark", 0, "Arrived: Queens Center", rich=True)
+    advance(1)
+    time.sleep(3)
+    phase("05-dice-stale", 511, "Arrived: Queens Center", rich=False, source="never-delivered")
+    daemon.terminate()
+    daemon.wait(timeout=5)
+    time.sleep(1.5)
+    nodes = dump_ui_nodes(serial)
+    if not find_node(nodes, "Policy service unavailable") or find_node(nodes, "Arrived: Queens Center"):
+        raise CheckFailure(f"DICE service loss rendered unexpected rows: {nodes}")
+    capture_screenshot(serial, display, os.path.join(output, "06-dice-service-loss.png"))
+    record("06-dice-service-loss", {"unavailable": True})
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out_dir", help="directory for screenshots, verdicts.jsonl, and report.json")
@@ -194,6 +249,7 @@ def main(argv=None):
                         help="path to built dart-technologies/a2ui-qnx checkout")
     parser.add_argument("--port", type=int, default=8788)
     parser.add_argument("--adb-serial", default="")
+    parser.add_argument("--scenario", choices=("winter", "dice"), default="winter")
     parser.add_argument("--python", default=sys.executable,
                         help="Python interpreter for safety_signal_sim.py")
     args = parser.parse_args(argv)
@@ -240,19 +296,23 @@ def main(argv=None):
         run_adb(args.adb_serial, "shell", "am", "force-stop", PACKAGE)
         run_adb(
             args.adb_serial, "shell", "am", "start", "--user", "current", "-W",
-            "-n", ACTIVITY, "--ez", EXTRA_WINTER, "true",
+            "-n", ACTIVITY, "--ez", EXTRA_DICE if args.scenario == "dice" else EXTRA_WINTER,
+            "true",
         )
         time.sleep(2.0)
 
         # 1. Untrusted startup (no signal delivered yet)
-        capture_screenshot(args.adb_serial, display_id, os.path.join(args.out_dir, "01-untrusted.png"))
-        nodes = dump_ui_nodes(args.adb_serial)
-        assert_ui_state(nodes, summary=True, option=False, apply_enabled=False, unavailable=False)
-        vs, vpos = read_verdicts_since(verdict_path, vpos)
-        assert_has_verdict(vs, op="drive", mask=511, source="never-delivered",
-                           decisions={"apply": "REFUSE"})
-        assert_has_verdict(vs, op="admit", admit="allow")
-        record("untrusted", {"verdicts": len(vs)})
+        if args.scenario == "winter":
+            capture_screenshot(args.adb_serial, display_id,
+                               os.path.join(args.out_dir, "01-untrusted.png"))
+            nodes = dump_ui_nodes(args.adb_serial)
+            assert_ui_state(nodes, summary=True, option=False, apply_enabled=False,
+                            unavailable=False)
+            vs, vpos = read_verdicts_since(verdict_path, vpos)
+            assert_has_verdict(vs, op="drive", mask=511, source="never-delivered",
+                               decisions={"apply": "REFUSE"})
+            assert_has_verdict(vs, op="admit", admit="allow")
+            record("untrusted", {"verdicts": len(vs)})
 
         # Start operator-side safety-signal simulator
         sim_cmd = [
@@ -279,6 +339,15 @@ def main(argv=None):
                     raise CheckFailure("safety_signal_sim exited early")
                 events.append(json.loads(line))
             return events
+
+        if args.scenario == "dice":
+            dice_arc(args.adb_serial, display_id, args.out_dir, verdict_path, advance_sim,
+                     daemon, record)
+            results["result"] = "PASS"
+            with open(report_path, "w", encoding="utf-8") as handle:
+                json.dump(results, handle, indent=2)
+            print("ALL DICE INTEGRATED TRANSACTION CHECKS PASSED")
+            return 0
 
         # 2. Park + CheckBox toggle + Apply->Confirm reauthorization
         evs = advance_sim(2)

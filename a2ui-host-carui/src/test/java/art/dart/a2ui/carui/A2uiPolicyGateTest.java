@@ -218,14 +218,85 @@ public class A2uiPolicyGateTest {
         }
     }
 
+    @Test
+    public void diceComposesAndAdmitsEachJourneyAndStoreIntent() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
+            Map<?, ?> call = request(in);
+            if ("invoke".equals(call.get("op"))) {
+                assertThat(mask.get()).isEqualTo(0);
+                String action = (String) call.get("action");
+                reply(out, "diceSaveList".equals(action)
+                        ? invoke(action, "CONFIRM", "DESTRUCTIVE")
+                        : invoke(action, "ALLOW", "NAVIGATION"));
+                return;
+            }
+            assertThat(call.get("surfaceId")).isEqualTo("dice-errand");
+            org.json.JSONArray rows = new org.json.JSONArray();
+            org.json.JSONObject decisions = new org.json.JSONObject();
+            int reading = mask.get();
+            for (Object item : (java.util.List<?>) call.get("components")) {
+                Map<?, ?> def = (Map<?, ?>) item;
+                String id = (String) def.get("id");
+                if ("root".equals(id)) continue;
+                String type = (String) def.get("component");
+                if (reading != 0 && !"Text".equals(type)) continue;
+                rows.put(new org.json.JSONObject(def).put("type", type)
+                        .put("children", new org.json.JSONArray()));
+                if (def.get("action") != null) {
+                    decisions.put(id, "diceSaveList".equals(def.get("action")) ? "CONFIRM" : "ALLOW");
+                }
+            }
+            reply(out, PolicyServiceClientTest.drive(reading,
+                    root(rows.toString().substring(1, rows.toString().length() - 1)),
+                    decisions.toString()));
+            assertThat(request(in).get("op")).isEqualTo("admit");
+            reply(out, "{\"admit\":\"allow\"}");
+        })) {
+            start(server, "dice-errand");
+            await(() -> titles().contains("Start trip"));
+            assertThat(titles()).containsExactly("Queens Center", "Start trip", "Target", "Food court")
+                    .inOrder();
+            tap("Start trip");
+            await(() -> !titles().contains("Start trip") && titles().contains("Target"));
+            mask.set(511);
+            drive(mActivity, 511);
+            await(() -> titles().equals(java.util.List.of("Queens Center")));
+            assertThat(row("Queens Center").getOnClickListener()).isNull();
+            mask.set(0);
+            drive(mActivity, 0);
+            await(() -> titles().contains("Arrived: Queens Center"));
+            tap("Target");
+            await(() -> titles().contains("Save list"));
+            tap("Add stop");
+            await(() -> titles().contains("Stop added"));
+            tap("Save list");
+            await(() -> confirmation() != null && confirmation().isShowing());
+            confirmation().findViewById(R.id.a2ui_confirm_ok).performClick();
+            await(() -> titles().contains("List saved"));
+            tap("All stores");
+            await(() -> titles().contains("Saved list: Target"));
+            assertThat(mCorpusCalls.get()).isEqualTo(0);
+        }
+    }
+
+    private void tap(String title) {
+        CarUiContentListItem item = row(title);
+        item.getOnClickListener().onClick(item);
+    }
+
     private void start(LoopbackPolicyServer server) throws Exception {
+        start(server, "winter");
+    }
+
+    private void start(LoopbackPolicyServer server, String surfaceId) throws Exception {
         mController = Robolectric.buildActivity(A2uiCarUiActivity.class).create().start().resume();
         mActivity = mController.get();
         drive(mActivity, 0);
         mActivity.mProcessor.setActionSink((surface, component, action, payload) ->
                 mCorpusCalls.incrementAndGet());
         mActivity.setPolicyClientForTesting(server.client(), mApplied::incrementAndGet);
-        assertThat(mActivity.selectCase("winter")).isTrue();
+        assertThat(mActivity.selectCase(surfaceId)).isTrue();
     }
 
     private java.util.List<String> titles() {
