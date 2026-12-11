@@ -89,6 +89,8 @@ class Gateway:
                     reply = conn.getresponse()
                     payload = json.loads(reply.read())
                     self._keep = conn
+                    if "speech" not in payload:
+                        raise Failure(f"gateway {reply.status}: {payload.get('error', payload)}")
                     return payload
                 except (OSError, http.client.HTTPException):
                     conn.close()
@@ -96,6 +98,21 @@ class Gateway:
                     if attempt:
                         raise
         raise Failure("unreachable")
+
+
+def gateway_token() -> str:
+    """The token serve.py uses: A2UI_GATEWAY_TOKEN from the environment, then .env."""
+    if os.environ.get("A2UI_GATEWAY_TOKEN"):
+        return os.environ["A2UI_GATEWAY_TOKEN"]
+    env = ROOT / ".env"
+    for line in env.read_text(encoding="utf-8").splitlines() if env.is_file() else []:
+        name, _, value = line.strip().partition("=")
+        if name.strip() == "A2UI_GATEWAY_TOKEN" and value.strip():
+            value = value.strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+                value = value[1:-1]
+            return value
+    return "a2ui-dev-local"
 
 
 def b64(text: str) -> str:
@@ -282,7 +299,7 @@ def main(argv: list[str] | None = None) -> int:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8787)
-    parser.add_argument("--token", default=os.environ.get("A2UI_GATEWAY_TOKEN", "a2ui-dev-local"))
+    parser.add_argument("--token", default=gateway_token())
     parser.add_argument("--cacert", type=pathlib.Path, default=CA)
     parser.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL"))
     parser.add_argument("--mode", choices=("auto", "cached", "live"), default="auto",
