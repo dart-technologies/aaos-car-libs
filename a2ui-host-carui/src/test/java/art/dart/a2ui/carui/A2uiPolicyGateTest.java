@@ -12,6 +12,7 @@ import static com.google.common.truth.Truth.assertThat;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.AlertDialog;
+import android.car.drivingstate.CarUxRestrictions;
 import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
@@ -420,6 +421,59 @@ public class A2uiPolicyGateTest {
     }
 
     @Test
+    public void diceConfirmSurvivesIdenticalLocalAndRemoteParkedRefreshes() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        AtomicInteger saveInvokes = new AtomicInteger();
+        AtomicInteger admissions = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, saveInvokes, "CONFIRM", admissions)) {
+            start(server, "dice-errand");
+            await(() -> titles().contains("Target"));
+            tap("Target");
+            await(() -> titles().contains("Save list"));
+            tap("Save list");
+            await(() -> confirmation() != null && confirmation().isShowing());
+            AlertDialog dialog = confirmation();
+            CarUiContentListItem save = row("Save list");
+            int previousAdmissions = admissions.get();
+
+            drive(mActivity, 0);
+            assertThat(dialog.isShowing()).isTrue();
+            tick(PolicyRenderGate.REFRESH_MS);
+            await(() -> admissions.get() > previousAdmissions);
+            assertThat(dialog.isShowing()).isTrue();
+            assertThat(row("Save list")).isSameInstanceAs(save);
+            assertThat(saveInvokes.get()).isEqualTo(1);
+
+            dialog.findViewById(R.id.a2ui_confirm_ok).performClick();
+            await(() -> titles().contains("List saved"));
+            assertThat(saveInvokes.get()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    public void diceConfirmRefusesAfterParkedLimitsChange() throws Exception {
+        AtomicInteger saveInvokes = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), saveInvokes)) {
+            start(server, "dice-errand");
+            await(() -> titles().contains("Target"));
+            tap("Target");
+            await(() -> titles().contains("Save list"));
+            tap("Save list");
+            await(() -> confirmation() != null && confirmation().isShowing());
+            AlertDialog stale = confirmation();
+
+            CarUxRestrictionsUtil.getInstance(mActivity).setUxRestrictions(
+                    new CarUxRestrictions.Builder(false, 0, 0)
+                            .setMaxCumulativeContentItems(9).build());
+            assertThat(stale.isShowing()).isFalse();
+            await(() -> titles().contains("Save list"));
+            stale.findViewById(R.id.a2ui_confirm_ok).performClick();
+            saveDiceList();
+            assertThat(saveInvokes.get()).isEqualTo(3);
+        }
+    }
+
+    @Test
     public void diceConfirmRefusesAfterDrivingInvalidatesTheDialog() throws Exception {
         AtomicInteger mask = new AtomicInteger();
         AtomicInteger saveInvokes = new AtomicInteger();
@@ -450,6 +504,11 @@ public class A2uiPolicyGateTest {
 
     private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes,
             String secondDecision) throws Exception {
+        return diceServer(mask, saveInvokes, secondDecision, new AtomicInteger());
+    }
+
+    private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes,
+            String secondDecision, AtomicInteger admissions) throws Exception {
         return new LoopbackPolicyServer((in, out) -> {
             Map<?, ?> call = request(in);
             if ("invoke".equals(call.get("op"))) {
@@ -482,6 +541,7 @@ public class A2uiPolicyGateTest {
                     decisions.toString()));
             assertThat(request(in).get("op")).isEqualTo("admit");
             reply(out, "{\"admit\":\"allow\"}");
+            admissions.incrementAndGet();
         });
     }
 

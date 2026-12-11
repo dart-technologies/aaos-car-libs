@@ -738,16 +738,46 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     private static final String STATE_DICE_ERRAND = "diceErrand";
     private static final String WINTER_OPTION_ACTION = "select";
     private PolicyRenderGate mPolicyGate;
+    @Nullable private PolicyLocalReading mPolicyLocalReading;
     private AlertDialog mPolicyConfirmation;
     private PolicyServiceClient mPolicyClient = new PolicyServiceClient(
             PolicyServiceClient.DEFAULT_PORT);
     private Runnable mWinterAppliedListener = () -> { };
 
+    private record PolicyLocalReading(CarUxRestrictionsUtil.RestrictionsSource source, int mask,
+            boolean requiresOptimization, int maxString, int maxItems, int maxDepth) {
+        static PolicyLocalReading from(CarUxRestrictionsUtil.RestrictionsSource source,
+                CarUxRestrictions restrictions) {
+            return new PolicyLocalReading(source, restrictions.getActiveRestrictions(),
+                    restrictions.isRequiresDistractionOptimization(),
+                    restrictions.getMaxRestrictedStringLength(),
+                    restrictions.getMaxCumulativeContentItems(), restrictions.getMaxContentDepth());
+        }
+    }
+
     private final CarUxRestrictionsUtil.OnUxRestrictionsChangedListener mUxrListener =
-            uxr -> runOnMain(() -> {
-                if (mPolicyGate == null) refresh();
-                else mPolicyGate.restart();
-            });
+            this::onLocalRestrictionsChanged;
+
+    private void onLocalRestrictionsChanged(CarUxRestrictions delivered) {
+        CarUxRestrictionsUtil.RestrictionsSnapshot snapshot = mRestrictions.getRestrictionsSnapshot();
+        PolicyLocalReading event = PolicyLocalReading.from(snapshot.getSource(), delivered);
+        runOnMain(() -> {
+            if (mPolicyGate == null) {
+                refresh();
+                return;
+            }
+            PolicyLocalReading current = currentPolicyLocalReading();
+            if (!event.equals(mPolicyLocalReading) || !current.equals(mPolicyLocalReading)) {
+                mPolicyLocalReading = current;
+                mPolicyGate.restart();
+            }
+        });
+    }
+
+    private PolicyLocalReading currentPolicyLocalReading() {
+        CarUxRestrictionsUtil.RestrictionsSnapshot snapshot = mRestrictions.getRestrictionsSnapshot();
+        return PolicyLocalReading.from(snapshot.getSource(), snapshot.getRestrictions());
+    }
 
     private void runOnMain(@NonNull Runnable work) {
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -954,6 +984,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         stopListening();
         dismissDemoContent();
         hideEndCard();
+        mPolicyLocalReading = currentPolicyLocalReading();
         mPolicyGate = new PolicyRenderGate(client, proposal, new Handler(Looper.getMainLooper()),
                 () -> refreshPolicyRows(mRestrictions.getRestrictionsSnapshot()));
         configureNativeChrome(null);
@@ -1662,6 +1693,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     private boolean currentPolicyDemoAction(A2uiComponent component, long generation) {
         return mPolicyGate != null && generation == mPolicyGate.generation()
                 && mPolicyGate.current() != null
+                && currentPolicyLocalReading().equals(mPolicyLocalReading)
                 && findRendered(mRenderedRoot, component.getId()) == component
                 && localPolicyDemoDecision(component) != A2uiActionPolicy.Decision.REFUSE;
     }
