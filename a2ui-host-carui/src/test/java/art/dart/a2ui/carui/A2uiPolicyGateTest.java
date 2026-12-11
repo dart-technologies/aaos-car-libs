@@ -1,0 +1,281 @@
+/*
+ * Copyright (C) 2026 Dart Technologies
+ * Licensed under the Apache License, Version 2.0.
+ */
+package art.dart.a2ui.carui;
+
+import static art.dart.a2ui.carui.A2uiHostCardsTest.drive;
+import static art.dart.a2ui.carui.LoopbackPolicyServer.reply;
+import static art.dart.a2ui.carui.LoopbackPolicyServer.request;
+import static com.google.common.truth.Truth.assertThat;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.AlertDialog;
+import android.os.Looper;
+import android.provider.Settings;
+
+import com.android.car.ui.core.CarUiInstaller;
+import com.android.car.ui.recyclerview.CarUiContentListItem;
+import com.android.car.ui.utils.CarUxRestrictionsUtil;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.android.controller.ActivityController;
+import org.robolectric.shadows.ShadowAlertDialog;
+
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.stream.Collectors;
+
+@RunWith(RobolectricTestRunner.class)
+public class A2uiPolicyGateTest {
+    private static final String SUMMARY = """
+            {"id":"summary","type":"Text","title":"Winter commute","children":[]}
+            """;
+    private static final String SELECT = """
+            {"id":"option","type":"CheckBox","title":"Preheat cabin","action":"select","children":[]}
+            """;
+    private static final String APPLY = """
+            {"id":"apply","type":"Button","title":"Apply","action":"applyWinterSetup","children":[]}
+            """;
+    private static final String PARKED = root(SUMMARY + "," + SELECT + "," + APPLY);
+    private static final String MOVING = root(SUMMARY + "," + APPLY);
+    private final AtomicInteger mApplied = new AtomicInteger();
+    private final AtomicInteger mCorpusCalls = new AtomicInteger();
+    private ActivityController<A2uiCarUiActivity> mController;
+    private A2uiCarUiActivity mActivity;
+
+    @Before
+    public void setUp() {
+        CarUiInstaller.register(RuntimeEnvironment.getApplication());
+        CarUxRestrictionsUtil.clearInstancesForTesting();
+        Settings.Global.putFloat(RuntimeEnvironment.getApplication().getContentResolver(),
+                Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+    }
+
+    @After
+    public void tearDown() {
+        if (mController != null) mController.pause().stop().destroy();
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    @Test
+    public void missingOrRefusedAdmissionNeverRendersOrFallsBack() throws Exception {
+        for (String admit : new String[]{null, "{\"admit\":\"superseded-state\"}"}) {
+            CountDownLatch replied = new CountDownLatch(1);
+            try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
+                request(in);
+                reply(out, parked());
+                assertThat(request(in).get("op")).isEqualTo("admit");
+                if (admit != null) reply(out, admit);
+                replied.countDown();
+            })) {
+                start(server);
+                assertThat(replied.await(2, TimeUnit.SECONDS)).isTrue();
+                shadowOf(Looper.getMainLooper()).idle();
+                assertThat(titles()).isEmpty();
+                assertThat(mActivity.selectCase("poi_discovery_order")).isFalse();
+                mActivity.onHeard("apply");
+                assertThat(mApplied.get()).isEqualTo(0);
+                assertThat(mCorpusCalls.get()).isEqualTo(0);
+                mController.pause().stop().destroy();
+                mController = null;
+            }
+        }
+    }
+
+    @Test
+    public void serviceLossOrStallRemovesRowsAndDismissesConfirmation() throws Exception {
+        for (boolean stall : new boolean[]{false, true}) {
+            AtomicInteger state = new AtomicInteger();
+            AtomicInteger invokeCalls = new AtomicInteger();
+            try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
+                Map<?, ?> call = request(in);
+                if ("invoke".equals(call.get("op"))) {
+                    invokeCalls.incrementAndGet();
+                    reply(out, invoke("applyWinterSetup", "CONFIRM", "DESTRUCTIVE"));
+                } else if (state.get() == 0) {
+                    reply(out, parked());
+                    request(in);
+                    reply(out, "{\"admit\":\"allow\"}");
+                } else {
+                    assertThat(in.read()).isEqualTo(-1);
+                }
+            })) {
+                start(server);
+                await(() -> titles().contains("Apply"));
+                tapApply();
+                await(() -> confirmation() != null && confirmation().isShowing());
+                AlertDialog stale = confirmation();
+                if (stall) state.set(1);
+                else server.stopAccepting();
+                tick(PolicyRenderGate.REFRESH_MS);
+                await(() -> titles().isEmpty());
+                assertThat(stale.isShowing()).isFalse();
+                stale.findViewById(R.id.a2ui_confirm_ok).performClick();
+                shadowOf(Looper.getMainLooper()).idle();
+                assertThat(invokeCalls.get()).isEqualTo(1);
+                assertThat(mApplied.get()).isEqualTo(0);
+                assertThat(mCorpusCalls.get()).isEqualTo(0);
+                mController.pause().stop().destroy();
+                mController = null;
+            }
+        }
+    }
+
+    @Test
+    public void previousGenerationAllowCannotRepaintAfterLocalTransition() throws Exception {
+        CountDownLatch admitWaiting = new CountDownLatch(1);
+        CountDownLatch allowLate = new CountDownLatch(1);
+        AtomicInteger drives = new AtomicInteger();
+        try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
+            request(in);
+            if (drives.incrementAndGet() == 1) {
+                reply(out, parked());
+                request(in);
+                admitWaiting.countDown();
+                assertThat(allowLate.await(2, TimeUnit.SECONDS)).isTrue();
+                reply(out, "{\"admit\":\"allow\"}");
+            }
+        })) {
+            start(server);
+            assertThat(admitWaiting.await(2, TimeUnit.SECONDS)).isTrue();
+            drive(mActivity, 511);
+            assertThat(titles()).isEmpty();
+            allowLate.countDown();
+            await(() -> drives.get() > 1);
+            assertThat(titles()).isEmpty();
+            assertThat(mApplied.get()).isEqualTo(0);
+            assertThat(mCorpusCalls.get()).isEqualTo(0);
+        }
+    }
+
+    @Test
+    public void bothPoliciesVetoAndNewParkedConfirmationReauthorizesExactlyOnce()
+            throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        AtomicInteger invokes = new AtomicInteger();
+        try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
+            Map<?, ?> request = request(in);
+            if ("invoke".equals(request.get("op"))) {
+                if ("applyWinterSetup".equals(request.get("action"))) {
+                    invokes.incrementAndGet();
+                    reply(out, invoke("applyWinterSetup", "CONFIRM", "DESTRUCTIVE"));
+                } else {
+                    assertThat(request.get("action")).isEqualTo("select");
+                    reply(out, invoke("select", "ALLOW", "NAVIGATION"));
+                }
+            } else {
+                reply(out, mask.get() == 0 ? parked() : PolicyServiceClientTest.drive(511,
+                        MOVING, "{\"apply\":\"REFUSE\"}"));
+                request(in);
+                reply(out, "{\"admit\":\"allow\"}");
+            }
+        })) {
+            start(server);
+            await(() -> titles().contains("Apply"));
+            assertThat(titles()).containsExactly("Winter commute", "Preheat cabin", "Apply");
+            row("Preheat cabin").setChecked(true);
+            await(() -> row("Preheat cabin").isChecked());
+            tapApply();
+            await(() -> confirmation() != null && confirmation().isShowing());
+            AlertDialog stale = confirmation();
+
+            drive(mActivity, 511);
+            assertThat(titles()).isEmpty();
+            assertThat(stale.isShowing()).isFalse();
+            await(() -> titles().contains("Apply"));
+            assertThat(titles()).containsExactly("Winter commute", "Apply");
+            assertThat(row("Apply").getOnClickListener()).isNull();
+            stale.findViewById(R.id.a2ui_confirm_ok).performClick();
+            assertThat(mApplied.get()).isEqualTo(0);
+
+            mask.set(511);
+            drive(mActivity, 0);
+            await(() -> titles().contains("Apply"));
+            assertThat(titles()).containsExactly("Winter commute", "Apply");
+            assertThat(row("Apply").getOnClickListener()).isNull();
+
+            mask.set(0);
+            tick(PolicyRenderGate.REFRESH_MS);
+            await(() -> titles().contains("Preheat cabin"));
+            assertThat(row("Preheat cabin").isChecked()).isTrue();
+            tapApply();
+            await(() -> confirmation() != stale && confirmation().isShowing());
+            confirmation().findViewById(R.id.a2ui_confirm_ok).performClick();
+            await(() -> mApplied.get() == 1);
+            assertThat(invokes.get()).isEqualTo(3);
+            assertThat(mCorpusCalls.get()).isEqualTo(0);
+        }
+    }
+
+    private void start(LoopbackPolicyServer server) throws Exception {
+        mController = Robolectric.buildActivity(A2uiCarUiActivity.class).create().start().resume();
+        mActivity = mController.get();
+        drive(mActivity, 0);
+        mActivity.mProcessor.setActionSink((surface, component, action, payload) ->
+                mCorpusCalls.incrementAndGet());
+        mActivity.setPolicyGateForTesting(server.client(),
+                new PolicyServiceClient.Proposal(PolicyServiceClientTest.PROPOSAL),
+                mApplied::incrementAndGet);
+    }
+
+    private java.util.List<String> titles() {
+        return mActivity.renderedRowsForTesting().stream()
+                .map(row -> ((CarUiContentListItem) row).getTitle().getPreferredText().toString())
+                .collect(Collectors.toList());
+    }
+
+    private CarUiContentListItem row(String title) {
+        return mActivity.renderedRowsForTesting().stream().map(CarUiContentListItem.class::cast)
+                .filter(item -> title.contentEquals(item.getTitle().getPreferredText()))
+                .findFirst().orElseThrow();
+    }
+
+    private void tapApply() {
+        CarUiContentListItem apply = row("Apply");
+        apply.getOnClickListener().onClick(apply);
+    }
+
+    private static AlertDialog confirmation() {
+        return ShadowAlertDialog.getLatestAlertDialog();
+    }
+
+    private static void tick(long milliseconds) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(milliseconds));
+    }
+
+    private static void await(BooleanSupplier ready) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3);
+        do {
+            shadowOf(Looper.getMainLooper()).idle();
+            if (ready.getAsBoolean()) return;
+            Thread.sleep(5);
+        } while (System.nanoTime() < deadline);
+        assertThat(ready.getAsBoolean()).isTrue();
+    }
+
+    private static String root(String children) {
+        return "{\"id\":\"root\",\"type\":\"Column\",\"children\":[" + children + "]}";
+    }
+
+    private static String parked() {
+        return PolicyServiceClientTest.drive(0, PARKED,
+                "{\"apply\":\"CONFIRM\",\"option\":\"ALLOW\"}");
+    }
+
+    private static String invoke(String action, String verdict, String cls) {
+        return "{\"display\":\"driver\",\"mask\":0,\"trustworthy\":true,\"source\":\"delivered\","
+                + "\"class\":\"" + cls + "\",\"action\":\"" + action + "\","
+                + "\"decision\":\"" + verdict + "\"}";
+    }
+}

@@ -42,3 +42,21 @@ adb shell am broadcast --user current -a art.dart.a2ui.carui.action.SPEAK --es a
 Tests run on the JVM (Robolectric where car-ui-lib needs it); counts in `docs/gate-counts.tsv`.
 `CarUiRendererTest` pins row counts and the provenance rule against Host A's rule restated inline, so
 it would not notice Host A changing (see [STATUS](../docs/STATUS.md)).
+
+## BOTOPIA policy demo (debug APK)
+
+Start the development daemon with `--demo-tcp 8788 --admit-bind-state` and feed it simulated
+safety readings through its separate operator-only signal socket. Do not enable client snapshots.
+Then launch Host B with the flat winter `drive` request from the shared fixture:
+
+```bash
+adb reverse tcp:8788 tcp:8788
+proposal="$(jq -c . a2ui-automotive/botopia/winter-commute.json)"
+adb shell "am start --user current -n art.dart.a2ui.carui/.A2uiCarUiActivity \
+  --es art.dart.a2ui.carui.extra.POLICY_PROPOSAL '$proposal'"
+```
+
+The extra opts a fresh Activity into the debug policy path. It never falls back to the local
+demo; normal launches are unchanged. AAOS UXR still applies a local veto, and the APK does not
+send safety state. Apply is simulated and requires a fresh daemon verdict on tap and confirmation.
+The loopback development link is not a server authentication mechanism.
