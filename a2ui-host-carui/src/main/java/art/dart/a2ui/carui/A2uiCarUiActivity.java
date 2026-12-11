@@ -929,7 +929,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         hideEndCard();
         mPolicyGate = new PolicyRenderGate(client, proposal, new Handler(Looper.getMainLooper()),
                 () -> refreshPolicyRows(mRestrictions.getRestrictionsSnapshot()));
-        mToolbar.setSearchMode(SearchMode.DISABLED);
+        configureNativeChrome(null);
         mHeaderMic.setVisibility(View.GONE);
         mSpeakItem.setVisible(false);
         mLimitedColumn.setVisibility(View.VISIBLE);
@@ -939,7 +939,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mVisualPanel.setVisibility(View.GONE);
         mChangeStrip.setVisibility(View.GONE);
         mSurfaceHeading.setText("Winter commute setup");
-        applyToolbarVisibility(false);
+        applyToolbarVisibility(mDiagnosticsExpanded);
         if (mStarted) mPolicyGate.start();
     }
 
@@ -1309,7 +1309,10 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     }
 
     private void refresh() {
-        if (mPolicyGate != null) return;
+        if (mPolicyGate != null) {
+            applyToolbarVisibility(mDiagnosticsExpanded);
+            return;
+        }
         CarUxRestrictionsUtil.RestrictionsSnapshot snapshot =
                 mRestrictions.getRestrictionsSnapshot();
         CarUxRestrictions current = snapshot.getRestrictions();
