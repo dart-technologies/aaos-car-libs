@@ -29,6 +29,29 @@ import java.util.Set;
 
 final class DiceErrand {
     static final String SURFACE_ID = "dice-errand";
+    private static final String PARKING_SAVE_ID = "action-1";
+    enum Beat {
+        ROUTE("dice-route", "Queens Center is about 35 minutes in this preview. "
+                + "I’ve put the direct trip and the dinner option side by side."),
+        ARRIVAL("dice-arrival", "Here’s the garage entrance in the preview, "
+                + "with the walk to Target beside it."),
+        SHOPPING("dice-shopping", "I’ve put both items on the Target checklist "
+                + "and kept dinner separate.");
+
+        final String id;
+        final String speech;
+
+        Beat(String id, String speech) {
+            this.id = id;
+            this.speech = speech;
+        }
+
+        @Nullable
+        static Beat from(@Nullable String id) {
+            for (Beat beat : values()) if (beat.id.equals(id)) return beat;
+            return null;
+        }
+    }
 
     private enum Journey { PLAN, EN_ROUTE, ARRIVED }
 
@@ -45,6 +68,8 @@ final class DiceErrand {
     private final String mOrigin;
     private final String mDestination;
     private final int mEta;
+    private final JSONObject mPreview;
+    @Nullable private Beat mBeat;
     private final List<Store> mStores = new ArrayList<>();
     private final Map<String, Row> mRows = new LinkedHashMap<>();
     private Journey mJourney = Journey.PLAN;
@@ -69,6 +94,7 @@ final class DiceErrand {
         mOrigin = data.getString("origin");
         mDestination = data.getString("destination");
         mEta = data.getInt("etaMinutes");
+        mPreview = data.getJSONObject("preview");
         JSONArray stores = data.getJSONArray("stores");
         for (int i = 0; i < stores.length(); i++) {
             JSONObject store = stores.getJSONObject(i);
@@ -83,6 +109,7 @@ final class DiceErrand {
     Bundle saveState() {
         Bundle state = new Bundle();
         state.putString("journey", mJourney.name());
+        if (mBeat != null) state.putString("beat", mBeat.id);
         state.putBoolean("sawDriving", mSawDriving);
         if (mDetails != null) state.putString("details", mDetails.id());
         if (mStop != null) state.putString("stop", mStop.id());
@@ -94,6 +121,7 @@ final class DiceErrand {
     }
 
     void restoreState(Bundle state) {
+        mBeat = Beat.from(state.getString("beat"));
         mJourney = Journey.valueOf(state.getString("journey", Journey.PLAN.name()));
         mSawDriving = state.getBoolean("sawDriving");
         mDetails = findStore(state.getString("details"));
@@ -121,11 +149,15 @@ final class DiceErrand {
 
     JSONObject compose() throws JSONException {
         mRows.clear();
+        if (mBeat != null) {
+            composeBeat(mBeat);
+            return proposal();
+        }
         String title = mJourney == Journey.ARRIVED ? "Arrived: " + mDestination : mDestination;
         String route = switch (mJourney) {
             case PLAN -> mOrigin + " · demo ETA " + mEta + " min";
             case EN_ROUTE -> "En route · demo ETA " + mEta + " min";
-            case ARRIVED -> mStop == null ? "Ready for your errand" : "Next stop: " + mStop.name();
+            case ARRIVED -> mStop == null ? "Ready to explore" : "Next stop: " + mStop.name();
         };
         add(ComponentType.TEXT, "summary", title, route, null, null);
         if (mJourney == Journey.PLAN) {
@@ -162,6 +194,71 @@ final class DiceErrand {
                         String.join(" · ", store.items()), null, null);
             }
         }
+        return proposal();
+    }
+
+    void selectBeat(@Nullable Beat beat) {
+        mBeat = beat;
+    }
+
+    private void composeBeat(Beat beat) throws JSONException {
+        String minutes = mEta + " min";
+        String level = mPreview.getString("level");
+        String area = mPreview.getString("area");
+        String dinner = mPreview.getString("dinner");
+        String dinnerArea = mPreview.getString("dinnerArea");
+        String walk = mPreview.getInt("walkMinutes") + " min";
+        String home = mPreview.getInt("homeMinutes") + " min";
+        String arrival = mPreview.getString("arrivalTime");
+        String headline = switch (beat) {
+            case ROUTE -> minutes;
+            case ARRIVAL -> arrival;
+            case SHOPPING -> home;
+        };
+        String next = switch (beat) {
+            case ROUTE -> mOrigin + " → " + mDestination + " · arrives " + arrival;
+            case ARRIVAL -> mDestination + " · garage, then walk to Target";
+            case SHOPPING -> mDestination + " → " + mOrigin + " · trip home";
+        };
+        add(ComponentType.TEXT, "route-hero", headline, "Preview · " + next, null, null);
+        switch (beat) {
+            case ROUTE -> {
+                card("tile-route-1", minutes, "Direct to " + mDestination);
+                card("tile-dinner-1", "+" + mPreview.getInt("dinnerExtraMinutes") + " min",
+                        "Dinner stop · " + dinner);
+                card("tile-info-1", arrival, "Direct arrival");
+                card("tile-parking-1", mPreview.getString("garage"), mDestination);
+                card("tile-dinner-2", dinner, "Dinner preview · " + dinnerArea);
+            }
+            case ARRIVAL -> {
+                card("tile-parking-1", mPreview.getString("garage"),
+                        mPreview.getString("entrance"));
+                card("tile-parking-2", level, area);
+                card("tile-walk-1", walk, "Walk to Target");
+                card("tile-store-1", mPreview.getString("targetHours"), "Target hours · preview");
+                boolean saved = mCheckedItems.contains(PARKING_SAVE_ID);
+                add(ComponentType.BUTTON, PARKING_SAVE_ID, saved ? "Spot saved" : "Save spot",
+                        null, saved ? null : "select",
+                        saved ? null : () -> mCheckedItems.add(PARKING_SAVE_ID));
+            }
+            case SHOPPING -> {
+                Store target = findStore("target");
+                card("tile-store-1", target.name(), "Household essentials");
+                card("tile-dinner-1", dinner, "Separate stop · " + dinnerArea);
+                card("tile-route-1", home, "Route home · " + mOrigin);
+                for (int i = 0; i < target.items().size(); i++) {
+                    add(ComponentType.CHECK_BOX, "check-" + (i + 1), target.items().get(i),
+                            null, "select", null);
+                }
+            }
+        }
+    }
+
+    private void card(String id, String value, String label) {
+        add(ComponentType.CARD, id, value, label, null, null);
+    }
+
+    private JSONObject proposal() throws JSONException {
         JSONArray components = new JSONArray();
         components.put(new JSONObject().put("id", "root")
                 .put("component", ComponentType.COLUMN.catalogName())
