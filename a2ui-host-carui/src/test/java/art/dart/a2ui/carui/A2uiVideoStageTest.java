@@ -20,8 +20,13 @@ import static art.dart.a2ui.carui.A2uiHostCardsTest.row;
 import static art.dart.a2ui.carui.A2uiHostCardsTest.started;
 import static art.dart.a2ui.carui.A2uiHostCardsTest.titles;
 import static com.google.common.truth.Truth.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.media.MediaMetadata;
+import android.media.session.MediaSession;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -38,10 +43,13 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowMediaPlayer;
 import org.robolectric.shadows.ShadowToast;
+import org.robolectric.shadows.util.DataSource;
 
 /** B6: parked video is full-bleed in the activity, and NO_VIDEO takes it away at once. */
 @RunWith(RobolectricTestRunner.class)
@@ -136,6 +144,33 @@ public class A2uiVideoStageTest {
 
         drive(activity, A2uiRestrictionPolicy.UX_RESTRICTIONS_FULLY_RESTRICTED);
         assertThat(activity.mDemoMedia.imagesAllowed()).isFalse();
+    }
+
+    @Test
+    public void winterCommuteClearsAlbumArtWhenDrivingWithoutStoppingAudio() throws Exception {
+        try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> { })) {
+            A2uiCarUiActivity activity = started(A2uiRestrictionPolicy.UX_RESTRICTIONS_BASELINE);
+            ShadowMediaPlayer.addMediaInfo(DataSource.toDataSource("android.resource://"
+                    + activity.getPackageName() + "/" + R.raw.demo_placeholder_audio),
+                    new ShadowMediaPlayer.MediaInfo(12_000, 0));
+            MediaSession session = mock(MediaSession.class);
+            activity.mDemoMedia.release();
+            activity.mDemoMedia = new DemoMediaController(activity, session);
+            drive(activity, A2uiRestrictionPolicy.UX_RESTRICTIONS_BASELINE);
+            activity.mDemoMedia.toggleAudio();
+            activity.setPolicyClientForTesting(server.client(), () -> { });
+            assertThat(activity.selectCase("winter")).isTrue();
+
+            drive(activity, A2uiRestrictionPolicy.UX_RESTRICTIONS_FULLY_RESTRICTED);
+
+            assertThat(activity.mDemoMedia.isPlaying()).isTrue();
+            ArgumentCaptor<MediaMetadata> metadata = ArgumentCaptor.forClass(MediaMetadata.class);
+            verify(session, times(2)).setMetadata(metadata.capture());
+            assertThat(metadata.getAllValues().get(0).getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART))
+                    .isNotNull();
+            assertThat(metadata.getValue().getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)).isNull();
+            activity.mDemoMedia.stop();
+        }
     }
 
     /** The player's view covers the stage: a 16:9 fit in a wider stage grows until no edge shows. */

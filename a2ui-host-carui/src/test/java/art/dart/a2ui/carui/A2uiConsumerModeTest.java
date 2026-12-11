@@ -27,8 +27,10 @@ import android.provider.Settings;
 import android.view.View;
 import android.widget.TextView;
 
+import com.android.car.ui.core.CarUi;
 import com.android.car.ui.core.CarUiInstaller;
 import com.android.car.ui.recyclerview.CarUiContentListItem;
+import com.android.car.ui.toolbar.MenuItem;
 import com.android.car.ui.utils.CarUxRestrictionsUtil;
 
 import art.dart.a2ui.policy.A2uiRestrictionPolicy;
@@ -96,6 +98,44 @@ public class A2uiConsumerModeTest {
         activity.findViewById(R.id.presentation_header).performLongClick();
         activity.findViewById(R.id.surface_heading).performLongClick();
         assertThat(activity.mProviderItem.isVisible()).isTrue();
+    }
+
+    @Test
+    public void winterCommuteKeepsTheDemoConsoleAvailableThroughDiagnostics() throws Exception {
+        mApp.getApplicationInfo().flags |= ApplicationInfo.FLAG_DEBUGGABLE;
+        try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> { })) {
+            A2uiCarUiActivity activity = started(A2uiRestrictionPolicy.UX_RESTRICTIONS_BASELINE);
+            activity.selectCase("search_and_filter");
+            activity.setPolicyClientForTesting(server.client(), () -> { });
+            View heading = activity.findViewById(R.id.surface_heading);
+            heading.performLongClick();
+            assertThat(activity.mProviderItem.isEnabled()).isTrue();
+            assertThat(activity.selectCase("winter")).isTrue();
+            assertThat(activity.mProviderItem.isEnabled()).isFalse();
+            MenuItem console = CarUi.requireToolbar(activity).getMenuItems().stream()
+                    .filter(item -> "Demo".contentEquals(item.getTitle())).findFirst().orElseThrow();
+            assertThat(activity.toolbarHiddenForTesting()).isFalse();
+            assertThat(console.isVisible()).isTrue();
+
+            heading.performLongClick();
+            assertThat(activity.toolbarHiddenForTesting()).isTrue();
+            heading.performLongClick();
+            assertThat(activity.toolbarHiddenForTesting()).isFalse();
+            assertThat(console.isVisible()).isTrue();
+            console.performClick();
+            AlertDialog dialog = ShadowAlertDialog.getLatestAlertDialog();
+            assertThat(dialog).isNotNull();
+            android.widget.ListView cases = dialog.getListView();
+            for (int i = 0; i < cases.getCount(); i++) {
+                if ("Case: now_playing".equals(cases.getItemAtPosition(i))) {
+                    cases.performItemClick(null, i, cases.getItemIdAtPosition(i));
+                    break;
+                }
+            }
+            shadowOf(Looper.getMainLooper()).idle();
+            assertThat(activity.mHeaderMic.getVisibility()).isEqualTo(View.VISIBLE);
+            assertThat(activity.mProviderItem.isEnabled()).isTrue();
+        }
     }
 
     @Test

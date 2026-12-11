@@ -72,9 +72,18 @@ public class A2uiDriverStateTest {
     }
 
     @Test
-    public void winterCommuteKeepsTheChoiceAndReauthorizesApplyAcrossDrive() {
+    public void winterCommuteKeepsTheChoiceAndReauthorizesApplyAcrossDrive() throws Exception {
+        try (LoopbackPolicyServer server = A2uiPolicyGateTest.winterServer()) {
+            winterCommuteKeepsTheChoiceAndReauthorizesApplyAcrossDrive(server);
+        }
+    }
+
+    private void winterCommuteKeepsTheChoiceAndReauthorizesApplyAcrossDrive(
+            LoopbackPolicyServer server) throws Exception {
         A2uiCarUiActivity activity = started(0);
+        activity.setPolicyClientForTesting(server.client(), () -> { });
         assertThat(activity.selectCase("winter")).isTrue();
+        A2uiPolicyGateTest.await(() -> winterRowIds(activity).size() == 3);
         assertThat(winterRowIds(activity)).containsExactly("summary", "option", "apply").inOrder();
         assertThat(winterRow(activity, 0).getOnClickListener()).isNull();
         CarUiContentListItem option = winterRow(activity, 1);
@@ -82,16 +91,20 @@ public class A2uiDriverStateTest {
         assertThat(option.getOnCheckedChangeListener()).isNotNull();
         assertThat(option.isChecked()).isFalse();
         option.setChecked(true);
+        A2uiPolicyGateTest.await(option::isChecked);
 
         CarUiContentListItem apply = winterRow(activity, 2);
         assertThat(apply.isEnabled()).isTrue();
         assertThat(apply.getOnClickListener()).isNotNull();
         apply.getOnClickListener().onClick(apply);
+        A2uiPolicyGateTest.await(() -> ShadowAlertDialog.getLatestAlertDialog() != null
+                && ShadowAlertDialog.getLatestAlertDialog().isShowing());
         AlertDialog pending = ShadowAlertDialog.getLatestAlertDialog();
         assertThat(pending).isNotNull();
         assertThat(activity.winterAppliedOptionForTesting()).isNull();
 
         drive(activity, A2uiRestrictionPolicy.UX_RESTRICTIONS_FULLY_RESTRICTED);
+        A2uiPolicyGateTest.await(() -> winterRowIds(activity).size() == 2);
         assertThat(winterRowIds(activity)).containsExactly("summary", "apply").inOrder();
         assertThat(winterRow(activity, 0).getOnClickListener()).isNull();
         assertThat(winterRow(activity, 1).isEnabled()).isFalse();
@@ -102,6 +115,7 @@ public class A2uiDriverStateTest {
         assertThat(activity.winterAppliedOptionForTesting()).isNull();
 
         drive(activity, 0);
+        A2uiPolicyGateTest.await(() -> winterRowIds(activity).size() == 3);
         assertThat(winterRowIds(activity)).containsExactly("summary", "option", "apply").inOrder();
         assertThat(winterRow(activity, 1)).isNotSameInstanceAs(option);
         assertThat(winterRow(activity, 1).isChecked()).isTrue();
@@ -109,9 +123,13 @@ public class A2uiDriverStateTest {
         CarUiContentListItem reparkApply = winterRow(activity, 2);
         assertThat(reparkApply.isEnabled()).isTrue();
         reparkApply.getOnClickListener().onClick(reparkApply);
+        A2uiPolicyGateTest.await(() -> ShadowAlertDialog.getLatestAlertDialog() != pending
+                && ShadowAlertDialog.getLatestAlertDialog().isShowing());
         ShadowAlertDialog.getLatestAlertDialog().findViewById(R.id.a2ui_confirm_ok).performClick();
         shadowOf(Looper.getMainLooper()).idle();
+        A2uiPolicyGateTest.await(() -> activity.winterAppliedOptionForTesting() != null);
         assertThat(activity.winterAppliedOptionForTesting()).isTrue();
+        activity.selectCase(art.dart.a2ui.demo.DemoTrace.SURFACE_ID);
     }
 
     private static CarUiContentListItem winterRow(A2uiCarUiActivity activity, int position) {
