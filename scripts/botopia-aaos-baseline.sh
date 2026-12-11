@@ -82,7 +82,7 @@ tail -n 2 $REPORT
 
 if (( DEVICE )); then
   note "=== device: $AVD ==="
-  [[ -f $HOME/.android/avd/$AVD.avd/config.ini ]] || { note "result=FAIL (no AVD, device phase not run)"; exit 2 }
+  [[ -f $HOME/.android/avd/$AVD.avd/config.ini ]] || { note "result=FAIL (no AVD, device phase not run)"; exit $(( rc ? 1 : 2 )) }
   # 8 GiB host: a resident 3 GiB Gradle daemon and the 3 GiB AVD do not fit together.
   ( cd $GP && ./gradlew --stop ) > /dev/null 2>&1
   export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.daemon=false"
