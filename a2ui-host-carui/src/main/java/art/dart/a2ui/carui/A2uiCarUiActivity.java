@@ -990,8 +990,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     // ProtectedMember: a framework-fixed lifecycle signature. See the class comment.
     @SuppressWarnings("ProtectedMember")
     protected void onDestroy() {
-        if (mPolicyGate != null) mPolicyGate.close();
         super.onDestroy();
+        if (mPolicyGate != null) mPolicyGate.close();
         if (mDemoMedia != null) {
             mDemoMedia.release();
             mDemoMedia = null;
