@@ -13,6 +13,7 @@ import static org.robolectric.Shadows.shadowOf;
 
 import android.app.AlertDialog;
 import android.car.drivingstate.CarUxRestrictions;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
@@ -42,6 +43,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowAlertDialog;
 import org.robolectric.shadows.ShadowTextToSpeech;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -609,6 +611,45 @@ public class A2uiPolicyGateTest {
             LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
             assertThat(dashboardCheckBox(dashboard).isEnabled()).isFalse();
         }
+    }
+
+    @Test
+    public void diceTurnBroadcastRendersAfterAdmissionOrSpeaksAlone() throws Exception {
+        try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger(),
+                "CONFIRM", new AtomicInteger())) {
+            start(server, DiceErrand.SURFACE_ID);
+            await(() -> titles().contains("Target"));
+            DiceErrand dice = DiceErrand.load(mActivity);
+            dice.selectBeat(DiceErrand.Beat.SHOPPING);
+            mActivity.sendBroadcast(diceTurn("Show my checklist", "Here is your checklist",
+                    dice.compose().toString()));
+            shadowOf(Looper.getMainLooper()).idle();
+            assertThat(ShadowTextToSpeech.getLastTextToSpeechInstance()).isNull();
+            await(() -> ShadowTextToSpeech.getLastTextToSpeechInstance() != null);
+            TextToSpeech tts = ShadowTextToSpeech.getLastTextToSpeechInstance();
+            shadowOf(tts).getOnInitListener().onInit(TextToSpeech.SUCCESS);
+            assertThat(shadowOf(tts).getLastSpokenText()).isEqualTo("Here is your checklist");
+
+            mActivity.sendBroadcast(diceTurn("Anything fun nearby?",
+                    "Sorry, that took too long. Try asking again.", null));
+            shadowOf(Looper.getMainLooper()).idle();
+            assertThat(shadowOf(tts).getLastSpokenText())
+                    .isEqualTo("Sorry, that took too long. Try asking again.");
+            assertThat(mActivity.findViewById(R.id.dice_dashboard).getVisibility())
+                    .isEqualTo(View.VISIBLE);
+        }
+    }
+
+    private static Intent diceTurn(String utterance, String speech, String proposal) {
+        Intent intent = new Intent(DebugBroadcasts.ACTION_DICE_TURN);
+        intent.putExtra(DebugBroadcasts.EXTRA_UTTERANCE, base64(utterance));
+        intent.putExtra(DebugBroadcasts.EXTRA_SPEECH, base64(speech));
+        if (proposal != null) intent.putExtra(DebugBroadcasts.EXTRA_PROPOSAL, base64(proposal));
+        return intent;
+    }
+
+    private static String base64(String text) {
+        return java.util.Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
     }
 
     private static CheckBox dashboardCheckBox(LinearLayout dashboard) {

@@ -60,6 +60,16 @@ final class DebugBroadcasts {
     static final String EXTRA_ASK = "art.dart.a2ui.carui.extra.ASK";
 
     /**
+     * One DICE voice turn from scripts/dice-voice.py. The extras are base64 UTF-8: UTTERANCE (what
+     * the driver said), SPEECH (the reply) and PROPOSAL (a {@code drive} object for the DICE
+     * surface). PROPOSAL is absent when the gateway could not answer; SPEECH is then said alone.
+     */
+    static final String ACTION_DICE_TURN = "art.dart.a2ui.carui.action.DICE_TURN";
+    static final String EXTRA_UTTERANCE = "art.dart.a2ui.carui.extra.UTTERANCE";
+    static final String EXTRA_SPEECH = "art.dart.a2ui.carui.extra.SPEECH";
+    static final String EXTRA_PROPOSAL = "art.dart.a2ui.carui.extra.PROPOSAL";
+
+    /**
      * Drive the passenger display. The passenger activity decides with its own display's reading.
      *
      *   adb shell am broadcast --user current -a art.dart.a2ui.carui.action.PASSENGER \
