@@ -36,8 +36,11 @@ KINDS = ("route", "dinner", "coffee", "store", "parking", "walk", "checklist", "
 ACTIONS = ("", "navigate", "open", "select")
 BEAT_MATCH = 0.82
 WORD_MATCH = 0.7
-# Words a re-phrasing adds without changing the question ("we are" for "we're", "um").
-_FILLER = frozenset(["a", "am", "an", "and", "are", "can", "could", "do", "does", "have", "i", "is", "it", "just", "not", "of", "please", "so", "the", "to", "uh", "um", "we", "will", "would", "you"])
+# Words a re-phrasing adds without changing the question ("we are" for "we're", "umm").
+_FILLER = frozenset(["a", "am", "an", "and", "are", "can", "could", "do", "does", "have", "i",
+                     "is", "it", "just", "not", "of", "please", "so", "the", "to", "we", "will",
+                     "would", "you"])
+_HESITATION = re.compile(r"^(?:u+[hm]+|h+m+|e+r+m*|a+h+|o+h+)$")
 DEFAULT_DEADLINE_MS = 6000
 LIVE_MAX_TOKENS = 1200
 _WORD = re.compile(r"\berrand(s)?\b", re.IGNORECASE)
@@ -100,7 +103,9 @@ def match_beat(data: dict, utterance: str) -> dict | None:
     # Target) is a different question and goes to the model.
     known = normalize(best["utterance"]).split()
     for word in said.split():
-        if len(word) > 2 and word not in _FILLER and not difflib.get_close_matches(word, known, n=1, cutoff=WORD_MATCH):
+        if len(word) <= 2 or word in _FILLER or _HESITATION.match(word):
+            continue
+        if not difflib.get_close_matches(word, known, n=1, cutoff=WORD_MATCH):
             return None
     return best
 

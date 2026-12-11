@@ -136,7 +136,7 @@ class TurnTest(DiceCase):
     def test_a_swapped_place_is_a_new_question_not_the_beat(self):
         park = next(b for b in dice.load_data()["beats"] if b["id"] == "park")
         self.assertEqual(dice.match_beat(dice.load_data(), park["utterance"])["id"], "park")
-        spelled_out = park["utterance"].replace("We're", "Um, we are")
+        spelled_out = park["utterance"].replace("We're", "Umm, we are").replace("Which", "uhh which")
         self.assertEqual(dice.match_beat(dice.load_data(), spelled_out)["id"], "park")
         swapped = park["utterance"].replace("Target", "Macy's")
         self.assertIsNone(dice.match_beat(dice.load_data(), swapped))
