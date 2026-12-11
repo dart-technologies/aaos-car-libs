@@ -21,8 +21,10 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class DiceErrand {
     static final String SURFACE_ID = "dice-errand";
@@ -47,7 +49,7 @@ final class DiceErrand {
     private Journey mJourney = Journey.PLAN;
     private Store mDetails;
     private Store mStop;
-    private Store mSavedList;
+    private final Set<Store> mSavedLists = new LinkedHashSet<>();
     private boolean mSawDriving;
 
     static DiceErrand load(Context context) throws IOException, JSONException {
@@ -100,15 +102,19 @@ final class DiceErrand {
             add(ComponentType.CARD, "stop", mStop == store ? "Stop added" : "Add stop", store.name(),
                     "select", () -> mStop = store);
             if (mJourney != Journey.EN_ROUTE) {
-                add(ComponentType.CARD, "save", mSavedList == store ? "List saved" : "Save list",
-                        String.join(" · ", store.items()), "diceSaveList", () -> mSavedList = store);
+                add(ComponentType.CARD, "save",
+                        mSavedLists.contains(store) ? "List saved" : "Save list",
+                        String.join(" · ", store.items()), "diceSaveList",
+                        () -> mSavedLists.add(store));
             }
             add(ComponentType.CARD, "stores", "All stores", mDestination, "open",
                     () -> mDetails = null);
         }
-        if (mSavedList != null && mDetails == null) {
-            add(ComponentType.CARD, "saved", "Saved list: " + mSavedList.name(),
-                    String.join(" · ", mSavedList.items()), null, null);
+        if (mDetails == null) {
+            for (Store store : mSavedLists) {
+                add(ComponentType.CARD, "saved-" + store.id(), "Saved list: " + store.name(),
+                        String.join(" · ", store.items()), null, null);
+            }
         }
         JSONArray components = new JSONArray();
         components.put(new JSONObject().put("id", "root")

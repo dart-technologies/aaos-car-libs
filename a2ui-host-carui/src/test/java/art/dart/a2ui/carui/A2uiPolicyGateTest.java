@@ -276,6 +276,15 @@ public class A2uiPolicyGateTest {
             await(() -> titles().contains("List saved"));
             tap("All stores");
             await(() -> titles().contains("Saved list: Target"));
+            tap("Food court");
+            await(() -> titles().contains("Save list"));
+            tap("Save list");
+            await(() -> confirmation() != null && confirmation().isShowing());
+            confirmation().findViewById(R.id.a2ui_confirm_ok).performClick();
+            await(() -> titles().contains("List saved"));
+            tap("All stores");
+            await(() -> titles().contains("Saved list: Food court"));
+            assertThat(titles()).containsAtLeast("Saved list: Target", "Saved list: Food court");
             assertThat(mCorpusCalls.get()).isEqualTo(0);
         }
     }
