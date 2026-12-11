@@ -1,0 +1,11 @@
+{
+  "origin": "Hudson Yards",
+  "destination": "Queens Center",
+  "etaMinutes": 35,
+  "stores": [
+    {"id": "target", "name": "Target", "detail": "Pick up household essentials",
+     "items": ["Paper towels", "Laundry detergent"]},
+    {"id": "food", "name": "Food court", "detail": "Pick up dinner before heading home",
+     "items": ["Dinner to go"]}
+  ]
+}

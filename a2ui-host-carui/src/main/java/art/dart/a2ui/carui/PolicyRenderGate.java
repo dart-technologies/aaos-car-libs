@@ -7,6 +7,8 @@ package art.dart.a2ui.carui;
 import android.os.Handler;
 import android.os.SystemClock;
 
+import androidx.annotation.Nullable;
+
 import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -18,7 +20,7 @@ final class PolicyRenderGate implements AutoCloseable {
     static final long LEASE_MS = 750;
 
     private final PolicyServiceClient mClient;
-    private final PolicyServiceClient.Proposal mProposal;
+    private PolicyServiceClient.Proposal mProposal;
     private final Handler mMain;
     private final Runnable mRender;
     private final ExecutorService mWorker = Executors.newSingleThreadExecutor();
@@ -50,6 +52,11 @@ final class PolicyRenderGate implements AutoCloseable {
         if (mStarted) requestAdmission();
     }
 
+    void replaceProposal(@Nullable PolicyServiceClient.Proposal proposal) {
+        mProposal = proposal;
+        restart();
+    }
+
     void stop() {
         mStarted = false;
         reset();
@@ -69,12 +76,13 @@ final class PolicyRenderGate implements AutoCloseable {
     }
 
     private void requestAdmission() {
-        if (mProposal == null) return;
+        PolicyServiceClient.Proposal proposal = mProposal;
+        if (proposal == null) return;
         long generation = mGeneration;
         mRefreshWork = mWorker.submit(() -> {
             PolicyServiceClient.Admission admission;
             try {
-                admission = mClient.admit(mProposal);
+                admission = mClient.admit(proposal);
             } catch (IOException failed) {
                 admission = null;
             }
@@ -97,7 +105,10 @@ final class PolicyRenderGate implements AutoCloseable {
             mExpires = expires;
             mMain.removeCallbacks(mExpire);
             mMain.postDelayed(mExpire, expires - now);
-            if (changed) mRender.run();
+            if (changed) {
+                mRender.run();
+                if (current() != result) return;
+            }
         }
         mMain.postDelayed(mRefresh, REFRESH_MS);
     }
