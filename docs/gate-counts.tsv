@@ -6,7 +6,7 @@
 # module	count	recorded	commit   (a -dirty suffix means the tree had uncommitted changes,
 #                                    so the counts are NOT reproducible from that commit alone)
 a2ui-host-carapp	252	2026-11-14	b908c587c-dirty
-a2ui-host-carui	173	2026-11-14	b908c587c-dirty
+a2ui-host-carui	175	2026-12-11	a11b6702f
 a2ui-model	299	2026-11-14	b908c587c-dirty
 car-apps-common	24	2026-11-14	b908c587c-dirty
 car-assist-lib	9	2026-11-14	b908c587c-dirty
