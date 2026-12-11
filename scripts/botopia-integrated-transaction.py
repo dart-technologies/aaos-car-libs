@@ -44,6 +44,7 @@ import xml.etree.ElementTree as ET
 ACTIVITY = "art.dart.a2ui.carui/.A2uiCarUiActivity"
 PACKAGE = "art.dart.a2ui.carui"
 EXTRA_WINTER = "art.dart.a2ui.carui.extra.WINTER_COMMUTE"
+HOST_B_PORT = 8788
 
 
 class CheckFailure(AssertionError):
@@ -233,7 +234,7 @@ def main(argv=None):
     vpos = 0
     try:
         run_adb(args.adb_serial, "shell", "cmd", "car_service", "emulate-driving-state", "park")
-        run_adb(args.adb_serial, "reverse", f"tcp:{args.port}", f"tcp:{args.port}")
+        run_adb(args.adb_serial, "reverse", f"tcp:{HOST_B_PORT}", f"tcp:{args.port}")
 
         daemon = start_daemon(a2uid, sock_path, sig_path, verdict_path, args.port)
         run_adb(args.adb_serial, "shell", "am", "force-stop", PACKAGE)
