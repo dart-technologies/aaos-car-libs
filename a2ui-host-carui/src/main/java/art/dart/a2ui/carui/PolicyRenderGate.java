@@ -23,6 +23,7 @@ final class PolicyRenderGate implements AutoCloseable {
     private PolicyServiceClient.Proposal mProposal;
     private final Handler mMain;
     private final Runnable mRender;
+    private final Runnable mOnAdmissionFailure;
     private final ExecutorService mWorker = Executors.newSingleThreadExecutor();
     private final Runnable mRefresh = this::requestAdmission;
     private final Runnable mExpire = this::restart;
@@ -35,11 +36,12 @@ final class PolicyRenderGate implements AutoCloseable {
     private Future<?> mActionWork;
 
     PolicyRenderGate(PolicyServiceClient client, PolicyServiceClient.Proposal proposal,
-            Handler main, Runnable render) {
+            Handler main, Runnable render, Runnable onAdmissionFailure) {
         mClient = client;
         mProposal = proposal;
         mMain = main;
         mRender = render;
+        mOnAdmissionFailure = onAdmissionFailure;
     }
 
     void start() {
@@ -97,6 +99,7 @@ final class PolicyRenderGate implements AutoCloseable {
         mRefreshWork = null;
         long now = SystemClock.elapsedRealtime();
         if (result == null || now >= expires) {
+            mOnAdmissionFailure.run();
             reset();
         } else {
             boolean changed = current() == null || !mAdmission.sameContent(result);

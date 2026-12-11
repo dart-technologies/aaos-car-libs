@@ -184,6 +184,11 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
 
     @Nullable private WinterOnboarding mWinter;
     @Nullable private DiceErrand mDice;
+    private DiceTileDashboard mDiceDashboard;
+    private View mDiceDashboardScroll;
+    private boolean mDiceVoiceTurn;
+    private boolean mShowingDiceTiles;
+    @Nullable private String mPendingDiceSpeech;
 
     private boolean showingWinter() {
         return !mShowingAgent && WinterOnboarding.SURFACE_ID.equals(mSurfaceId);
@@ -193,6 +198,9 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         return !mShowingAgent && DiceErrand.SURFACE_ID.equals(mSurfaceId);
     }
 
+    private boolean showingDiceTiles() {
+        return !mShowingAgent && mShowingDiceTiles;
+    }
     private boolean showingPolicyDemo() {
         return showingWinter() || showingDice();
     }
@@ -878,6 +886,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mUnlimitedLabel = findViewById(R.id.unlimited_label);
         mUnlimitedColumn = findViewById(R.id.unlimited_column);
         mLimitedList = findViewById(R.id.limited_list);
+        mDiceDashboardScroll = findViewById(R.id.dice_dashboard_scroll);
+        mDiceDashboard = new DiceTileDashboard(findViewById(R.id.dice_dashboard));
         mUnlimitedList = findViewById(R.id.unlimited_list);
         mLimitedList.setLayoutManager(new LinearLayoutManager(this));
         mUnlimitedList.setLayoutManager(new LinearLayoutManager(this));
@@ -963,7 +973,13 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
 
         Bundle diceState = savedInstanceState == null ? null
                 : savedInstanceState.getBundle(STATE_DICE_ERRAND);
-        if (diceState != null || getIntent().getBooleanExtra(EXTRA_DICE_ERRAND, false)) {
+        String beat = getIntent().getStringExtra(DebugBroadcasts.EXTRA_CASE_ID);
+        if (diceState != null) {
+            String restoredBeat = diceState.getString("beat");
+            selectCase(restoredBeat == null ? DiceErrand.SURFACE_ID : restoredBeat, diceState);
+        } else if (DiceErrand.Beat.from(beat) != null) {
+            selectCase(beat);
+        } else if (getIntent().getBooleanExtra(EXTRA_DICE_ERRAND, false)) {
             selectCase(DiceErrand.SURFACE_ID, diceState);
         } else if (getIntent().getBooleanExtra(EXTRA_WINTER_COMMUTE, false)) {
             selectCase(WinterOnboarding.SURFACE_ID);
@@ -975,7 +991,9 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     @SuppressWarnings("ProtectedMember")
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (showingDice() && mDice != null) outState.putBundle(STATE_DICE_ERRAND, mDice.saveState());
+        if (showingDice() && mDice != null && !mDiceVoiceTurn) {
+            outState.putBundle(STATE_DICE_ERRAND, mDice.saveState());
+        }
     }
 
     private void setPolicyGate(PolicyServiceClient client,
@@ -986,7 +1004,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         hideEndCard();
         mPolicyLocalReading = currentPolicyLocalReading();
         mPolicyGate = new PolicyRenderGate(client, proposal, new Handler(Looper.getMainLooper()),
-                () -> refreshPolicyRows(mRestrictions.getRestrictionsSnapshot()));
+                () -> refreshPolicyRows(mRestrictions.getRestrictionsSnapshot()),
+                () -> mPendingDiceSpeech = null);
         configureNativeChrome(null);
         mHeaderMic.setVisibility(View.GONE);
         mSpeakItem.setVisible(false);
@@ -997,7 +1016,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mCardList.setVisibility(View.GONE);
         mVisualPanel.setVisibility(View.GONE);
         mChangeStrip.setVisibility(View.GONE);
-        mSurfaceHeading.setText(showingDice() ? "DICE · Errand concierge" : "Winter commute setup");
+        mSurfaceHeading.setText(showingDice() ? "DICE · Queens Center" : "Winter commute setup");
         applyToolbarVisibility(mDiagnosticsExpanded);
         if (mStarted) mPolicyGate.start();
     }
@@ -1039,6 +1058,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             mDemoMedia.stop();
         }
         mStarted = false;
+        mPendingDiceSpeech = null;
         if (mPolicyGate != null) mPolicyGate.stop();
         if (mAudio != null) {
             mAudio.quiet();
@@ -1582,7 +1602,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             mDemoMedia.setImagesAllowed(allowed.contains(ComponentType.IMAGE));
         }
         PolicyServiceClient.Admission admission = mPolicyGate.current();
-        if (showingDice() && mDice != null && admission != null
+        if (showingDice() && !showingDiceTiles() && mDice != null && admission != null
                 && admission.mReading.trustworthy()
                 && mDice.updateJourney(
                         admission.mReading.mask() == 0 && isParked(snapshot.getSource(), restrictions),
@@ -1623,7 +1643,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                 authorizePolicyDemoAction(component, generation, false, null);
             }
         };
-        List<CarUiListItem> rows = CarUiRenderer.render(mRenderedRoot, binder,
+        CarUiRenderer.CheckBoxState checks =
                 new CarUiRenderer.CheckBoxState() {
                     @Override
                     public boolean isChecked(A2uiComponent component) {
@@ -1632,11 +1652,33 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
 
                     @Override
                     public void onChecked(A2uiComponent component, boolean checked) {
+                        if (showingDiceTiles()) {
+                            mDiceDashboard.setChecked(component, policyDemoChecked(component));
+                        }
                         if (!currentPolicyDemoAction(component, generation)) return;
-                        showPolicyDemoOption(component);
+                        if (!showingDiceTiles()) showPolicyDemoOption(component);
                         authorizePolicyDemoAction(component, generation, false, checked);
                     }
-                });
+                };
+        if (showingDiceTiles()) {
+            boolean parked = admission != null && admission.mReading.trustworthy()
+                    && admission.mReading.mask() == 0
+                    && isParked(snapshot.getSource(), restrictions);
+            boolean shown = mDiceDashboard.render(mRenderedRoot, parked, binder, checks);
+            mLimitedList.setVisibility(View.GONE);
+            mDiceDashboardScroll.setVisibility(shown ? View.VISIBLE : View.GONE);
+            updateBanner(snapshot.getSource(), restrictions.getActiveRestrictions());
+            mEmptyState.setText(admission == null ? "Policy service unavailable"
+                    : A2uiActionBinder.EMPTY_WHILE_DRIVING_NOTE);
+            mEmptyState.setVisibility(shown ? View.GONE : View.VISIBLE);
+            if (admission != null && mPendingDiceSpeech != null) {
+                String speech = mPendingDiceSpeech;
+                mPendingDiceSpeech = null;
+                if (shown) speak(speech);
+            }
+            return;
+        }
+        List<CarUiListItem> rows = CarUiRenderer.render(mRenderedRoot, binder, checks);
         List<String> keys = new ArrayList<>();
         List<A2uiComponent> drawn = CarUiRenderer.renderableRows(mRenderedRoot);
         for (int i = 0; i < drawn.size(); i++) {
@@ -1656,7 +1698,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     }
 
     private A2uiActionPolicy.Decision localPolicyDemoDecision(A2uiComponent component) {
-        boolean handled = showingDice() ? mDice != null && mDice.handles(component)
+        boolean handled = showingDice() ? !mDiceVoiceTurn && mDice != null && mDice.handles(component)
                 : (WinterOnboarding.APPLY_ID.equals(component.getId())
                 && WinterOnboarding.APPLY_ACTION.equals(component.getAction())
                 && component.getType() == ComponentType.BUTTON) || isWinterOption(component);
@@ -1748,6 +1790,10 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     }
 
     private void showPolicyDemoOption(A2uiComponent component) {
+        if (showingDiceTiles()) {
+            mDiceDashboard.setChecked(component, policyDemoChecked(component));
+            return;
+        }
         int index = CarUiRenderer.renderableRows(mRenderedRoot).indexOf(component);
         CarUiContentListItem row = (CarUiContentListItem) mItems.get(index);
         CarUiContentListItem.OnCheckedChangeListener listener = row.getOnCheckedChangeListener();
@@ -3305,24 +3351,28 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     }
 
     private boolean selectCase(@Nullable String caseId, @Nullable Bundle diceState) {
+        DiceErrand.Beat beat = DiceErrand.Beat.from(caseId);
+        if (beat != null) {
+            if (!canShowPolicyDemo() || !loadDice()) return false;
+            if (diceState != null) mDice.restoreState(diceState);
+            mDice.selectBeat(beat);
+            return openDiceDashboard(diceProposal(), false, beat.speech);
+        }
         boolean dice = DiceErrand.SURFACE_ID.equals(caseId);
         if (dice || WinterOnboarding.SURFACE_ID.equals(caseId)) {
-            if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0
-                    || mRestrictions.getDisplayId() != Display.DEFAULT_DISPLAY) return false;
+            if (!canShowPolicyDemo()) return false;
             if (mPolicyGate != null) {
-                if (caseId.equals(mSurfaceId)) {
+                if (caseId.equals(mSurfaceId) && !showingDiceTiles()) {
                     mPolicyGate.restart();
                     return true;
                 }
                 mPolicyGate.close();
                 mPolicyGate = null;
             }
-            if (dice && mDice == null) {
-                try {
-                    mDice = DiceErrand.load(this);
+            if (dice) {
+                if (loadDice()) {
                     if (diceState != null) mDice.restoreState(diceState);
-                } catch (IOException | JSONException invalid) {
-                    Log.w(TAG, "DICE errand data unavailable", invalid);
+                    mDice.selectBeat(null);
                 }
             } else if (!dice && mWinter == null) {
                 try {
@@ -3331,6 +3381,10 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                     Log.w(TAG, "Winter commute fixture unavailable", invalid);
                 }
             }
+            mDiceVoiceTurn = false;
+            mShowingDiceTiles = false;
+            mPendingDiceSpeech = null;
+            mDiceDashboardScroll.setVisibility(View.GONE);
             mShowingAgent = false;
             dropPendingTurn();
             mCorpusSurfaceId = caseId;
@@ -3353,10 +3407,63 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             mPolicyGate = null;
             mLimitedList.setVisibility(View.VISIBLE);
         }
+        mDiceVoiceTurn = false;
+        mShowingDiceTiles = false;
+        mPendingDiceSpeech = null;
+        mDiceDashboardScroll.setVisibility(View.GONE);
         mShowingAgent = false;
         mCorpusSurfaceId = caseId;
         mAgentBadge = null;
         showSurface(caseId);
+        return true;
+    }
+
+    private boolean canShowPolicyDemo() {
+        return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                && mRestrictions.getDisplayId() == Display.DEFAULT_DISPLAY;
+    }
+
+    private boolean loadDice() {
+        if (mDice == null) {
+            try {
+                mDice = DiceErrand.load(this);
+            } catch (IOException | JSONException invalid) {
+                Log.w(TAG, "DICE dashboard data unavailable", invalid);
+            }
+        }
+        return mDice != null;
+    }
+
+    @androidx.annotation.MainThread
+    void onDiceVoiceTurn(String utterance, String proposalJson, String speech) {
+        if (!mStarted || !canShowPolicyDemo()) return;
+        mPendingDiceSpeech = null;
+        try {
+            openDiceDashboard(new PolicyServiceClient.Proposal(proposalJson), true, speech);
+        } catch (IOException invalid) {
+            Log.w(TAG, "Invalid DICE voice proposal");
+        }
+    }
+
+    private boolean openDiceDashboard(@Nullable PolicyServiceClient.Proposal proposal,
+            boolean voiceTurn, @Nullable String speech) {
+        if (proposal == null || !proposal.isForSurface(DiceErrand.SURFACE_ID)) return false;
+        if (mAudio != null) mAudio.quiet();
+        mDiceVoiceTurn = voiceTurn;
+        mPendingDiceSpeech = speech;
+        if (showingDiceTiles() && mPolicyGate != null) {
+            mPolicyGate.replaceProposal(proposal);
+            return true;
+        }
+        if (mPolicyGate != null) mPolicyGate.close();
+        mShowingAgent = false;
+        mShowingDiceTiles = true;
+        dropPendingTurn();
+        mCorpusSurfaceId = DiceErrand.SURFACE_ID;
+        mAgentBadge = null;
+        mSurfaceId = DiceErrand.SURFACE_ID;
+        mRowEpoch++;
+        setPolicyGate(mPolicyClient, proposal);
         return true;
     }
 
@@ -3366,7 +3473,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         try {
             return new PolicyServiceClient.Proposal(mDice.compose().toString());
         } catch (IOException | JSONException invalid) {
-            Log.w(TAG, "DICE errand proposal unavailable", invalid);
+            Log.w(TAG, "DICE proposal unavailable", invalid);
             return null;
         }
     }

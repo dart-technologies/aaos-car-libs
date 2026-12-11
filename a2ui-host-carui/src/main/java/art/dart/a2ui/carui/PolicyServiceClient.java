@@ -61,6 +61,10 @@ final class PolicyServiceClient {
                 throw protocolError();
             }
         }
+
+        boolean isForSurface(String id) {
+            return id.equals(mRequest.get("surfaceId"));
+        }
     }
 
     static final class Admission {

@@ -16,9 +16,12 @@ import android.car.drivingstate.CarUxRestrictions;
 import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.widget.CheckBox;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -36,6 +39,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.android.controller.ActivityController;
 import org.robolectric.shadows.ShadowAlertDialog;
+import org.robolectric.shadows.ShadowTextToSpeech;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -495,6 +499,75 @@ public class A2uiPolicyGateTest {
             saveDiceList();
             assertThat(saveInvokes.get()).isEqualTo(3);
         }
+    }
+
+    @Test
+    public void diceDashboardRestoresTilesOnlyAfterFreshParkedAdmission() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        AtomicInteger admissions = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger(), "CONFIRM",
+                admissions)) {
+            start(server, "dice-route");
+            LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            await(() -> dashboard.getChildCount() == 2);
+            assertThat(((TextView) ((LinearLayout) dashboard.getChildAt(0)).getChildAt(0))
+                    .getText().toString()).isEqualTo("Queens Center");
+            assertThat(dashboard.getChildAt(0).getLayoutParams().width).isEqualTo(-1);
+            assertThat(((LinearLayout) dashboard.getChildAt(1)).getChildCount()).isEqualTo(2);
+            int routeAdmissions = admissions.get();
+            assertThat(mActivity.selectCase("dice-arrival")).isTrue();
+            await(() -> admissions.get() > routeAdmissions && dashboard.getChildCount() == 2);
+            LinearLayout garage = (LinearLayout) ((LinearLayout) dashboard.getChildAt(1))
+                    .getChildAt(0);
+            assertThat(((TextView) garage.getChildAt(1)).getText().toString())
+                    .isEqualTo("Parking garage");
+
+            assertThat(mActivity.selectCase("dice-shopping")).isTrue();
+            await(() -> dashboard.getChildCount() == 3);
+            CheckBox stale = dashboardCheckBox(dashboard);
+            stale.performClick();
+            await(stale::isChecked);
+
+            int parkedAdmissions = admissions.get();
+            mask.set(511);
+            drive(mActivity, 511);
+            await(() -> dashboard.getChildCount() == 1 && admissions.get() > parkedAdmissions);
+            int drivingAdmissions = admissions.get();
+            mask.set(0);
+            drive(mActivity, 0);
+            assertThat(dashboard.getChildCount()).isLessThan(3);
+            await(() -> dashboard.getChildCount() == 3 && admissions.get() > drivingAdmissions);
+            CheckBox current = dashboardCheckBox(dashboard);
+            assertThat(current.isChecked()).isTrue();
+            stale.performClick();
+            tick(50);
+            assertThat(current.isChecked()).isTrue();
+        }
+    }
+
+    @Test
+    public void diceVoiceTurnSpeaksOnlyAfterAdmissionAndDoesNotEnableActions() throws Exception {
+        try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger(),
+                "CONFIRM", new AtomicInteger())) {
+            start(server, DiceErrand.SURFACE_ID);
+            await(() -> titles().contains("Target"));
+            DiceErrand dice = DiceErrand.load(mActivity);
+            dice.selectBeat(DiceErrand.Beat.SHOPPING);
+            mActivity.onDiceVoiceTurn("Show my checklist", dice.compose().toString(),
+                    "Here is your checklist");
+            assertThat(ShadowTextToSpeech.getLastTextToSpeechInstance()).isNull();
+            await(() -> ShadowTextToSpeech.getLastTextToSpeechInstance() != null);
+            TextToSpeech tts = ShadowTextToSpeech.getLastTextToSpeechInstance();
+            shadowOf(tts).getOnInitListener().onInit(TextToSpeech.SUCCESS);
+            assertThat(shadowOf(tts).getLastSpokenText()).isEqualTo("Here is your checklist");
+            LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            assertThat(dashboardCheckBox(dashboard).isEnabled()).isFalse();
+        }
+    }
+
+    private static CheckBox dashboardCheckBox(LinearLayout dashboard) {
+        LinearLayout row = (LinearLayout) dashboard.getChildAt(2);
+        return (CheckBox) ((LinearLayout) row.getChildAt(0)).getChildAt(0);
     }
 
     private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes)

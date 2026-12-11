@@ -2,6 +2,12 @@
   "origin": "Hudson Yards",
   "destination": "Queens Center",
   "etaMinutes": 35,
+  "preview": {
+    "dinner": "Food court",
+    "garage": "Parking garage",
+    "entrance": "Illustrative garage-to-store route",
+    "walk": "Garage → mall entrance → Target"
+  },
   "stores": [
     {"id": "target", "name": "Target", "detail": "Pick up household essentials",
      "items": ["Paper towels", "Laundry detergent"]},
