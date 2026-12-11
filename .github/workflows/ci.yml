@@ -305,6 +305,9 @@ jobs:
       - name: Demo runner suite
         run: python3 scripts/test_run_nyc_demo.py
 
+      - name: DICE voice driver suite
+        run: python3 scripts/test_dice_voice.py
+
       - name: Manifest audit suite
         run: python3 scripts/test_aaos_manifest.py
 

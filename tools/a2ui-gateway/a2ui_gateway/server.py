@@ -11,7 +11,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-"""HTTPS dev gateway on 127.0.0.1:8787: POST /v1 (turn, actionResult), GET /healthz.
+"""HTTPS dev gateway on 127.0.0.1:8787: POST /v1 (turn, actionResult), POST /v1/dice (DICE
+voice turn, dice.py), GET /healthz.
 
 The emulator reaches it through `adb reverse tcp:8787 tcp:8787`. Logs carry provider, profile,
 status, source, latency and size only: never a key, header, prompt or body.
@@ -27,7 +28,7 @@ import ssl
 import sys
 import time
 
-from . import contract, core
+from . import contract, core, dice as dice_voice
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8787
@@ -47,6 +48,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     sys_version = ""
     protocol_version = "HTTP/1.1"
     timeout = 30
+    # Headers and body are separate writes; with Nagle on, a kept-alive client's delayed ACK
+    # holds the body back about 40 ms per turn.
+    disable_nagle_algorithm = True
 
     def do_GET(self):
         if self.path == "/healthz":
@@ -55,7 +59,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._error("not_found")
 
     def do_POST(self):
-        if self.path != "/v1":
+        if self.path not in ("/v1", "/v1/dice") or (
+                self.path == "/v1/dice" and self.server.dice is None):
             return self._error("not_found")
         supplied = self.headers.get("Authorization", "")
         expected = f"Bearer {self.server.token}"
@@ -73,6 +78,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             request = contract.parse_json(self.rfile.read(length))
         except contract.ContractError as error:
             return self._error("bad_request", error.detail)
+        if self.path == "/v1/dice":
+            return self._dice(request)
         response = self.server.gateway.handle(request)
         headers = {"X-A2UI-Source": response.source}
         for name, value in (("X-A2UI-Output-Model", response.output_model),
@@ -86,6 +93,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
             bytes=len(response.wire), output=response.output_model,
             liveError=response.live_error if response.status == 200 else None,
             detail=response.detail)
+
+    def _dice(self, request):
+        status, body = self.server.dice.handle(request)
+        self._send(status, contract.compact(body), {"X-A2UI-Source": body.get("source", "error")})
+        log(dice=body.get("source") or body.get("error"), status=status, ms=body.get("latencyMs"),
+            beat=body.get("beat"), provider=body.get("provider"), output=body.get("model"),
+            detail=body.get("detail"))
 
     def _error(self, code: str, detail: str | None = None):
         body = contract.compact(contract.error_envelope(code, detail))
@@ -114,9 +128,10 @@ class GatewayServer(http.server.ThreadingHTTPServer):
     daemon_threads = True
 
     def __init__(self, gateway: core.Gateway, token: str, port: int = DEFAULT_PORT,
-                 tls: ssl.SSLContext | None = None):
+                 tls: ssl.SSLContext | None = None, dice: dice_voice.Dice | None = None):
         super().__init__((HOST, port), Handler)
         self.gateway = gateway
+        self.dice = dice
         self.token = token
         if tls is not None:
             # Handshake lazily in the handler thread, so one slow client cannot stall accept().
@@ -142,6 +157,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--cache-dir", type=pathlib.Path, default=core.DEFAULT_CACHE)
     parser.add_argument("--offline", action="store_true",
                         help="serve cached outputs only; never call a vendor")
+    parser.add_argument("--dice-providers", default="",
+                        help="comma-separated providers raced for live DICE turns "
+                             "(default: every provider with an API key)")
+    parser.add_argument("--dice-deadline-ms", type=int, default=dice_voice.DEFAULT_DEADLINE_MS)
     args = parser.parse_args(argv)
 
     cert, key = CERT_DIR / "server.pem", CERT_DIR / "server.key"
@@ -151,16 +170,19 @@ def main(argv: list[str] | None = None) -> int:
     config = core.load_config(args.providers)
     env = core.load_env(args.env_file, core.env_names(config))
     gateway = core.Gateway(config, env, args.cache_dir, args.offline)
+    dice = dice_voice.Dice(gateway, providers=[p for p in args.dice_providers.split(",") if p]
+                           or None, deadline_ms=args.dice_deadline_ms)
     server = GatewayServer(gateway, env.get(core.GATEWAY_TOKEN_ENV) or DEFAULT_TOKEN, args.port,
-                           tls_context(cert, key))
+                           tls_context(cert, key), dice)
     keyed = [p for p in contract.PROVIDERS if gateway.has_key(p)]
     log(listening=f"https://{HOST}:{args.port}/v1", offline=args.offline,
-        keys=",".join(keyed) or "none")
+        keys=",".join(keyed) or "none", dice=",".join(dice.live_providers()) or "beats-only")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
         server.server_close()
+        dice.close()
         gateway.close()
     return 0

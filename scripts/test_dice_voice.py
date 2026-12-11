@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+# Copyright (C) 2026 Dart Technologies
+# Licensed under the Apache License, Version 2.0.
+"""python3 scripts/test_dice_voice.py: the host voice driver against an in-process gateway."""
+
+from __future__ import annotations
+
+import base64
+import importlib.util
+import json
+import pathlib
+import ssl
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "a2ui-gateway"))
+from a2ui_gateway import core, dice, server
+
+spec = importlib.util.spec_from_file_location("dice_voice", ROOT / "scripts" / "dice-voice.py")
+voice = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(voice)
+
+
+class DriverTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        gw = core.Gateway(core.load_config(), {}, pathlib.Path(tmp.name),
+                          which=lambda command: None)
+        self.httpd = server.GatewayServer(gw, "tok", 0, dice=dice.Dice(gw))
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.addCleanup(self.httpd.server_close)
+        self.addCleanup(self.httpd.shutdown)
+        self.addCleanup(gw.close)
+
+    def session(self, *argv):
+        args = voice.main.__globals__["argparse"].Namespace(
+            host="127.0.0.1", port=self.httpd.server_address[1], token="tok",
+            cacert=pathlib.Path(__file__), serial="emulator-5554", mode="auto", restrictions=0,
+            dry_run=False, no_audio=True, json=False, max_seconds=1)
+        plain = lambda host, port, context, timeout: voice.http.client.HTTPConnection(
+            host, port, timeout=timeout)
+        with mock.patch.object(voice.ssl, "create_default_context",
+                               return_value=ssl.create_default_context()), \
+                mock.patch.object(voice.http.client, "HTTPSConnection", plain):
+            session = voice.Session(args)
+        self.addCleanup(lambda: session.gateway._keep and session.gateway._keep.close())
+        return session
+
+    def test_beat_goes_to_the_car_as_one_base64_broadcast(self):
+        session = self.session()
+        with mock.patch.object(voice.subprocess, "run") as run:
+            reply = session.beat("plan")
+        self.assertEqual(reply["source"], "beat")
+        command = run.call_args.args[0]
+        self.assertEqual(command[:7], ["adb", "-s", "emulator-5554", "shell", "am", "broadcast",
+                                       "-a"])
+        extras = {command[i + 1].rsplit(".", 1)[1]: base64.b64decode(command[i + 2]).decode()
+                  for i, part in enumerate(command) if part == "--es"}
+        self.assertEqual(extras["SPEECH"], reply["speech"])
+        self.assertEqual(json.loads(extras["PROPOSAL"]), reply["proposal"])
+        self.assertTrue(extras["UTTERANCE"].startswith("Take me from Hudson Yards"))
+        self.assertEqual(session.history[-1]["speech"], reply["speech"])
+
+    def test_unanswerable_turn_still_speaks_but_sends_no_screen(self):
+        session = self.session()
+        with mock.patch.object(voice.subprocess, "run") as run:
+            reply = session.run("is there coffee on the way")
+        self.assertNotIn("proposal", reply)
+        command = run.call_args.args[0]
+        self.assertNotIn(voice.EXTRA + "PROPOSAL", command)
+        self.assertEqual(session.history, [])
+
+    def test_token_resolves_like_the_gateway(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {}, clear=True):
+            env = pathlib.Path(tmp) / ".env"
+            self.assertEqual(voice.gateway_token(env), "a2ui-dev-local")
+            env.write_text('A2UI_GATEWAY_TOKEN=first\nexport A2UI_GATEWAY_TOKEN="stage"\n')
+            self.assertEqual(voice.gateway_token(env), "stage")
+            env.write_text('A2UI_GATEWAY_TOKEN=first\nA2UI_GATEWAY_TOKEN=""\n')
+            self.assertEqual(voice.gateway_token(env), "a2ui-dev-local")
+
+    def test_unknown_beat_is_refused(self):
+        with self.assertRaises(voice.Failure):
+            self.session().beat("nope")
+
+
+if __name__ == "__main__":
+    unittest.main()
