@@ -35,6 +35,10 @@ KINDS = ("route", "dinner", "coffee", "store", "parking", "walk", "checklist", "
          "weather", "info")
 ACTIONS = ("", "navigate", "open", "select")
 BEAT_MATCH = 0.82
+WORD_MATCH = 0.7
+# Words a re-phrasing adds without changing the question ("we are" for "we're", "um").
+_FILLER = frozenset("a am an and are can could do does have i is it just not of please so the "
+                    "to uh um we will would you".split())
 DEFAULT_DEADLINE_MS = 6000
 LIVE_MAX_TOKENS = 1200
 _WORD = re.compile(r"\berrand(s)?\b", re.IGNORECASE)
@@ -91,7 +95,15 @@ def match_beat(data: dict, utterance: str) -> dict | None:
         ratio = difflib.SequenceMatcher(None, said, normalize(beat["utterance"])).ratio()
         if ratio > score:
             best, score = beat, ratio
-    return best if score >= BEAT_MATCH else None
+    if score < BEAT_MATCH:
+        return None
+    # Drift garbles words; it does not swap them. A word the beat never says (Macy's for
+    # Target) is a different question and goes to the model.
+    known = normalize(best["utterance"]).split()
+    for word in said.split():
+        if len(word) > 2 and word not in _FILLER and not difflib.get_close_matches(word, known, n=1, cutoff=WORD_MATCH):
+            return None
+    return best
 
 
 def _clean(value: str, limit: int) -> str:
