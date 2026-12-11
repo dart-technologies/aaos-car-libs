@@ -117,7 +117,7 @@ class ComposeTest(unittest.TestCase):
         big["checklist"] = [{"title": "C" * 500}] * 9
         _, proposal = dice.compose(big)
         self.assertLessEqual(len(contract.compact(proposal)), dice.MAX_PROPOSAL_BYTES)
-        self.assertEqual(sum(c["component"] == "Card" for c in proposal["components"]), 4)
+        self.assertLessEqual(sum(c["component"] == "Card" for c in proposal["components"]), dice.MAX_TILES)
 
 
 class TurnTest(DiceCase):

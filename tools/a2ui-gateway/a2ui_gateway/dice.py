@@ -30,7 +30,7 @@ SURFACE_ID = "dice-errand"
 MAX_PROPOSAL_BYTES = 4096
 MAX_UTTERANCE_CHARS = 400
 MAX_HISTORY = 4
-MAX_TILES, MAX_CHECKS, MAX_BUTTONS = 4, 5, 2
+MAX_TILES, MAX_CHECKS, MAX_BUTTONS = 6, 5, 2
 KINDS = ("route", "dinner", "coffee", "store", "parking", "walk", "checklist", "charging",
          "weather", "info")
 ACTIONS = ("", "navigate", "open", "select")
@@ -156,7 +156,7 @@ Screen (the app draws artwork per tile kind; you only write words):
 - hero: the single most useful line (title, like "Queens Center · 35 min") with a short subtitle. \
 It is the only thing that stays visible while the car is moving, so put the essential fact there.
 - next: optional one-line follow-up fact that also stays while moving ("" for none).
-- tiles: 0-4 cards shown when parked, side by side; kind is one of route, dinner, coffee, store, \
+- tiles: 3-6 cards shown when parked, as a tile grid; kind is one of route, dinner, coffee, store, \
 parking, walk, checklist, charging, weather, info. Short titles (<= 3 words) and subtitles with \
 the concrete numbers. Use action navigate to route there, select to pick an option, open to \
 show detail, "" for none.
