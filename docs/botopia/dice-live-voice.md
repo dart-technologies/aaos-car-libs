@@ -1,0 +1,72 @@
+# DICE live voice
+
+Speech in, a model composing tiles from the shared DICE catalog, the a2uid policy gate, speech
+out. The three recorded beats are answered from bundled data with no model call. Any other
+prompt, such as one from the audience, goes live through the same catalog and the same gate.
+The tile catalog and Host B rendering are specified in [dice-tile-catalog.md](dice-tile-catalog.md).
+
+```
+mic ─▶ scripts/dice-voice.py ─▶ POST /v1/dice ─▶ beat │ cache │ live race (realtime profile)
+          (STT on the host)        (gateway)            └─▶ {speech, proposal}  ≤ 4 KiB
+                │
+                └─ adb broadcast DICE_TURN ─▶ A2uiCarUiActivity.onDiceVoiceTurn
+                                               └─▶ PolicyRenderGate ─▶ a2uid admit ─▶ render
+                                                                        └─▶ TextToSpeech (after admit only)
+```
+
+## What the gateway guarantees
+
+- The model fills a small answer schema (`hero`, `next`, `tiles`, `checklist`, `buttons`,
+  `speech`). The gateway writes every id and the `drive` proposal itself, so the model cannot
+  choose ids, component types, styling, image URLs or wire fields.
+- The ids are artwork keys: `route-hero`, `route-next` (direct-child `Text`, which survives
+  driving), `tile-<kind>-<n>` (`Card`), `check-<n>` (`CheckBox`) and `action-<n>` (`Button`).
+  The kinds are route, dinner, coffee, store, parking, walk, checklist, charging, weather and info.
+- Actions are limited to `navigate`, `open` and `select`, all Navigation-class in a2uid. An
+  unknown action name would classify as Destructive. Host B keeps model-generated actions
+  read-only, and every tap still needs a fresh invoke.
+- Strings are clipped and the word "errand" is rewritten. The hero subtitle always says
+  "preview" because the trip, ETA and garage are bundled sample data, not live traffic. If the
+  proposal goes over 4 KiB, trailing tiles are dropped and the hero stays.
+- A timeout, a refusal or no configured key returns `speech` without a `proposal`. The car
+  says the line and keeps its current screen.
+
+## Latency
+
+| Path | Measured | How |
+| --- | --- | --- |
+| Recorded beat | 1 ms gateway, 1 ms round trip on a warm connection | Fuzzy match (≥ 0.82 after normalizing), so STT drift still hits. Beats are composed once at startup. The request goes out while the driver's clip is still playing. |
+| Repeat prompt | Disk cache under `build/a2ui-gateway-cache/dice/` | The key is the exact prompt plus context. |
+| New prompt | Not measured here (no provider key on this VM) | Realtime profile of every keyed provider raced, first valid answer wins, `maxTokens` ≤ 1200, a compact schema, a 6 s deadline (`--dice-deadline-ms`). |
+
+The gateway now disables Nagle, which removed a 40 ms delayed-ACK stall from every kept-alive
+response, including `/v1`. The driver opens its TLS connection before the first turn.
+
+## Run it (Tuesday)
+
+```bash
+adb reverse tcp:8787 tcp:8787
+tools/a2ui-gateway/serve.py                  # keys in .env; or scripts/demo-gateway-tunnel.sh
+scripts/dice-voice.py prepare                # once: driver voice for the beats (ElevenLabs or macOS say)
+
+# Recording: deterministic, no model call
+scripts/dice-voice.py --mode cached beat plan
+scripts/dice-voice.py --mode cached beat park
+scripts/dice-voice.py --mode cached beat list
+
+# Live stage loop: Enter = push-to-talk, 1-3 = beats, or type an audience prompt
+scripts/dice-voice.py talk
+```
+
+Speech-to-text uses ElevenLabs Scribe when `ELEVENLABS_API_KEY` is set. Otherwise it uses a local
+whisper.cpp (`WHISPER_CPP_MODEL`, `whisper-cli` on PATH). `say "<text>"` needs neither. Pass
+`--restrictions 511` when the car is moving, so the model keeps the spoken reply short. a2uid
+prunes the screen from the car's own reading regardless.
+
+## Suggested next enhancements
+
+1. A streaming reply. Start on-device TTS on the first sentence while the tiles are admitted.
+2. Streaming STT (ElevenLabs realtime or on-device), so transcription finishes as the driver stops talking.
+3. An ElevenLabs voice for the reply that matches the recorded driver voice. On-device TTS stays the fallback.
+4. Pre-warm the live cache with likely audience prompts (coffee, charging, parking cost, weather) using `scripts/dice-voice.py --mode live say ...`.
+5. An in-car mic button in Host B that calls the same `/v1/dice` path when the AAOS image has a recognition service.
