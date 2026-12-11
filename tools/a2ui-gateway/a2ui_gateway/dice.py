@@ -171,7 +171,7 @@ read the tiles aloud verbatim, never say "errand".
 Screen (the app draws artwork per tile kind; you only write words):
 - hero: the single most useful line (title, like "Queens Center · 35 min") with a short subtitle. \
 It is the only thing that stays visible while the car is moving, so put the essential fact there.
-- next: optional one-line follow-up fact that also stays while moving ("" for none).
+- next: optional one-line detail under the hero, shown only when parked ("" for none).
 - tiles: 3-6 cards shown when parked, as a tile grid; kind is one of route, dinner, coffee, store, \
 parking, walk, checklist, charging, weather, info. Short titles (<= 3 words) and subtitles with \
 the concrete numbers. Use action navigate to route there, select to pick an option, open to \

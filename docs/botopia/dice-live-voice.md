@@ -19,8 +19,8 @@ mic ─▶ scripts/dice-voice.py ─▶ POST /v1/dice ─▶ beat │ cache │ 
 - The model fills a small answer schema (`hero`, `next`, `tiles`, `checklist`, `buttons`,
   `speech`). The gateway writes every id and the `drive` proposal itself, so the model cannot
   choose ids, component types, styling, image URLs or wire fields.
-- The ids are artwork keys: `route-hero`, `route-next` (direct-child `Text`, which survives
-  driving), `tile-<kind>-<n>` (`Card`), `check-<n>` (`CheckBox`) and `action-<n>` (`Button`).
+- The ids are artwork keys: `route-hero` (direct-child `Text`, the only line shown while
+  driving), `route-next` (parked-only detail), `tile-<kind>-<n>` (`Card`), `check-<n>` (`CheckBox`) and `action-<n>` (`Button`).
   The kinds are route, dinner, coffee, store, parking, walk, checklist, charging, weather and info.
 - Actions are limited to `navigate`, `open` and `select`, all Navigation-class in a2uid. An
   unknown action name would classify as Destructive. Host B keeps model-generated actions
