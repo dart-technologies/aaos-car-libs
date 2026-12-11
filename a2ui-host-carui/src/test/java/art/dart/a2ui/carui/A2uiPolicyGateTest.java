@@ -573,6 +573,25 @@ public class A2uiPolicyGateTest {
     }
 
     @Test
+    public void diceDashboardRecreationDoesNotRepeatNarration() throws Exception {
+        try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger())) {
+            start(server, "dice-route");
+            await(() -> ShadowTextToSpeech.getLastTextToSpeechInstance() != null);
+            TextToSpeech original = ShadowTextToSpeech.getLastTextToSpeechInstance();
+            Bundle state = new Bundle();
+            mController.saveInstanceState(state).pause().stop().destroy();
+            mController = Robolectric.buildActivity(A2uiCarUiActivity.class).create(state);
+            mActivity = mController.get();
+            mActivity.setPolicyClientForTesting(server.client(), mApplied::incrementAndGet);
+            drive(mActivity, 0);
+            mController.start().resume();
+            LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            await(() -> dashboard.getChildCount() > 1);
+            assertThat(ShadowTextToSpeech.getLastTextToSpeechInstance()).isSameInstanceAs(original);
+        }
+    }
+
+    @Test
     public void diceVoiceTurnSpeaksOnlyAfterAdmissionAndDoesNotEnableActions() throws Exception {
         try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger(),
                 "CONFIRM", new AtomicInteger())) {

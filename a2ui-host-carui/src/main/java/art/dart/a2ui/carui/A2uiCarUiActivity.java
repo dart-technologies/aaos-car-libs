@@ -3358,7 +3358,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             if (!canShowPolicyDemo() || !loadDice()) return false;
             if (diceState != null) mDice.restoreState(diceState);
             mDice.selectBeat(beat);
-            return openDiceDashboard(diceProposal(), false, beat.speech);
+            return openDiceDashboard(diceProposal(), false, diceState == null ? beat.speech : null);
         }
         boolean dice = DiceErrand.SURFACE_ID.equals(caseId);
         if (dice || WinterOnboarding.SURFACE_ID.equals(caseId)) {
