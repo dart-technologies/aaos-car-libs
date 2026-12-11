@@ -318,6 +318,40 @@ public class CarUiRendererTest {
     }
 
     @Test
+    public void checkBoxInitializesFromHostStateWithoutInvokingAndReportsNewValue() {
+        A2uiComponent option = new A2uiComponent.Builder(ComponentType.CHECK_BOX)
+                .setId("option").setAction("select").build();
+        FakeBinder binder = new FakeBinder(A2uiActionPolicy.Decision.ALLOW);
+        List<Boolean> changes = new ArrayList<>();
+        CarUiRenderer.CheckBoxState state = new CarUiRenderer.CheckBoxState() {
+            @Override
+            public boolean isChecked(A2uiComponent component) {
+                assertThat(component.getId()).isEqualTo("option");
+                return true;
+            }
+
+            @Override
+            public void onChecked(A2uiComponent component, boolean checked) {
+                assertThat(component.getId()).isEqualTo("option");
+                changes.add(checked);
+            }
+        };
+
+        CarUiContentListItem row = first(CarUiRenderer.render(columnOf(option), binder, state));
+        assertThat(row.getAction()).isEqualTo(CarUiContentListItem.Action.CHECK_BOX);
+        assertThat(row.isChecked()).isTrue();
+        assertThat(changes).isEmpty();
+        row.setChecked(false);
+        assertThat(changes).containsExactly(false);
+        assertThat(binder.invoked).isEmpty();
+
+        CarUiContentListItem refused = first(CarUiRenderer.render(columnOf(option),
+                new FakeBinder(A2uiActionPolicy.Decision.REFUSE), state));
+        assertThat(refused.isEnabled()).isFalse();
+        assertThat(refused.getOnCheckedChangeListener()).isNull();
+    }
+
+    @Test
     public void withoutABinderNothingIsClickable() {
         List<CarUiListItem> items = CarUiRenderer.render(columnOf(buttonWith("purchase")));
 

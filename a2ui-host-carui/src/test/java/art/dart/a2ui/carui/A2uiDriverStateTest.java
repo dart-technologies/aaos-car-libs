@@ -21,12 +21,14 @@ import static art.dart.a2ui.carui.A2uiHostCardsTest.started;
 import static com.google.common.truth.Truth.assertThat;
 import static org.robolectric.Shadows.shadowOf;
 
+import android.app.AlertDialog;
 import android.car.drivingstate.CarUxRestrictions;
 import android.os.Looper;
 import android.provider.Settings;
 import android.view.View;
 
 import com.android.car.ui.core.CarUiInstaller;
+import com.android.car.ui.recyclerview.CarUiContentListItem;
 import com.android.car.ui.utils.CarUxRestrictionsUtil;
 
 import art.dart.a2ui.demo.DemoTrace;
@@ -43,10 +45,12 @@ import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
+import org.robolectric.shadows.ShadowAlertDialog;
 
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.stream.Collectors;
 
 /** The vehicle-state chip and the "what changed" line, both read from the policy's output. */
 @RunWith(RobolectricTestRunner.class)
@@ -65,6 +69,58 @@ public class A2uiDriverStateTest {
     @After
     public void tearDown() {
         shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    @Test
+    public void winterCommuteKeepsTheChoiceAndReauthorizesApplyAcrossDrive() {
+        A2uiCarUiActivity activity = started(0);
+        assertThat(activity.selectCase("winter")).isTrue();
+        assertThat(winterRowIds(activity)).containsExactly("summary", "option", "apply").inOrder();
+        assertThat(winterRow(activity, 0).getOnClickListener()).isNull();
+        CarUiContentListItem option = winterRow(activity, 1);
+        assertThat(option.getAction()).isEqualTo(CarUiContentListItem.Action.CHECK_BOX);
+        assertThat(option.getOnCheckedChangeListener()).isNotNull();
+        assertThat(option.isChecked()).isFalse();
+        option.setChecked(true);
+
+        CarUiContentListItem apply = winterRow(activity, 2);
+        assertThat(apply.isEnabled()).isTrue();
+        assertThat(apply.getOnClickListener()).isNotNull();
+        apply.getOnClickListener().onClick(apply);
+        AlertDialog pending = ShadowAlertDialog.getLatestAlertDialog();
+        assertThat(pending).isNotNull();
+        assertThat(activity.winterAppliedOptionForTesting()).isNull();
+
+        drive(activity, A2uiRestrictionPolicy.UX_RESTRICTIONS_FULLY_RESTRICTED);
+        assertThat(winterRowIds(activity)).containsExactly("summary", "apply").inOrder();
+        assertThat(winterRow(activity, 0).getOnClickListener()).isNull();
+        assertThat(winterRow(activity, 1).isEnabled()).isFalse();
+        assertThat(winterRow(activity, 1).getOnClickListener()).isNull();
+        option.setChecked(false);
+        pending.findViewById(R.id.a2ui_confirm_ok).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertThat(activity.winterAppliedOptionForTesting()).isNull();
+
+        drive(activity, 0);
+        assertThat(winterRowIds(activity)).containsExactly("summary", "option", "apply").inOrder();
+        assertThat(winterRow(activity, 1)).isNotSameInstanceAs(option);
+        assertThat(winterRow(activity, 1).isChecked()).isTrue();
+        assertThat(winterRow(activity, 1).getOnCheckedChangeListener()).isNotNull();
+        CarUiContentListItem reparkApply = winterRow(activity, 2);
+        assertThat(reparkApply.isEnabled()).isTrue();
+        reparkApply.getOnClickListener().onClick(reparkApply);
+        ShadowAlertDialog.getLatestAlertDialog().findViewById(R.id.a2ui_confirm_ok).performClick();
+        shadowOf(Looper.getMainLooper()).idle();
+        assertThat(activity.winterAppliedOptionForTesting()).isTrue();
+    }
+
+    private static CarUiContentListItem winterRow(A2uiCarUiActivity activity, int position) {
+        return (CarUiContentListItem) activity.renderedRowsForTesting().get(position);
+    }
+
+    private static java.util.List<String> winterRowIds(A2uiCarUiActivity activity) {
+        return activity.renderedRowKeysForTesting().stream()
+                .map(key -> key.substring(key.indexOf(':') + 1)).collect(Collectors.toList());
     }
 
     @Test

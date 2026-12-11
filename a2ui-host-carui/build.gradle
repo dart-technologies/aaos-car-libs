@@ -57,6 +57,7 @@ android {
     }
 
     sourceSets {
+        main.assets.srcDir('../a2ui-automotive/botopia')
         debug {
             if (devCa.isFile()) {
                 res.srcDir('src/debug/devca/res')

@@ -54,6 +54,18 @@ public final class CarUiRenderer {
     @NonNull
     public static List<CarUiListItem> render(
             @Nullable A2uiComponent root, @Nullable A2uiActionBinder binder) {
+        return render(root, binder, null);
+    }
+
+    interface CheckBoxState {
+        boolean isChecked(@NonNull A2uiComponent component);
+
+        void onChecked(@NonNull A2uiComponent component, boolean checked);
+    }
+
+    @NonNull
+    static List<CarUiListItem> render(@Nullable A2uiComponent root,
+            @Nullable A2uiActionBinder binder, @Nullable CheckBoxState checkBoxState) {
         List<CarUiListItem> items = new ArrayList<>();
         for (A2uiComponent component : renderableRows(root)) {
             CarUiContentListItem item = new CarUiContentListItem(nativeActionFor(component));
@@ -73,12 +85,18 @@ public final class CarUiRenderer {
             } else if (decision != null) {
                 final A2uiComponent invoked = component;
                 if (item.getAction() == CarUiContentListItem.Action.CHECK_BOX) {
-                    item.setOnCheckedChangeListener(
-                            (ignored, checked) -> binder.onInvoke(invoked));
+                    if (checkBoxState == null) {
+                        item.setOnCheckedChangeListener(
+                                (ignored, checked) -> binder.onInvoke(invoked));
+                    } else {
+                        item.setChecked(checkBoxState.isChecked(invoked));
+                        item.setOnCheckedChangeListener(
+                                (ignored, checked) -> checkBoxState.onChecked(invoked, checked));
+                    }
                 } else {
                     item.setOnItemClickedListener(ignored -> binder.onInvoke(invoked));
                 }
-                if (component.getVoicePhrase() != null
+                if (checkBoxState == null && component.getVoicePhrase() != null
                         && !component.getVoicePhrase().trim().isEmpty()) {
                     body.add(new CarUiText.Builder(
                             A2uiActionBinder.voiceHint(component.getVoicePhrase())).build());
