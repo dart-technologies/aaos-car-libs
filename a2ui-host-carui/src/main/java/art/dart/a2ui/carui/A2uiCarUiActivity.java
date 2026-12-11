@@ -36,6 +36,7 @@ import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.util.Base64;
 import android.util.Log;
 import android.view.Display;
 import android.view.Gravity;
@@ -106,6 +107,7 @@ import art.dart.a2ui.telemetry.TelemetryEvent;
 import org.json.JSONException;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -154,6 +156,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     @Nullable
     private BroadcastReceiver mHandoffReceiver;
     @Nullable private BroadcastReceiver mCaseReceiver;
+    @Nullable private BroadcastReceiver mDiceTurnReceiver;
     @Nullable private BroadcastReceiver mAgentReceiver;
     @Nullable private BroadcastReceiver mPassengerReceiver;
     @Nullable private BroadcastReceiver mEndCardReceiver;
@@ -1101,6 +1104,10 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         if (mCaseReceiver != null) {
             unregisterReceiver(mCaseReceiver);
             mCaseReceiver = null;
+        }
+        if (mDiceTurnReceiver != null) {
+            unregisterReceiver(mDiceTurnReceiver);
+            mDiceTurnReceiver = null;
         }
         if (mAgentReceiver != null) {
             unregisterReceiver(mAgentReceiver);
@@ -3305,6 +3312,17 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         registerReceiver(mCaseReceiver, new IntentFilter(DebugBroadcasts.ACTION_CASE),
                 Context.RECEIVER_EXPORTED);
 
+        // scripts/dice-voice.py: speech-to-text and the gateway run on the host; the car gets the
+        // candidate proposal, which still renders only once a2uid admits it.
+        mDiceTurnReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                onDiceTurnBroadcast(intent);
+            }
+        };
+        registerReceiver(mDiceTurnReceiver, new IntentFilter(DebugBroadcasts.ACTION_DICE_TURN),
+                Context.RECEIVER_EXPORTED);
+
         //   adb shell am broadcast --user current -a art.dart.a2ui.carui.action.PASSENGER \
         //       --es art.dart.a2ui.carui.extra.MEDIA video|stop
         mPassengerReceiver = new BroadcastReceiver() {
@@ -3437,6 +3455,31 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     }
 
     @androidx.annotation.MainThread
+    private void onDiceTurnBroadcast(Intent intent) {
+        String utterance = decodeExtra(intent, DebugBroadcasts.EXTRA_UTTERANCE);
+        String speech = decodeExtra(intent, DebugBroadcasts.EXTRA_SPEECH);
+        String proposal = decodeExtra(intent, DebugBroadcasts.EXTRA_PROPOSAL);
+        if (speech == null) return;
+        if (proposal == null) {
+            if (mStarted && mAudio != null && canShowPolicyDemo()) mAudio.speak(speech);
+            return;
+        }
+        onDiceVoiceTurn(utterance == null ? "" : utterance, proposal, speech);
+    }
+
+    @Nullable
+    private static String decodeExtra(Intent intent, String name) {
+        String encoded = intent.getStringExtra(name);
+        if (encoded == null || encoded.isEmpty()) return null;
+        try {
+            return new String(Base64.decode(encoded, Base64.DEFAULT),
+                    StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException invalid) {
+            Log.w(TAG, "Invalid DICE turn extra " + name);
+            return null;
+        }
+    }
+
     void onDiceVoiceTurn(String utterance, String proposalJson, String speech) {
         if (!mStarted || !canShowPolicyDemo()) return;
         mPendingDiceSpeech = null;

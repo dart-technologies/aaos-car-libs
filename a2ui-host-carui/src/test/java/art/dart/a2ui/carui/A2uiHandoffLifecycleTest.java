@@ -330,7 +330,7 @@ public class A2uiHandoffLifecycleTest {
         assertThat(registeredDebugActions(app))
                 .containsAtLeast(DemoRestrictions.ACTION_SET, DebugBroadcasts.ACTION_CASE,
                         DebugBroadcasts.ACTION_SPEAK, DebugBroadcasts.ACTION_HANDOFF,
-                        DebugBroadcasts.ACTION_AGENT);
+                        DebugBroadcasts.ACTION_AGENT, DebugBroadcasts.ACTION_DICE_TURN);
     }
 
     /** The debug actions currently registered by any receiver on this application. */
@@ -347,7 +347,8 @@ public class A2uiHandoffLifecycleTest {
                         || action.equals(DebugBroadcasts.ACTION_CASE)
                         || action.equals(DebugBroadcasts.ACTION_SPEAK)
                         || action.equals(DebugBroadcasts.ACTION_HANDOFF)
-                        || action.equals(DebugBroadcasts.ACTION_AGENT)) {
+                        || action.equals(DebugBroadcasts.ACTION_AGENT)
+                        || action.equals(DebugBroadcasts.ACTION_DICE_TURN)) {
                     found.add(action);
                 }
             }
