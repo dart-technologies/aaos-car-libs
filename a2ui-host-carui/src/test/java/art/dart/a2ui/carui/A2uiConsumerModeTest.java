@@ -109,7 +109,9 @@ public class A2uiConsumerModeTest {
             activity.setPolicyClientForTesting(server.client(), () -> { });
             View heading = activity.findViewById(R.id.surface_heading);
             heading.performLongClick();
+            assertThat(activity.mProviderItem.isEnabled()).isTrue();
             assertThat(activity.selectCase("winter")).isTrue();
+            assertThat(activity.mProviderItem.isEnabled()).isFalse();
             MenuItem console = CarUi.requireToolbar(activity).getMenuItems().stream()
                     .filter(item -> "Demo".contentEquals(item.getTitle())).findFirst().orElseThrow();
             assertThat(activity.toolbarHiddenForTesting()).isFalse();
@@ -132,6 +134,7 @@ public class A2uiConsumerModeTest {
             }
             shadowOf(Looper.getMainLooper()).idle();
             assertThat(activity.mHeaderMic.getVisibility()).isEqualTo(View.VISIBLE);
+            assertThat(activity.mProviderItem.isEnabled()).isTrue();
         }
     }
 

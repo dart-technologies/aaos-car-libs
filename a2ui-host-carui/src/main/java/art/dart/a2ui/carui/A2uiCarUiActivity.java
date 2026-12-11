@@ -932,6 +932,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         configureNativeChrome(null);
         mHeaderMic.setVisibility(View.GONE);
         mSpeakItem.setVisible(false);
+        if (mProviderItem != null) mProviderItem.setEnabled(false);
         mLimitedColumn.setVisibility(View.VISIBLE);
         mLimitedLabel.setVisibility(View.GONE);
         mUnlimitedColumn.setVisibility(View.GONE);
