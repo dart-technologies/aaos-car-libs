@@ -7,55 +7,159 @@
     "etaMinutes": 35,
     "via": "Queens-Midtown Tunnel, Long Island Expressway",
     "stops": [
-      {"kind": "dinner", "name": "Queens Center food court", "detail": "Dinner to go, about 4 minutes added", "addsMinutes": 4},
-      {"kind": "store", "name": "Target", "detail": "Level 1, Queens Center", "items": ["Paper towels", "Laundry detergent"]}
+      {
+        "kind": "dinner",
+        "name": "Queens Center food court",
+        "detail": "Dinner to go, about 4 minutes added",
+        "addsMinutes": 4
+      },
+      {
+        "kind": "store",
+        "name": "Target",
+        "detail": "Level 1, Queens Center",
+        "items": [
+          "Paper towels",
+          "Laundry detergent"
+        ]
+      }
     ],
-    "parking": {"name": "Garage entrance B, 92nd Street", "detail": "Level 2, closest to Target", "walkMinutes": 2,
-                "walk": "Take the Level 2 skybridge, Target is on your right"}
+    "parking": {
+      "name": "Garage entrance B, 92nd Street",
+      "detail": "Level 2, closest to Target",
+      "walkMinutes": 2,
+      "walk": "Take the Level 2 skybridge, Target is on your right"
+    }
   },
   "beats": [
     {
       "id": "plan",
       "utterance": "Take me from Hudson Yards to Queens Center. I'd like to grab dinner on the way, but only if it won't add much time.",
-      "speech": "Queens Center is about 35 minutes. I've put the direct trip and the dinner option side by side.",
+      "speech": "Queens Center is about 35 minutes in this preview. I’ve put the direct trip and the dinner option side by side.",
       "answer": {
-        "hero": {"title": "Queens Center · 35 min", "subtitle": "Via Queens-Midtown Tunnel"},
-        "next": "Dinner adds about 4 min",
+        "hero": {
+          "title": "35 min",
+          "subtitle": "Preview · Hudson Yards → Queens Center · arrives 6:35 PM"
+        },
+        "next": "",
         "tiles": [
-          {"kind": "route", "title": "Direct", "subtitle": "35 min · arrive 6:40", "action": "navigate"},
-          {"kind": "dinner", "title": "With dinner", "subtitle": "39 min · food court, to go", "action": "select"}
+          {
+            "kind": "route",
+            "title": "35 min",
+            "subtitle": "Direct to Queens Center",
+            "action": ""
+          },
+          {
+            "kind": "dinner",
+            "title": "+8 min",
+            "subtitle": "Dinner stop · Court Square Diner",
+            "action": ""
+          },
+          {
+            "kind": "info",
+            "title": "6:35 PM",
+            "subtitle": "Direct arrival",
+            "action": ""
+          },
+          {
+            "kind": "parking",
+            "title": "Parking garage",
+            "subtitle": "Queens Center",
+            "action": ""
+          },
+          {
+            "kind": "dinner",
+            "title": "Court Square Diner",
+            "subtitle": "Dinner preview · Long Island City",
+            "action": ""
+          }
         ],
         "checklist": [],
-        "buttons": [{"title": "Start", "action": "navigate"}]
+        "buttons": []
       }
     },
     {
       "id": "park",
       "utterance": "We're almost there. Which garage entrance puts me closest to Target? Show me where to go after I park.",
-      "speech": "Here's the closest garage entrance, with the walk to Target beside it.",
+      "speech": "Here’s the garage entrance in the preview, with the walk to Target beside it.",
       "answer": {
-        "hero": {"title": "Entrance B · 92nd Street", "subtitle": "Level 2 is closest to Target"},
-        "next": "2 min walk after you park",
+        "hero": {
+          "title": "6:35 PM",
+          "subtitle": "Preview · Queens Center · garage, then walk to Target"
+        },
+        "next": "",
         "tiles": [
-          {"kind": "parking", "title": "Garage entrance B", "subtitle": "92nd St · Level 2", "action": "navigate"},
-          {"kind": "walk", "title": "Walk to Target", "subtitle": "Skybridge · 2 min", "action": "open"}
+          {
+            "kind": "parking",
+            "title": "Parking garage",
+            "subtitle": "Queens Center garage entrance",
+            "action": ""
+          },
+          {
+            "kind": "parking",
+            "title": "Level 2",
+            "subtitle": "Garage area B",
+            "action": ""
+          },
+          {
+            "kind": "walk",
+            "title": "4 min",
+            "subtitle": "Walk to Target",
+            "action": ""
+          },
+          {
+            "kind": "store",
+            "title": "Until 10 PM",
+            "subtitle": "Target hours · preview",
+            "action": ""
+          }
         ],
         "checklist": [],
-        "buttons": [{"title": "Go to entrance B", "action": "navigate"}]
+        "buttons": [
+          {
+            "title": "Save spot",
+            "action": "select"
+          }
+        ]
       }
     },
     {
       "id": "list",
       "utterance": "Before we head home, I still need paper towels and detergent. Put those on a checklist and show dinner as a separate stop.",
-      "speech": "Both items are on your Target checklist, and dinner is its own stop.",
+      "speech": "I’ve put both items on the Target checklist and kept dinner separate.",
       "answer": {
-        "hero": {"title": "Target · 2 items", "subtitle": "Then dinner, then home"},
+        "hero": {
+          "title": "38 min",
+          "subtitle": "Preview · Queens Center → Hudson Yards · trip home"
+        },
         "next": "",
         "tiles": [
-          {"kind": "store", "title": "Target", "subtitle": "Level 1 · 2 items", "action": "open"},
-          {"kind": "dinner", "title": "Dinner stop", "subtitle": "Food court · to go", "action": "select"}
+          {
+            "kind": "store",
+            "title": "Target",
+            "subtitle": "Household essentials",
+            "action": ""
+          },
+          {
+            "kind": "dinner",
+            "title": "Court Square Diner",
+            "subtitle": "Separate stop · Long Island City",
+            "action": ""
+          },
+          {
+            "kind": "route",
+            "title": "38 min",
+            "subtitle": "Route home · Hudson Yards",
+            "action": ""
+          }
         ],
-        "checklist": [{"title": "Paper towels"}, {"title": "Laundry detergent"}],
+        "checklist": [
+          {
+            "title": "Paper towels"
+          },
+          {
+            "title": "Laundry detergent"
+          }
+        ],
         "buttons": []
       }
     }
