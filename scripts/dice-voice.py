@@ -163,18 +163,19 @@ def elevenlabs(path: str, body: bytes, content_type: str, timeout: float = 30) -
         return response.read()
 
 
-def record(path: pathlib.Path, seconds: float) -> None:
+def record(path: pathlib.Path, seconds: float, device: str) -> None:
     """Push-to-talk: record until Enter (or `seconds`), 16 kHz mono WAV."""
     if not shutil.which("ffmpeg"):
         raise Failure("listen needs ffmpeg on PATH")
-    source = ["-f", "avfoundation", "-i", ":default"] if sys.platform == "darwin" else \
-        ["-f", "pulse", "-i", "default"]
+    source = ["-f", "avfoundation", "-i", f":{device}"] if sys.platform == "darwin" else \
+        ["-f", "pulse", "-i", device]
     proc = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", *source, "-t", str(seconds),
                              "-ac", "1", "-ar", "16000", str(path)], stdin=subprocess.PIPE)
     print("listening… press Enter when done", file=sys.stderr, flush=True)
     stopper = threading.Thread(target=lambda: (sys.stdin.readline(), _stop(proc)), daemon=True)
     stopper.start()
-    proc.wait(timeout=seconds + 5)
+    if proc.wait(timeout=seconds + 5):
+        raise Failure(f"ffmpeg could not record from {device!r}")
 
 
 def _stop(proc: subprocess.Popen) -> None:
@@ -227,7 +228,8 @@ class Session:
             raise Failure(f"gateway not reachable at {args.host}:{args.port} ({error}); start "
                           "tools/a2ui-gateway/serve.py or scripts/demo-gateway-tunnel.sh") from None
 
-    def run(self, utterance: str, clip: pathlib.Path | None = None, heard_ms: int = 0) -> dict:
+    def run(self, utterance: str, clip: pathlib.Path | None = None,
+            capture_started: float | None = None, stt_started: float | None = None) -> dict:
         started = time.monotonic()
         # The request goes out as the clip starts: by the time the driver stops talking, the
         # answer is usually back, so the car can respond the moment the sentence ends.
@@ -246,7 +248,10 @@ class Session:
         print(json.dumps({"heard": utterance, "source": reply.get("source", reply.get("error")),
                           "provider": reply.get("provider"), "beat": reply.get("beat"),
                           "speech": reply["speech"], "hero": hero.get("title"),
-                          "sttMs": heard_ms or None, "gatewayMs": reply.get("latencyMs"),
+                          "sttMs": int((started - stt_started) * 1000) if stt_started is not None else None,
+                          "endToEndMs": int((done - capture_started) * 1000)
+                          if capture_started is not None else None,
+                          "gatewayMs": reply.get("latencyMs"),
                           "roundTripMs": int((answered - started) * 1000),
                           "deliverMs": int((done - max(answered, started)) * 1000)},
                          ensure_ascii=False), flush=True)
@@ -266,13 +271,14 @@ class Session:
     def listen(self) -> dict | None:
         wav = CLIPS / "mic.wav"
         CLIPS.mkdir(parents=True, exist_ok=True)
-        record(wav, self.args.max_seconds)
-        started = time.monotonic()
+        capture_started = time.monotonic()
+        record(wav, self.args.max_seconds, self.args.mic_device)
+        stt_started = time.monotonic()
         heard = transcribe(wav)
         if not heard:
             print("heard nothing", file=sys.stderr)
             return None
-        return self.run(heard, heard_ms=int((time.monotonic() - started) * 1000))
+        return self.run(heard, capture_started=capture_started, stt_started=stt_started)
 
     def talk(self) -> None:
         names = list(beats())
@@ -312,6 +318,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-audio", action="store_true", help="do not play the beat clips")
     parser.add_argument("--json", action="store_true", help="also print the full reply")
     parser.add_argument("--max-seconds", type=float, default=12)
+    parser.add_argument("--mic-device", default="default",
+                        help="ffmpeg input: AVFoundation audio name or index on macOS, PulseAudio source on Linux")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("prepare").add_argument("--force", action="store_true")
     commands.add_parser("beat").add_argument("name")

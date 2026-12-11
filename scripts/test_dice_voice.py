@@ -75,6 +75,28 @@ class DriverTest(unittest.TestCase):
         self.assertNotIn(voice.EXTRA + "PROPOSAL", command)
         self.assertEqual(session.history, [])
 
+    def test_listen_transcribes_the_selected_device_and_delivers_the_cached_beat(self):
+        session = self.session()
+        session.args.mic_device = "Microsoft Teams Audio"
+        heard = voice.beats()["plan"]["utterance"]
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(voice, "CLIPS", pathlib.Path(tmp)), \
+                mock.patch.object(voice, "record") as record, \
+                mock.patch.object(voice, "transcribe", return_value=heard) as transcribe, \
+                mock.patch.object(voice, "deliver") as deliver, \
+                mock.patch("builtins.print") as show, \
+                mock.patch.object(voice, "time") as clock:
+            clock.monotonic.side_effect = [0, 7, 8, 8.25, 8.5]
+            reply = session.listen()
+        wav = pathlib.Path(tmp) / "mic.wav"
+        record.assert_called_once_with(wav, 1, "Microsoft Teams Audio")
+        transcribe.assert_called_once_with(wav)
+        deliver.assert_called_once_with(heard, reply, "emulator-5554")
+        self.assertEqual(reply["source"], "beat")
+        stats = json.loads(show.call_args.args[0])
+        self.assertEqual(stats["sttMs"], 1000)
+        self.assertEqual(stats["endToEndMs"], 8500)
+
     def test_token_resolves_like_the_gateway(self):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict("os.environ", {}, clear=True):
             env = pathlib.Path(tmp) / ".env"

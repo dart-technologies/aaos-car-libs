@@ -63,6 +63,53 @@ whisper.cpp (`WHISPER_CPP_MODEL`, `whisper-cli` on PATH). `say "<text>"` needs n
 `--restrictions 511` when the car is moving, so the model keeps the spoken reply short. a2uid
 prunes the screen from the car's own reading regardless.
 
+### Offline English STT on dart-aaos-m2
+
+```bash
+brew install whisper.cpp ffmpeg openssl@3
+mkdir -p "$HOME/repos/dice-stt/models"
+export WHISPER_CPP_MODEL="$HOME/repos/dice-stt/models/ggml-base.en.bin"
+curl -fL https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin \
+  -o "$WHISPER_CPP_MODEL"
+unset ELEVENLABS_API_KEY
+scripts/dice-voice.py --mode cached listen
+```
+
+Run this from the repo with the gateway and Host B running. Allow microphone access if
+macOS prompts. Speak a beat and press Enter when done. `--mode cached` prevents model calls;
+drop it when the gateway is configured for audience prompts.
+
+For a fresh local gateway on macOS, generate its certificates with Homebrew OpenSSL
+instead of `/usr/bin/openssl`: `PATH="$(brew --prefix openssl@3)/bin:$PATH" tools/a2ui-gateway/gen-dev-ca.sh`.
+Python 3.13 and later reject the server certificate created by macOS LibreSSL because
+it lacks an authority key identifier. To replace that local certificate, add `--force`,
+restart the gateway and rebuild/reinstall debug Host B so it trusts the replacement CA.
+
+For a Mac without a physical mic, use an installed loopback. The commands below use
+Microsoft Teams Audio; BlackHole 2ch is another option if an administrator installs it
+(`brew install --cask blackhole-2ch`). List the inputs and outputs separately because
+AVFoundation input indices and AudioToolbox output indices are not interchangeable:
+
+```bash
+scripts/dice-voice.py prepare
+ffmpeg -f avfoundation -list_devices true -i ""
+ffmpeg -i build/dice-voice/plan.mp3 -f audiotoolbox -list_devices true -
+```
+
+Start the driver with `scripts/dice-voice.py --mode cached --mic-device "Microsoft Teams Audio" listen`.
+Once it is listening, play the clip from a second terminal, substituting the output index
+from the AudioToolbox list (2 on dart-aaos-m2):
+
+```bash
+ffmpeg -i build/dice-voice/plan.mp3 -ac 2 -ar 48000 \
+  -f audiotoolbox -audio_device_index 2 -
+```
+
+Press Enter in the driver terminal after playback. Repeat with `park.mp3` and `list.mp3`.
+The JSON output shows the transcript (`heard`), cache hit (`source: "beat"` and the beat ID),
+and `sttMs` (local transcription time). `endToEndMs` includes capture and ends when the adb
+broadcast returns; it does not measure the first rendered frame or spoken reply.
+
 ## Suggested next enhancements
 
 1. A streaming reply. Start on-device TTS on the first sentence while the tiles are admitted.
