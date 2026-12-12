@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="620" viewBox="0 0 960 620">
+<title>Preview route from Hudson Yards to Queens Center</title>
+<defs>
+  <pattern id="blocks" width="45" height="36" patternUnits="userSpaceOnUse"><rect x="3" y="3" width="39" height="30" rx="3" fill="#233d44"/><path d="M0 0H45M0 0V36" stroke="#426368" stroke-width="2"/></pattern>
+  <pattern id="waves" width="65" height="32" patternUnits="userSpaceOnUse"><path d="M0 16q16-9 32 0t33 0" fill="none" stroke="#236079" stroke-width="1"/></pattern>
+  <clipPath id="main"><path d="M0 38L120 0H358L365 77 306 157 313 215 276 283 199 395 191 470 124 620H0Z"/></clipPath>
+  <clipPath id="east"><path d="M450 0H960V620H207L244 559 276 456 342 392 365 319 433 273 442 201 401 140 418 77Z"/></clipPath>
+</defs>
+<rect width="960" height="620" rx="20" fill="#113d56"/><rect width="960" height="620" fill="url(#waves)"/>
+<g clip-path="url(#main)"><rect width="960" height="620" fill="#192e36"/><rect x="-150" y="-145" width="660" height="850" fill="url(#blocks)" transform="rotate(24 190 280)"/>
+<path d="M115-10L20 164 89 201 183 23Z" fill="#2f664e"/><path d="M130-10L35 172M90 61L160 96M61 114L130 151" stroke="#548973" stroke-width="3"/></g>
+<g clip-path="url(#east)"><rect width="960" height="620" fill="#213938"/><rect x="195" y="-120" width="900" height="900" fill="url(#blocks)" transform="rotate(-14 570 300)"/>
+<path d="M770 80l148-38 42 104-153 36zM626 505l134-34 21 62-131 35z" fill="#2e664f"/>
+<path d="M414 180Q570 214 701 263T975 252M425 294Q580 334 698 296T960 301M288 467Q437 446 539 463T960 435M498-15Q483 156 546 290T608 620" fill="none" stroke="#62716c" stroke-width="9"/>
+<path d="M414 180Q570 214 701 263T975 252M425 294Q580 334 698 296T960 301M288 467Q437 446 539 463T960 435M498-15Q483 156 546 290T608 620" fill="none" stroke="#384c50" stroke-width="4"/></g>
+<path d="M349 124q23-32 36-22l17 13-19 83-16 18-20-13z" fill="#326954"/>
+<path d="M300 169L427 137M238 330L391 304" stroke="#a6a5a1" stroke-width="5" stroke-dasharray="8 5"/>
+<g font-family="Arial" font-weight="bold" font-size="16" fill="#93b5bf"><text x="132" y="98">MIDTOWN</text><text x="449" y="96">LONG ISLAND CITY</text><text x="752" y="210">ELMHURST</text><text x="223" y="453" transform="rotate(-53 223 453)">EAST RIVER</text><text x="274" y="150">Queensboro Bridge</text><text x="246" y="356">Midtown Tunnel</text></g>
+<path d="M106 347L152 294 192 304 238 278 268 239 300 169 427 137 478 166 494 225 538 263 611 252 664 289 701 306 739 297 803 326 860 314" fill="none" stroke="#63e8cf" opacity=".24" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M106 347L152 294 192 304 238 278 268 239 300 169 427 137 478 166 494 225 538 263 611 252 664 289 701 306 739 297 803 326 860 314" fill="none" stroke="#74efd6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="106" cy="347" r="9" fill="#f0fffa"/><circle cx="860" cy="314" r="11" fill="#f0fffa"/><circle cx="538" cy="263" r="12" fill="#ffcb79" stroke="#233441" stroke-width="4"/>
+<g font-family="Arial" font-weight="bold" font-size="24"><rect x="28" y="369" width="170" height="40" rx="10" fill="#172b3e"/><text x="42" y="397" fill="#e7faff">Hudson Yards</text><rect x="439" y="286" width="231" height="40" rx="10" fill="#172b3e"/><text x="452" y="314" fill="#ffdb9e">Court Square Diner</text><rect x="738" y="351" width="189" height="40" rx="10" fill="#172b3e"/><text x="751" y="379" fill="#e7faff">Queens Center</text>
+<rect x="720" y="507" width="203" height="76" rx="16" fill="#142739" stroke="#73e8d4" stroke-width="2"/><text x="738" y="546" fill="#8ef1df" font-size="30">35 min direct</text><text x="739" y="570" fill="#c1d8e6" font-size="16">ROUTE PREVIEW</text></g>
+<path d="M55 535l12-34 12 34-12-7z" fill="#a0bfcb"/><text x="60" y="560" fill="#a0bfcb" font-family="Arial" font-size="17">N</text>
+</svg>

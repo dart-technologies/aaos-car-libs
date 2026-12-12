@@ -69,6 +69,7 @@ final class ArtworkSlideshow {
     private final TextView mCredit;
     private final TextView mCounter;
     private final BooleanSupplier mAnimate;
+    private final boolean mPageDots;
     private final Runnable mAdvance = this::advance;
     /** Not View.postDelayed: a detached stage would hold the timer until it is attached. */
     private final Handler mHandler = new Handler(Looper.getMainLooper());
@@ -78,6 +79,12 @@ final class ArtworkSlideshow {
     ArtworkSlideshow(@NonNull View stage, @NonNull ImageView backdrop, @NonNull ImageView image,
             @NonNull TextView title, @NonNull TextView caption, @NonNull TextView credit,
             @NonNull TextView counter, @NonNull BooleanSupplier animate) {
+        this(stage, backdrop, image, title, caption, credit, counter, animate, false);
+    }
+
+    ArtworkSlideshow(@NonNull View stage, @NonNull ImageView backdrop, @NonNull ImageView image,
+            @NonNull TextView title, @NonNull TextView caption, @NonNull TextView credit,
+            @NonNull TextView counter, @NonNull BooleanSupplier animate, boolean pageDots) {
         mStage = stage;
         mBackdrop = backdrop;
         mImage = image;
@@ -86,6 +93,7 @@ final class ArtworkSlideshow {
         mCredit = credit;
         mCounter = counter;
         mAnimate = animate;
+        mPageDots = pageDots;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
                 mBackdrop.setRenderEffect(
@@ -148,7 +156,18 @@ final class ArtworkSlideshow {
         mCaption.setVisibility(slide.mCaption == null ? View.GONE : View.VISIBLE);
         mCredit.setText(slide.mCredit);
         mCredit.setVisibility(slide.mCredit == null ? View.GONE : View.VISIBLE);
-        mCounter.setText(String.format(Locale.US, "%d / %d", mIndex + 1, mSlides.size()));
+        String position = String.format(Locale.US, "%d / %d", mIndex + 1, mSlides.size());
+        if (mPageDots) {
+            StringBuilder dots = new StringBuilder();
+            for (int i = 0; i < mSlides.size(); i++) {
+                if (i > 0) dots.append("  ");
+                dots.append(i == mIndex ? "●" : "○");
+            }
+            mCounter.setText(dots);
+            mCounter.setContentDescription(position);
+        } else {
+            mCounter.setText(position);
+        }
         mBackdrop.setImageResource(slide.mDrawable);
         mImage.animate().cancel();
         if (!fade) {

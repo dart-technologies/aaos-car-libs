@@ -105,6 +105,7 @@ import art.dart.a2ui.telemetry.LogBackend;
 import art.dart.a2ui.telemetry.TelemetryEvent;
 
 import org.json.JSONException;
+import org.json.JSONObject;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -190,6 +191,9 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     private DiceTileDashboard mDiceDashboard;
     private View mDiceDashboardView;
     private boolean mDiceVoiceTurn;
+    @Nullable private DiceChapter mDiceChapter;
+    private DiceChapterView mDiceChapterView;
+    @Nullable private DiceChapterView.Reservation mDiceReservation;
     private boolean mShowingDiceTiles;
     @Nullable private String mPendingDiceSpeech;
 
@@ -892,6 +896,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         LinearLayout diceDashboard = findViewById(R.id.dice_dashboard);
         mDiceDashboardView = diceDashboard;
         mDiceDashboard = new DiceTileDashboard(diceDashboard);
+        mDiceChapterView = new DiceChapterView(diceDashboard);
         mUnlimitedList = findViewById(R.id.unlimited_list);
         mLimitedList.setLayoutManager(new LinearLayoutManager(this));
         mUnlimitedList.setLayoutManager(new LinearLayoutManager(this));
@@ -981,7 +986,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         if (diceState != null) {
             String restoredBeat = diceState.getString("beat");
             selectCase(restoredBeat == null ? DiceErrand.SURFACE_ID : restoredBeat, diceState);
-        } else if (DiceErrand.Beat.from(beat) != null) {
+        } else if (DiceErrand.Beat.from(beat) != null || DiceChapter.fromCase(beat) != null) {
             selectCase(beat);
         } else if (getIntent().getBooleanExtra(EXTRA_DICE_ERRAND, false)) {
             selectCase(DiceErrand.SURFACE_ID, diceState);
@@ -995,7 +1000,14 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     @SuppressWarnings("ProtectedMember")
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (showingDice() && mDice != null && !mDiceVoiceTurn) {
+        if (showingDice() && mDiceChapter != null && !mDiceVoiceTurn) {
+            Bundle chapterState = new Bundle();
+            chapterState.putString("beat", mDiceChapter.caseId());
+            if (mDiceReservation != null) {
+                chapterState.putBundle("reservation", mDiceReservation.saveState());
+            }
+            outState.putBundle(STATE_DICE_ERRAND, chapterState);
+        } else if (showingDice() && mDice != null && !mDiceVoiceTurn) {
             outState.putBundle(STATE_DICE_ERRAND, mDice.saveState());
         }
     }
@@ -1031,7 +1043,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mWinterAppliedListener = action;
         if (showingDice() && mPolicyGate != null) {
             mPolicyGate.close();
-            setPolicyGate(client, diceProposal());
+            setPolicyGate(client, mDiceChapter == null ? diceProposal()
+                    : chapterProposal(mDiceChapter, !mDiceVoiceTurn));
         }
     }
 
@@ -1633,7 +1646,10 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                 tree = A2uiPruner.applyLimits(tree, limitsFor(snapshot.getSource(), restrictions));
             }
         }
-        mRenderedRoot = A2uiVisibleTree.visibleRoot(tree, surfaceRowBudget(restrictions, 0));
+        boolean contextual = showingDiceTiles() && (mDiceChapter != null
+                || DiceChapterView.hasGroups(tree));
+        mRenderedRoot = contextual ? tree
+                : A2uiVisibleTree.visibleRoot(tree, surfaceRowBudget(restrictions, 0));
         long generation = mPolicyGate.generation();
         A2uiActionBinder binder = new A2uiActionBinder() {
             @Override
@@ -1672,7 +1688,11 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             boolean parked = admission != null && admission.mReading.trustworthy()
                     && admission.mReading.mask() == 0
                     && isParked(snapshot.getSource(), restrictions);
-            boolean shown = mDiceDashboard.render(mRenderedRoot, parked, binder, checks);
+            if (!contextual) mDiceChapterView.clear();
+            boolean shown = contextual
+                    ? mDiceChapterView.render(mRenderedRoot, parked, mDiceChapter, mDiceVoiceTurn,
+                            mDiceVoiceTurn ? null : mDiceReservation, binder)
+                    : mDiceDashboard.render(mRenderedRoot, parked, binder, checks);
             mLimitedList.setVisibility(View.GONE);
             mDiceDashboardView.setVisibility(shown ? View.VISIBLE : View.GONE);
             updateBanner(snapshot.getSource(), restrictions.getActiveRestrictions());
@@ -1682,7 +1702,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             if (admission != null && mPendingDiceSpeech != null) {
                 String speech = mPendingDiceSpeech;
                 mPendingDiceSpeech = null;
-                if (shown && (mDiceVoiceTurn || (parked && mDiceDashboard.hasTiles()))) {
+                if (shown && (mDiceVoiceTurn
+                        || (parked && (contextual || mDiceDashboard.hasTiles())))) {
                     speak(speech);
                 }
             }
@@ -1708,7 +1729,10 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     }
 
     private A2uiActionPolicy.Decision localPolicyDemoDecision(A2uiComponent component) {
-        boolean handled = showingDice() ? !mDiceVoiceTurn && mDice != null && mDice.handles(component)
+        boolean handled = showingDice() ? !mDiceVoiceTurn && (mDiceChapter != null
+                ? (mDiceReservation == null && mDiceChapter.canCheckout(component))
+                        || mDiceChapter.canPlay(component)
+                : mDice != null && mDice.handles(component))
                 : (WinterOnboarding.APPLY_ID.equals(component.getId())
                 && WinterOnboarding.APPLY_ACTION.equals(component.getAction())
                 && component.getType() == ComponentType.BUTTON) || isWinterOption(component);
@@ -1764,7 +1788,13 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             }
             if (confirmed || decision == A2uiActionPolicy.Decision.ALLOW) {
                 if (showingDice()) {
-                    if (component.getType() == ComponentType.CHECK_BOX && checked != null) {
+                    if (mDiceChapter != null && mDiceChapter.canCheckout(component)) {
+                        if (!confirmed) return;
+                        mDiceReservation = mDiceChapterView.reservation();
+                        mPolicyGate.replaceProposal(chapterProposal(mDiceChapter, true));
+                    } else if (mDiceChapter != null && mDiceChapter.canPlay(component)) {
+                        mDiceChapterView.play(component, mDemoMedia);
+                    } else if (component.getType() == ComponentType.CHECK_BOX && checked != null) {
                         mDice.setChecked(component, checked);
                         showPolicyDemoOption(component);
                     } else if (mDice.apply(component)) {
@@ -1784,8 +1814,14 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                     }
                 }
             } else if (mPolicyConfirmation == null || !mPolicyConfirmation.isShowing()) {
-                mPolicyConfirmation = showConfirmation(this, confirmTitle(component),
-                        confirmMessage(component), (dialog, which) -> {
+                A2uiComponent modal = mDiceChapter == null ? null
+                        : findRendered(mRenderedRoot, DiceChapter.CONFIRMATION);
+                if (mDiceChapter != null && (modal == null
+                        || modal.getType() != ComponentType.MODAL)) return;
+                mPolicyConfirmation = showConfirmation(this,
+                        modal == null ? confirmTitle(component) : modal.getTitle(),
+                        modal == null ? confirmMessage(component) : modal.getSubtitle(),
+                        (dialog, which) -> {
                             if (mPolicyConfirmation != dialog) return;
                             mPolicyConfirmation = null;
                             authorizePolicyDemoAction(component, generation, true, checked);
@@ -3372,12 +3408,21 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     }
 
     private boolean selectCase(@Nullable String caseId, @Nullable Bundle diceState) {
+        DiceChapter chapter = DiceChapter.fromCase(caseId);
+        if (chapter != null) {
+            if (!canShowPolicyDemo()) return false;
+            mDiceReservation = diceState == null ? null
+                    : DiceChapterView.Reservation.from(diceState.getBundle("reservation"));
+            return openDiceDashboard(chapterProposal(chapter, true), chapter, false,
+                    diceState == null ? chapter.speech : null);
+        }
         DiceErrand.Beat beat = DiceErrand.Beat.from(caseId);
         if (beat != null) {
             if (!canShowPolicyDemo() || !loadDice()) return false;
             if (diceState != null) mDice.restoreState(diceState);
             mDice.selectBeat(beat);
-            return openDiceDashboard(diceProposal(), false, diceState == null ? beat.speech : null);
+            return openDiceDashboard(diceProposal(), null, false,
+                    diceState == null ? beat.speech : null);
         }
         boolean dice = DiceErrand.SURFACE_ID.equals(caseId);
         if (dice || WinterOnboarding.SURFACE_ID.equals(caseId)) {
@@ -3403,6 +3448,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                 }
             }
             mDiceVoiceTurn = false;
+            mDiceChapter = null;
             mShowingDiceTiles = false;
             mPendingDiceSpeech = null;
             mDiceDashboardView.setVisibility(View.GONE);
@@ -3429,6 +3475,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             mLimitedList.setVisibility(View.VISIBLE);
         }
         mDiceVoiceTurn = false;
+        mDiceChapter = null;
         mShowingDiceTiles = false;
         mPendingDiceSpeech = null;
         mDiceDashboardView.setVisibility(View.GONE);
@@ -3485,17 +3532,29 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         if (!mStarted || !canShowPolicyDemo()) return;
         mPendingDiceSpeech = null;
         try {
-            openDiceDashboard(new PolicyServiceClient.Proposal(proposalJson), true, speech);
-        } catch (IOException invalid) {
+            if (proposalJson.getBytes(StandardCharsets.UTF_8).length > 4096) return;
+            JSONObject drive = new JSONObject(proposalJson);
+            boolean contextual = drive.has("chapter");
+            DiceChapter chapter = DiceChapter.from(drive.optString("chapter"));
+            if (contextual && chapter == null) return;
+            if (contextual) drive.remove("chapter");
+            PolicyServiceClient.Proposal wire = new PolicyServiceClient.Proposal(
+                    contextual ? drive.toString() : proposalJson);
+            if (!wire.isForSurface(DiceErrand.SURFACE_ID)) return;
+            openDiceDashboard(chapter == null ? wire : chapterProposal(chapter, false),
+                    chapter, true, speech);
+        } catch (IOException | JSONException invalid) {
             Log.w(TAG, "Invalid DICE voice proposal");
         }
     }
 
     private boolean openDiceDashboard(@Nullable PolicyServiceClient.Proposal proposal,
-            boolean voiceTurn, @Nullable String speech) {
+            @Nullable DiceChapter chapter, boolean voiceTurn, @Nullable String speech) {
         if (proposal == null || !proposal.isForSurface(DiceErrand.SURFACE_ID)) return false;
         if (mAudio != null) mAudio.quiet();
         mDiceVoiceTurn = voiceTurn;
+        mDiceChapterView.reset();
+        mDiceChapter = chapter;
         mPendingDiceSpeech = speech;
         if (showingDiceTiles() && mPolicyGate != null) {
             mPolicyGate.replaceProposal(proposal);
@@ -3511,6 +3570,17 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mRowEpoch++;
         setPolicyGate(mPolicyClient, proposal);
         return true;
+    }
+
+    @Nullable
+    private PolicyServiceClient.Proposal chapterProposal(DiceChapter chapter, boolean local) {
+        try {
+            return new PolicyServiceClient.Proposal(
+                    chapter.compose(local, local && mDiceReservation != null).toString());
+        } catch (IOException | JSONException invalid) {
+            Log.w(TAG, "Invalid bundled DICE chapter", invalid);
+            return null;
+        }
     }
 
     @Nullable

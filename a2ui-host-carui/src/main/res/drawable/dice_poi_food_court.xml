@@ -1,0 +1,31 @@
+<!--
+Copyright (C) 2026 Dart Technologies
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+     http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="420dp" android:height="215dp"
+    android:viewportWidth="420" android:viewportHeight="215">
+    <path android:fillColor="#16364C" android:pathData="M0,0H420V215H0Z" />
+    <path android:fillColor="#386379" android:pathData="M29,39H391V171H29Z M0,179H420V215H0Z" />
+    <path android:fillColor="#8FE5D0" android:pathData="M39,47H381V63H39Z M48,76H142V130H48Z M163,76H257V130H163Z M278,76H372V130H278Z" />
+    <path android:fillColor="#FFD894" android:pathData="M64,146H134V163H64Z M175,146H245V163H175Z M286,146H356V163H286Z" />
+    <path android:fillColor="#E1F3FA" android:pathData="M71,163H79V187H71Z M117,163H125V187H117Z M183,163H191V187H183Z M227,163H235V187H227Z M294,163H302V187H294Z M337,163H345V187H337Z" />
+    <path android:fillColor="#222D49" android:pathData="M29,39L77,4H343L391,39Z M48,87H142V125H48Z M163,87H257V125H163Z M278,87H372V125H278Z" />
+    <path android:fillColor="#D37866" android:pathData="M48,76H142V85H48Z M278,76H372V85H278Z" />
+    <path android:fillColor="#CFB08E" android:pathData="M163,76H257V85H163Z M55,112H136V123H55Z M169,112H251V123H169Z M286,112H366V123H286Z" />
+    <path android:fillColor="#E7BA87" android:pathData="M65,108Q74,89 84,108Z M105,108Q115,91 123,108Z M184,95H193L192,110H185Z M207,95H217L215,110H209Z M231,95H240L239,110H232Z M301,109Q308,91 318,109Z M334,109Q342,91 353,109Z" />
+    <path android:strokeColor="#E8C390" android:strokeWidth="2" android:pathData="M90,21V44M210,21V44M329,21V44" />
+    <path android:fillColor="#FAE3BD" android:pathData="M90,38L75,51H105Z M210,38L195,51H225Z M329,38L314,51H344Z" />
+    <path android:strokeColor="#55768D" android:strokeWidth="1" android:pathData="M0,188H420M0,200H420M0,213H420M91,172L59,215M155,172L140,215M265,172L282,215M328,172L361,215" />
+</vector>
