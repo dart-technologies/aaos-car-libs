@@ -141,6 +141,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     /** The tree most recently rendered; the only thing voice may reach. */
     @Nullable
     private A2uiComponent mRenderedRoot;
+    static final String POLICY_PENDING_NOTE = "Updating\u2026";
+    static final String POLICY_UNAVAILABLE_NOTE = "Policy service unavailable";
     private TextView mEmptyState;
 
     /** Live recogniser, or null when not listening. Released in onStop. */
@@ -1696,7 +1698,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             mLimitedList.setVisibility(View.GONE);
             mDiceDashboardView.setVisibility(shown ? View.VISIBLE : View.GONE);
             updateBanner(snapshot.getSource(), restrictions.getActiveRestrictions());
-            mEmptyState.setText(admission == null ? "Policy service unavailable"
+            mEmptyState.setText(admission == null ? noAdmissionNote()
                     : A2uiActionBinder.EMPTY_WHILE_DRIVING_NOTE);
             mEmptyState.setVisibility(shown ? View.GONE : View.VISIBLE);
             if (admission != null && mPendingDiceSpeech != null) {
@@ -1724,8 +1726,12 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         applyRows(rows, keys, true);
         updateBanner(snapshot.getSource(), restrictions.getActiveRestrictions());
         mEmptyState.setText(rows.isEmpty() && admission == null
-                ? "Policy service unavailable" : A2uiActionBinder.EMPTY_WHILE_DRIVING_NOTE);
+                ? noAdmissionNote() : A2uiActionBinder.EMPTY_WHILE_DRIVING_NOTE);
         mEmptyState.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private String noAdmissionNote() {
+        return mPolicyGate.pending() ? POLICY_PENDING_NOTE : POLICY_UNAVAILABLE_NOTE;
     }
 
     private A2uiActionPolicy.Decision localPolicyDemoDecision(A2uiComponent component) {

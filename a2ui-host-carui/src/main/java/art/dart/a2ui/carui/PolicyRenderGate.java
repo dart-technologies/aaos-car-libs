@@ -26,9 +26,10 @@ final class PolicyRenderGate implements AutoCloseable {
     private final Runnable mOnAdmissionFailure;
     private final ExecutorService mWorker = Executors.newSingleThreadExecutor();
     private final Runnable mRefresh = this::requestAdmission;
-    private final Runnable mExpire = this::restart;
+    private final Runnable mExpire = this::expire;
 
     private boolean mStarted;
+    private boolean mLost;
     private long mGeneration;
     private long mExpires;
     private PolicyServiceClient.Admission mAdmission;
@@ -52,6 +53,11 @@ final class PolicyRenderGate implements AutoCloseable {
     void restart() {
         reset();
         if (mStarted) requestAdmission();
+    }
+
+    private void expire() {
+        mLost = true;
+        restart();
     }
 
     void replaceProposal(@Nullable PolicyServiceClient.Proposal proposal) {
@@ -99,9 +105,11 @@ final class PolicyRenderGate implements AutoCloseable {
         mRefreshWork = null;
         long now = SystemClock.elapsedRealtime();
         if (result == null || now >= expires) {
+            mLost = true;
             mOnAdmissionFailure.run();
             reset();
         } else {
+            mLost = false;
             boolean changed = current() == null || !mAdmission.sameContent(result);
             if (changed) reset();
             mAdmission = result;
@@ -118,6 +126,11 @@ final class PolicyRenderGate implements AutoCloseable {
 
     PolicyServiceClient.Admission current() {
         return mStarted && SystemClock.elapsedRealtime() < mExpires ? mAdmission : null;
+    }
+
+    /** No admission yet, but one is in flight and the service has not failed or stalled. */
+    boolean pending() {
+        return mStarted && mProposal != null && !mLost && current() == null;
     }
 
     long generation() {
