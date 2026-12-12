@@ -293,7 +293,6 @@ public final class A2uiSurface {
         return projectOne(rootId, root, new HashSet<>(), 1, new int[]{0});
     }
 
-    @SuppressWarnings("unchecked")
     private A2uiComponent projectOne(String id, Map<String, Object> props, Set<String> seen,
             int depth, int[] expanded) {
         if (depth > MAX_PROJECTION_DEPTH) {
@@ -324,16 +323,24 @@ public final class A2uiSurface {
                 .setVoicePhrase(resolve(props.get("voicePhrase")))
                 .setActionClass(declaredClass(id, props.get("actionClass")));
 
-        Object children = props.get("children");
-        if (children instanceof List) {
-            for (Object childId : (List<Object>) children) {
-                Map<String, Object> child = mComponents.get(String.valueOf(childId));
+        if (props.containsKey("children")) {
+            Object children = props.get("children");
+            if (!(children instanceof List)) {
+                throw new A2uiProtocolException(A2uiProtocolException.Category.MALFORMED,
+                        "component " + id + " children must be a list");
+            }
+            for (Object entry : (List<?>) children) {
+                if (!(entry instanceof String)) {
+                    throw new A2uiProtocolException(A2uiProtocolException.Category.MALFORMED,
+                            "component " + id + " children must contain only string IDs");
+                }
+                String childId = (String) entry;
+                Map<String, Object> child = mComponents.get(childId);
                 if (child == null) {
                     throw new A2uiProtocolException(A2uiProtocolException.Category.INTEGRITY,
                             "component " + id + " references unknown child " + childId);
                 }
-                builder.addChild(projectOne(String.valueOf(childId), child, seen,
-                        depth + 1, expanded));
+                builder.addChild(projectOne(childId, child, seen, depth + 1, expanded));
             }
         }
         return builder.build();

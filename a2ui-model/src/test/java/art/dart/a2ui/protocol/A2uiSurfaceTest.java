@@ -173,6 +173,32 @@ public class A2uiSurfaceTest {
     }
 
     @Test
+    public void aNonListChildrenPropertyIsMalformed() {
+        for (Object children : Arrays.asList("leaf", null)) {
+            A2uiSurface s = surface();
+            s.putComponent("root", props("id", "root", "component", "Row", "children", children));
+            A2uiProtocolException e = assertThrows(A2uiProtocolException.class,
+                    () -> s.project("root"));
+            assertThat(e.getCategory()).isEqualTo(A2uiProtocolException.Category.MALFORMED);
+        }
+    }
+
+    @Test
+    public void nonStringChildIdsAreMalformedEvenWhenTheyCouldMatchAnExistingId() {
+        for (Object childId : Arrays.asList(42, null)) {
+            A2uiSurface s = surface();
+            s.putComponent("root", props("id", "root", "component", "Row",
+                    "children", Arrays.asList("leaf", childId)));
+            s.putComponent("leaf", props("id", "leaf", "component", "Text"));
+            s.putComponent("42", props("id", "42", "component", "Text"));
+            s.putComponent("null", props("id", "null", "component", "Text"));
+            A2uiProtocolException e = assertThrows(A2uiProtocolException.class,
+                    () -> s.project("root"));
+            assertThat(e.getCategory()).isEqualTo(A2uiProtocolException.Category.MALFORMED);
+        }
+    }
+
+    @Test
     public void anUnknownTypeIsRefusedBeforeItsChildrenAreEvenLookedAt() {
         A2uiSurface s = surface();
         // Both defects at once: the catalog refusal must win over the missing child.
