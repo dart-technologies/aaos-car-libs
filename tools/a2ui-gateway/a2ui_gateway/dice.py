@@ -2,11 +2,11 @@
 # Licensed under the Apache License, Version 2.0.
 """DICE live voice: POST /v1/dice turns one utterance into {speech, proposal}.
 
-The model fills a small answer schema (hero, tiles, checklist, buttons); the gateway, not the
-model, writes the ids and the A2UI drive proposal Host B feeds to PolicyRenderGate, so a live
-answer can only use the shared DICE catalog: root Column, Text hero (survives driving), Card
-tiles, CheckBox checklist, Button actions, navigation-class actions only, under 4 KiB, no images
-or styling. The three recorded beats are answered from bundled data before any model is asked;
+The model fills a small answer schema (hero, tiles, groups, checklist, buttons); the gateway,
+not the model, writes the ids and the A2UI drive proposal Host B feeds to PolicyRenderGate, so a
+live answer can only use the shared DICE catalog: root Column, Text hero (survives driving), Card
+tiles, read-only List/Row groups, CheckBox checklist, Button actions, navigation-class actions
+only, under 4 KiB, no images or styling. Only a recorded beat may name a host-owned chapter. The three recorded beats are answered from bundled data before any model is asked;
 other prompts race the realtime profile of every configured provider and the first valid answer
 wins. Nothing here is a policy decision: a2uid still admits, prunes and authorizes on Host B.
 """
@@ -31,6 +31,8 @@ MAX_PROPOSAL_BYTES = 4096
 MAX_UTTERANCE_CHARS = 400
 MAX_HISTORY = 4
 MAX_TILES, MAX_CHECKS, MAX_BUTTONS = 6, 5, 2
+MAX_GROUPS, MAX_ROWS = 2, 3
+CHAPTERS = ("route", "arrival", "charge")
 KINDS = ("route", "dinner", "coffee", "store", "parking", "walk", "checklist", "charging",
          "weather", "info")
 ACTIONS = ("", "navigate", "open", "select")
@@ -55,15 +57,21 @@ _TILE = {"type": "object", "additionalProperties": False,
          "required": ["kind", "title", "subtitle", "action"],
          "properties": {"kind": {"type": "string", "enum": list(KINDS)}, "title": _text(32),
                         "subtitle": _text(48), "action": {"type": "string", "enum": list(ACTIONS)}}}
+_ROW = {"type": "object", "additionalProperties": False, "required": ["title", "subtitle"],
+        "properties": {"title": _text(32), "subtitle": _text(48)}}
+_GROUP = {"type": "object", "additionalProperties": False, "required": ["kind", "title", "rows"],
+          "properties": {"kind": {"type": "string", "enum": list(KINDS)}, "title": _text(32),
+                         "rows": {"type": "array", "items": _ROW}}}
 ANSWER_SCHEMA = {
     "type": "object", "additionalProperties": False,
-    "required": ["speech", "hero", "next", "tiles", "checklist", "buttons"],
+    "required": ["speech", "hero", "next", "tiles", "groups", "checklist", "buttons"],
     "properties": {
         "speech": _text(200),
         "hero": {"type": "object", "additionalProperties": False, "required": ["title", "subtitle"],
                  "properties": {"title": _text(40), "subtitle": _text(56)}},
         "next": _text(56),
         "tiles": {"type": "array", "items": _TILE},
+        "groups": {"type": "array", "items": _GROUP},
         "checklist": {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["title"],
             "properties": {"title": _text(32)}}},
@@ -86,7 +94,8 @@ def load_data(path: pathlib.Path = DATA) -> dict:
 
 
 def normalize(utterance: str) -> str:
-    return " ".join(_NORMAL.sub(" ", utterance.lower().replace("'", "")).split())
+    said = utterance.lower().replace("'", "").replace("\u2019", "").replace("\u2018", "")
+    return " ".join(_NORMAL.sub(" ", said).split())
 
 
 def match_beat(data: dict, utterance: str) -> dict | None:
@@ -99,8 +108,8 @@ def match_beat(data: dict, utterance: str) -> dict | None:
             best, score = beat, ratio
     if score < BEAT_MATCH:
         return None
-    # Drift garbles words; it does not swap them. A word the beat never says (Macy's for
-    # Target) is a different question and goes to the model.
+    # Drift garbles words; it does not swap them. A word the beat never says (Apple for
+    # Samsung) is a different question and goes to the model.
     known = normalize(best["utterance"]).split()
     for word in said.split():
         if len(word) <= 2 or word in _FILLER or _HESITATION.match(word):
@@ -120,21 +129,25 @@ def _preview(subtitle: str) -> str:
         f"{subtitle} · preview" if subtitle else "Preview")
 
 
-def compose(answer: dict) -> tuple[str, dict]:
-    """Validated answer -> (speech, drive proposal). Ids are the catalog's artwork keys."""
+def compose(answer: dict, chapter: str | None = None) -> tuple[str, dict]:
+    """Validated answer -> (speech, drive proposal). Ids are the catalog's artwork keys.
+
+    chapter is for recorded beats only: Host B expands it into its own chapter tree."""
+    answer = {"groups": [], **answer}
     errors = sorted(contract._validator(ANSWER_SCHEMA).iter_errors(answer), key=str)
-    if errors:
+    if errors or (chapter is not None and chapter not in CHAPTERS):
         raise DiceError("refusal", "answer_schema")
     speech = _clean(answer["speech"], 200)
     hero = answer["hero"]
     title = _clean(hero["title"], 40)
     if not title or not speech:
         raise DiceError("refusal", "empty_answer")
-    components = [{"id": "route-hero", "component": "Text", "title": title,
-                   "subtitle": _preview(_clean(hero["subtitle"], 56))}]
+    # Each block is one root child plus the nodes it owns, so trimming never orphans a Row.
+    blocks = [[{"id": "route-hero", "component": "Text", "title": title,
+                "subtitle": _preview(_clean(hero["subtitle"], 56))}]]
     if _clean(answer["next"], 56):
-        components.append({"id": "route-next", "component": "Text",
-                           "title": _clean(answer["next"], 56)})
+        blocks.append([{"id": "route-next", "component": "Text",
+                        "title": _clean(answer["next"], 56)}])
     counts: dict[str, int] = {}
     for tile in answer["tiles"][:MAX_TILES]:
         counts[tile["kind"]] = counts.get(tile["kind"], 0) + 1
@@ -142,25 +155,42 @@ def compose(answer: dict) -> tuple[str, dict]:
                 "title": _clean(tile["title"], 32), "subtitle": _clean(tile["subtitle"], 48)}
         if tile["action"]:
             node["action"] = tile["action"]
-        components.append(node)
+        blocks.append([node])
+    lists: dict[str, int] = {}
+    for group in answer["groups"][:MAX_GROUPS]:
+        if not group["rows"]:
+            continue
+        kind = group["kind"]
+        lists[kind] = lists.get(kind, 0) + 1
+        g = lists[kind]
+        rows = [{"id": f"row-{kind}-{g}-{n}", "component": "Row",
+                 "title": _clean(row["title"], 32), "subtitle": _clean(row["subtitle"], 48)}
+                for n, row in enumerate(group["rows"][:MAX_ROWS], 1)]
+        blocks.append([{"id": f"list-{kind}-{g}", "component": "List",
+                        "title": _clean(group["title"], 32),
+                        "children": [r["id"] for r in rows]}, *rows])
     for n, item in enumerate(answer["checklist"][:MAX_CHECKS], 1):
-        components.append({"id": f"check-{n}", "component": "CheckBox",
-                           "title": _clean(item["title"], 32)})
+        blocks.append([{"id": f"check-{n}", "component": "CheckBox",
+                        "title": _clean(item["title"], 32)}])
     for n, button in enumerate(answer["buttons"][:MAX_BUTTONS], 1):
-        components.append({"id": f"action-{n}", "component": "Button",
-                           "title": _clean(button["title"], 24), "action": button["action"]})
-    proposal = _proposal(components)
-    while len(contract.compact(proposal)) > MAX_PROPOSAL_BYTES and len(components) > 1:
-        components.pop()  # Drop trailing tiles; the hero always stays.
-        proposal = _proposal(components)
+        blocks.append([{"id": f"action-{n}", "component": "Button",
+                        "title": _clean(button["title"], 24), "action": button["action"]}])
+    proposal = _proposal(blocks, chapter)
+    while len(contract.compact(proposal)) > MAX_PROPOSAL_BYTES and len(blocks) > 1:
+        blocks.pop()  # Drop trailing blocks; the hero always stays.
+        proposal = _proposal(blocks, chapter)
     return speech, proposal
 
 
-def _proposal(components: list[dict]) -> dict:
-    root = {"id": "root", "component": "Column", "children": [c["id"] for c in components]}
-    return {"op": "drive", "surfaceId": SURFACE_ID, "version": "1.0", "catalogId": "automotive",
-            "display": "driver", "root": "root", "components": [root, *components],
-            "dataModel": {}}
+def _proposal(blocks: list[list[dict]], chapter: str | None = None) -> dict:
+    root = {"id": "root", "component": "Column", "children": [b[0]["id"] for b in blocks]}
+    proposal = {"op": "drive", "surfaceId": SURFACE_ID, "version": "1.0", "catalogId": "automotive",
+                "display": "driver", "root": "root",
+                "components": [root, *(node for block in blocks for node in block)],
+                "dataModel": {}}
+    if chapter:
+        proposal["chapter"] = chapter
+    return proposal
 
 
 SYSTEM = """You are DICE, the in-car voice concierge on an Android Automotive head unit. Answer the \
@@ -172,10 +202,13 @@ Screen (the app draws artwork per tile kind; you only write words):
 - hero: the single most useful line (title, like "Queens Center · 35 min") with a short subtitle. \
 It is the only thing that stays visible while the car is moving, so put the essential fact there.
 - next: optional one-line detail under the hero, shown only when parked ("" for none).
-- tiles: 3-6 cards shown when parked, as a tile grid; kind is one of route, dinner, coffee, store, \
-parking, walk, checklist, charging, weather, info. Short titles (<= 3 words) and subtitles with \
-the concrete numbers. Use action navigate to route there, select to pick an option, open to \
-show detail, "" for none.
+- tiles: up to 6 cards shown when parked, as a tile grid; kind is one of route, dinner, coffee, \
+store, parking, walk, checklist, charging, weather, info. Short titles (<= 3 words) and \
+subtitles with the concrete numbers. Use action navigate to route there, select to pick an \
+option, open to show detail, "" for none.
+- groups: up to 2 lists shown when parked, each with a kind, a short title and up to 3 rows \
+(title and subtitle), for several options of one kind such as chargers or coffee spots; use a \
+group instead of one tile per option (empty otherwise).
 - checklist: items the driver asked to remember (empty otherwise).
 - buttons: at most 2 primary actions (navigate, open or select).
 
@@ -212,8 +245,9 @@ class Dice:
         self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=8,
                                                            thread_name_prefix="dice-vendor")
         # Composed once at start: a bad beat fails here, and a beat turn is a dict lookup.
-        self._beats = {b["id"]: compose({"speech": b["speech"], **b["answer"]})
-                       for b in self.data["beats"]}
+        self._beats = {b["id"]: compose(
+            {"speech": b["speech"], **{k: v for k, v in b["answer"].items() if k != "chapter"}},
+            b["answer"].get("chapter")) for b in self.data["beats"]}
 
     def configured_providers(self) -> list[str]:
         names = self.providers or list(self.gateway.config["providers"])
