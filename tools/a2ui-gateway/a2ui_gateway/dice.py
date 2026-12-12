@@ -94,7 +94,8 @@ def load_data(path: pathlib.Path = DATA) -> dict:
 
 
 def normalize(utterance: str) -> str:
-    return " ".join(_NORMAL.sub(" ", utterance.lower().replace("'", "")).split())
+    said = utterance.lower().replace("'", "").replace("\u2019", "").replace("\u2018", "")
+    return " ".join(_NORMAL.sub(" ", said).split())
 
 
 def match_beat(data: dict, utterance: str) -> dict | None:
@@ -107,8 +108,8 @@ def match_beat(data: dict, utterance: str) -> dict | None:
             best, score = beat, ratio
     if score < BEAT_MATCH:
         return None
-    # Drift garbles words; it does not swap them. A word the beat never says (Macy's for
-    # Target) is a different question and goes to the model.
+    # Drift garbles words; it does not swap them. A word the beat never says (Apple for
+    # Samsung) is a different question and goes to the model.
     known = normalize(best["utterance"]).split()
     for word in said.split():
         if len(word) <= 2 or word in _FILLER or _HESITATION.match(word):

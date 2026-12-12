@@ -60,7 +60,7 @@ scripts/dice-voice.py prepare                # once: driver voice for the beats 
 # Recording: deterministic, no model call
 scripts/dice-voice.py --mode cached beat plan
 scripts/dice-voice.py --mode cached beat park
-scripts/dice-voice.py --mode cached beat list
+scripts/dice-voice.py --mode cached beat charge
 
 # Live stage loop: Enter = push-to-talk, 1-3 = beats, or type an audience prompt
 scripts/dice-voice.py talk
@@ -113,7 +113,7 @@ ffmpeg -i build/dice-voice/plan.mp3 -ac 2 -ar 48000 \
   -f audiotoolbox -audio_device_index 2 -
 ```
 
-The turn ends on the pause after playback. Repeat with `park.mp3` and `list.mp3`.
+The turn ends on the pause after playback. Repeat with `park.mp3` and `charge.mp3`.
 The JSON output shows the transcript (`heard`), cache hit (`source: "beat"` and the beat ID),
 and `sttMs` (local transcription time). `endToEndMs` includes capture and ends when the adb
 broadcast returns; it does not measure the first rendered frame or spoken reply.

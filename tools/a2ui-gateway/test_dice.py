@@ -81,7 +81,10 @@ class ComposeTest(unittest.TestCase):
 
     def test_beats_compose_to_catalog_proposals(self):
         for beat in DATA["beats"]:
-            speech, proposal = dice.compose({"speech": beat["speech"], **beat["answer"]})
+            answer = {k: v for k, v in beat["answer"].items() if k != "chapter"}
+            speech, proposal = dice.compose({"speech": beat["speech"], **answer},
+                                            beat["answer"]["chapter"])
+            self.assertEqual(proposal["chapter"], beat["answer"]["chapter"])
             self.assertEqual(speech, beat["speech"])
             self.assertLessEqual(len(contract.compact(proposal)), dice.MAX_PROPOSAL_BYTES)
             comps = proposal["components"]
@@ -94,10 +97,8 @@ class ComposeTest(unittest.TestCase):
                 self.assertIn(c["component"], {"Text", "Card", "CheckBox", "Button"})
                 self.assertIn(c.get("action", ""), dice.ACTIONS)
                 self.assertNotIn("errand", (c["title"] + c.get("subtitle", "")).lower())
-        _, plan = dice.compose({"speech": DINNER["speech"], **DINNER["answer"]})
-        self.assertEqual([c["id"] for c in plan["components"]],
-                         ["root", "route-hero", "route-next", "tile-route-1", "tile-dinner-1", "tile-info-1",
-                          "tile-parking-1", "tile-dinner-2"])
+        self.assertEqual([b["answer"]["chapter"] for b in DATA["beats"]],
+                         ["route", "arrival", "charge"])
 
     def test_model_cannot_name_ids_actions_or_the_word(self):
         sneaky = copy.deepcopy(LIVE)
@@ -156,7 +157,7 @@ class ComposeTest(unittest.TestCase):
             dice.compose(dict(LIVE, chapter="route"))
         self.assertNotIn("chapter", dice.ANSWER_SCHEMA["properties"])
         data = copy.deepcopy(DATA)
-        data["beats"][0]["answer"]["chapter"] = "route"
+        data["beats"][0]["answer"]["chapter"] = "charge"
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         gw = core.Gateway(core.load_config(), {}, pathlib.Path(tmp.name), True,
@@ -165,7 +166,7 @@ class ComposeTest(unittest.TestCase):
         voice = dice.Dice(gw, data)
         self.addCleanup(voice.close)
         status, body = voice.handle(request(DINNER["utterance"]))
-        self.assertEqual((status, body["source"], body["proposal"]["chapter"]), (200, "beat", "route"))
+        self.assertEqual((status, body["source"], body["proposal"]["chapter"]), (200, "beat", "charge"))
 
 
 class TurnTest(DiceCase):
@@ -173,8 +174,7 @@ class TurnTest(DiceCase):
         vendor = Vendor()
         voice = self.dice(vendor, env={})
         for said in (DINNER["utterance"],
-                     ("take me from hudson yards to queens center i'd like to grab dinner on "
-                      "the way but only if it wont add much time")):
+                     "take me from hudson yards to queens center is court square diner worth a stop"):
             status, body = voice.handle(request(said))
             self.assertEqual((status, body["source"], body["beat"]), (200, "beat", "plan"))
             self.assertEqual(body["speech"], DINNER["speech"])
@@ -184,9 +184,11 @@ class TurnTest(DiceCase):
     def test_a_swapped_place_is_a_new_question_not_the_beat(self):
         park = next(b for b in dice.load_data()["beats"] if b["id"] == "park")
         self.assertEqual(dice.match_beat(dice.load_data(), park["utterance"])["id"], "park")
-        spelled_out = park["utterance"].replace("We're", "Umm, we are").replace("Which", "uhh which")
+        self.assertEqual(dice.match_beat(dice.load_data(), park["utterance"].replace("\u2019", "'"))["id"],
+                         "park")
+        spelled_out = park["utterance"].replace("We\u2019re", "Umm, we are").replace("Show", "uhh show")
         self.assertEqual(dice.match_beat(dice.load_data(), spelled_out)["id"], "park")
-        swapped = park["utterance"].replace("Target", "Macy's")
+        swapped = park["utterance"].replace("Samsung", "Apple")
         self.assertIsNone(dice.match_beat(dice.load_data(), swapped))
 
     def test_audience_prompt_goes_live_then_hits_cache(self):
