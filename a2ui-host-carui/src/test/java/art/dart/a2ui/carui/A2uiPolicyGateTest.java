@@ -562,7 +562,8 @@ public class A2uiPolicyGateTest {
     @Test
     @Config(qualifiers = "w1024dp-h600dp-land")
     public void diceDashboardFitsFullVoiceAnswerAtCompactViewport() throws Exception {
-        try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger())) {
+        AtomicInteger mask = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
             start(server, DiceErrand.SURFACE_ID);
             await(() -> titles().contains("Target"));
             org.json.JSONObject proposal = DiceErrand.load(mActivity).compose();
@@ -592,6 +593,15 @@ public class A2uiPolicyGateTest {
             }
             assertThat(tiles).isEqualTo(13);
             assertDashboardFits(dashboard, 1024, 372);
+            assertDashboardFits(dashboard, 1024, 300);
+            TextView next = (TextView) ((LinearLayout) dashboard.getChildAt(0)).getChildAt(2);
+            assertThat(next.getText().toString()).isEqualTo("Dinner in Long Island City");
+            assertThat(next.getVisibility()).isEqualTo(View.VISIBLE);
+            assertThat(next.getMeasuredHeight()).isGreaterThan(0);
+            mask.set(511);
+            drive(mActivity, 511);
+            await(() -> dashboard.getChildCount() == 1);
+            assertThat(((LinearLayout) dashboard.getChildAt(0)).getChildCount()).isEqualTo(2);
         }
     }
 

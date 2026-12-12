@@ -65,7 +65,7 @@ final class DiceTileDashboard {
         for (A2uiComponent component : rows) {
             if (component.getType() == ComponentType.TEXT && "route-hero".equals(component.getId())) {
                 FittingPanel hero = new FittingPanel(parked ? 0xff193d54 : 0xff18334a, false,
-                        parked ? (next == null ? 124 : 166) : 168);
+                        parked ? (next == null ? 124 : 166) : 168, next != null);
                 hero.addView(text(component.getTitle(), parked ? 52 : 64, true));
                 if (component.getSubtitle() != null) {
                     hero.addView(text(component.getSubtitle(), 21, false));
@@ -73,9 +73,9 @@ final class DiceTileDashboard {
                 if (next != null) {
                     hero.addView(text(next.getTitle(), 18, false));
                 }
-                LinearLayout.LayoutParams params = tileCount == 0
-                        ? new LinearLayout.LayoutParams(-1, -2)
-                        : new LinearLayout.LayoutParams(-1, 0, next == null ? .72f : .9f);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,
+                        tileCount == 0 || next != null ? -2 : 0,
+                        tileCount == 0 ? 0 : next != null ? .55f : .72f);
                 params.setMargins(dp(gutter), dp(gutter), dp(gutter), dp(gutter));
                 mContent.addView(hero, 0, params);
             } else if (parked && isTile(component)) {
@@ -106,7 +106,7 @@ final class DiceTileDashboard {
             CarUiRenderer.CheckBoxState checks) {
         boolean checkbox = component.getType() == ComponentType.CHECK_BOX;
         Accent accent = checkbox ? CHECKLIST : accentFor(component.getId());
-        LinearLayout tile = new FittingPanel(accent.surface(), true, 192);
+        LinearLayout tile = new FittingPanel(accent.surface(), true, 192, false);
         A2uiActionPolicy.Decision decision = binder.decisionFor(component);
         boolean actionable = decision != null && decision != A2uiActionPolicy.Decision.REFUSE;
         TextView icon = text(accent.glyph(), 44, true);
@@ -183,11 +183,13 @@ final class DiceTileDashboard {
         private final boolean mHasGlyph;
         private final int mPreferredHeight;
         private final Map<TextView, Float> mTextSizes = new IdentityHashMap<>();
+        private final boolean mKeepAllLines;
 
-        FittingPanel(int color, boolean hasGlyph, int preferredHeight) {
+        FittingPanel(int color, boolean hasGlyph, int preferredHeight, boolean keepAllLines) {
             super(mContent.getContext());
             mHasGlyph = hasGlyph;
             mPreferredHeight = preferredHeight;
+            mKeepAllLines = keepAllLines;
             setOrientation(VERTICAL);
             setGravity(Gravity.CENTER_VERTICAL);
             setBackground(round(color, 28));
@@ -197,6 +199,16 @@ final class DiceTileDashboard {
         protected void onMeasure(int widthSpec, int heightSpec) {
             int height = MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED
                     ? dp(mPreferredHeight) : MeasureSpec.getSize(heightSpec);
+            if (mKeepAllLines) {
+                boolean reservingSpace = MeasureSpec.getMode(heightSpec) != MeasureSpec.EXACTLY
+                        && ((LayoutParams) getLayoutParams()).weight > 0;
+                float scale = reservingSpace ? 0 : Math.min(1f, (float) height / dp(mPreferredHeight));
+                if (measureHeroLines(widthSpec, scale) > height && scale > 0) {
+                    measureHeroLines(widthSpec, 0);
+                }
+                super.onMeasure(widthSpec, heightSpec);
+                return;
+            }
             float scale = Math.min(1f, (float) height / dp(mPreferredHeight));
             boolean roomy = scale >= .8f && MeasureSpec.getSize(widthSpec) >= dp(280);
             int paddingX = dp(12 + 12 * scale);
@@ -208,8 +220,6 @@ final class DiceTileDashboard {
                 TextView text = (TextView) getChildAt(i);
                 float original = mTextSizes.computeIfAbsent(text, TextView::getTextSize);
                 float size = original * scale;
-                float minimum = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
-                        getResources().getDisplayMetrics());
                 if (mHasGlyph && i == 0) {
                     LayoutParams params = (LayoutParams) text.getLayoutParams();
                     params.width = params.height = dp((roomy ? 68 : 52) * scale);
@@ -224,7 +234,7 @@ final class DiceTileDashboard {
                         float fit = text.getTextSize() * width / measured;
                         size = Math.min(size, fit);
                     }
-                    size = Math.max(minimum, size);
+                    size = Math.max(minimumTextSize(), size);
                 }
                 if (Math.abs(text.getTextSize() - size) > .1f) {
                     text.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
@@ -250,6 +260,34 @@ final class DiceTileDashboard {
                 if (visibility == VISIBLE) remaining -= desired;
             }
             super.onMeasure(widthSpec, heightSpec);
+        }
+
+        private int measureHeroLines(int widthSpec, float scale) {
+            int horizontal = dp(12 + 12 * scale);
+            int vertical = dp(scale >= .8f ? 10 * scale : 2);
+            if (horizontal != getPaddingLeft() || vertical != getPaddingTop()) {
+                setPadding(horizontal, vertical, horizontal, vertical);
+            }
+            int textWidth = Math.max(0, MeasureSpec.getSize(widthSpec) - 2 * horizontal);
+            int needed = 2 * vertical;
+            for (int i = 0; i < getChildCount(); i++) {
+                TextView text = (TextView) getChildAt(i);
+                float original = mTextSizes.computeIfAbsent(text, TextView::getTextSize);
+                float size = Math.max(minimumTextSize(), original * scale);
+                if (Math.abs(text.getTextSize() - size) > .1f) {
+                    text.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+                }
+                if (text.getMaxLines() != 1) text.setMaxLines(1);
+                text.measure(MeasureSpec.makeMeasureSpec(textWidth, MeasureSpec.AT_MOST),
+                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                needed += text.getMeasuredHeight();
+            }
+            return needed;
+        }
+
+        private float minimumTextSize() {
+            return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
+                    getResources().getDisplayMetrics());
         }
     }
 
