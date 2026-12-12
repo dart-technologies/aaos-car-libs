@@ -117,6 +117,7 @@ public class A2uiPolicyGateTest {
         for (boolean stall : new boolean[]{false, true}) {
             AtomicInteger state = new AtomicInteger();
             AtomicInteger invokeCalls = new AtomicInteger();
+            CountDownLatch stalledRefresh = new CountDownLatch(1);
             try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
                 Map<?, ?> call = request(in);
                 if ("invoke".equals(call.get("op"))) {
@@ -127,6 +128,7 @@ public class A2uiPolicyGateTest {
                     request(in);
                     reply(out, "{\"admit\":\"allow\"}");
                 } else {
+                    stalledRefresh.countDown();
                     assertThat(in.read()).isEqualTo(-1);
                 }
             })) {
@@ -138,6 +140,10 @@ public class A2uiPolicyGateTest {
                 if (stall) state.set(1);
                 else server.stopAccepting();
                 tick(PolicyRenderGate.REFRESH_MS);
+                if (stall) {
+                    assertThat(stalledRefresh.await(3, TimeUnit.SECONDS)).isTrue();
+                    tick(PolicyRenderGate.REFRESH_MS);
+                }
                 await(() -> titles().isEmpty());
                 assertThat(stale.isShowing()).isFalse();
                 stale.findViewById(R.id.a2ui_confirm_ok).performClick();
