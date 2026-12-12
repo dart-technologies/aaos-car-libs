@@ -17,7 +17,10 @@ package art.dart.a2ui.carui;
 
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.TextUtils;
@@ -51,6 +54,7 @@ final class DiceChapterView {
     private static final int LILAC = 0xffd6baff;
     private static final int GOLD = 0xffffd18a;
     private static final int SURFACE = 0xff142537;
+    private static final int SLIDER_TRACK = 0xff58748c;
 
     private final LinearLayout mContent;
     @Nullable private ArtworkSlideshow mSlideshow;
@@ -180,7 +184,7 @@ final class DiceChapterView {
         LinearLayout.LayoutParams other = new LinearLayout.LayoutParams(
                 0, chapter == null ? -1 : -2, 1);
         other.leftMargin = dp(8);
-        other.gravity = Gravity.CENTER_VERTICAL;
+        other.gravity = wideChapter ? Gravity.TOP : Gravity.CENTER_VERTICAL;
         body.addView(right, other);
         if (chapter == null) {
             live(root, left, right);
@@ -497,6 +501,7 @@ final class DiceChapterView {
         SeekBar slider = new SeekBar(mContent.getContext());
         slider.setTag(component.getId());
         slider.setContentDescription(component.getTitle());
+        slider.setProgressDrawable(sliderTrack(charge ? GOLD : MINT));
         slider.setMin(charge ? 50 : 0);
         slider.setMax(charge ? 100 : 20);
         slider.setProgress(charge ? mCharge : mDetour);
@@ -513,6 +518,21 @@ final class DiceChapterView {
             @Override public void onStopTrackingTouch(SeekBar bar) { }
         });
         row.addView(slider, new LinearLayout.LayoutParams(0, dp(30), 1));
+    }
+
+    private LayerDrawable sliderTrack(int accent) {
+        LayerDrawable track = new LayerDrawable(new Drawable[]{
+                cardBackground(SLIDER_TRACK, 0, 3),
+                new ClipDrawable(cardBackground(accent, 0, 3), Gravity.START,
+                        ClipDrawable.HORIZONTAL)
+        });
+        track.setId(0, android.R.id.background);
+        track.setId(1, android.R.id.progress);
+        for (int layer = 0; layer < track.getNumberOfLayers(); layer++) {
+            track.setLayerHeight(layer, dp(6));
+            track.setLayerGravity(layer, Gravity.FILL_HORIZONTAL | Gravity.CENTER_VERTICAL);
+        }
+        return track;
     }
 
     private void live(A2uiComponent root, LinearLayout left, LinearLayout right) {
