@@ -1,3 +1,18 @@
+/*
+ * Copyright (C) 2026 Dart Technologies
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
 package art.dart.a2ui.carui;
 
 import android.content.res.ColorStateList;
@@ -127,6 +142,8 @@ final class DiceChapterView {
         if (hero == null) return false;
         LinearLayout heading = panel();
         LinearLayout headline = new LinearLayout(mContent.getContext());
+        headline.setBaselineAligned(false);
+        headline.setGravity(Gravity.CENTER_VERTICAL);
         if (node(root, "hero-icon", ComponentType.ICON) != null && chapter != null) {
             TextView icon = text(switch (chapter) {
                 case ROUTE -> "↗";
@@ -151,6 +168,7 @@ final class DiceChapterView {
         if (!parked) return true;
 
         LinearLayout body = new LinearLayout(mContent.getContext());
+        body.setBaselineAligned(false);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, 0, 1);
         params.topMargin = dp(8);
         mContent.addView(body, params);
@@ -177,6 +195,8 @@ final class DiceChapterView {
         A2uiComponent map = node(root, "map-route", ComponentType.IMAGE);
         if (map != null) {
             ImageView graphic = image(R.drawable.dice_route_map);
+            graphic.setBackground(cardBackground(0xff113d56, 0, 10));
+            graphic.setClipToOutline(true);
             graphic.setContentDescription(map.getTitle());
             left.addView(graphic, new LinearLayout.LayoutParams(-1, 0, 1));
             addText(left, "HUDSON YARDS  /  LONG ISLAND CITY  /  QUEENS CENTER", 14, true)
@@ -187,10 +207,15 @@ final class DiceChapterView {
         comparison.setOrientation(LinearLayout.VERTICAL);
         A2uiComponent tabs = node(root, "tabs-route", ComponentType.TABS);
         A2uiComponent routes = node(root, "list-route", ComponentType.LIST);
-        if (routes != null) addText(right, routes.getTitle(), 19, true);
+        LinearLayout toolbar = new LinearLayout(mContent.getContext());
+        toolbar.setBaselineAligned(false);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        right.addView(toolbar);
+        if (routes != null) toolbar.addView(text(routes.getTitle(), 19, true),
+                new LinearLayout.LayoutParams(0, -2, 1));
         if (tabs != null) {
             LinearLayout tabBar = new LinearLayout(mContent.getContext());
-            right.addView(tabBar);
+            toolbar.addView(tabBar, new LinearLayout.LayoutParams(0, -2, 1));
             for (A2uiComponent tab : tabs.getChildren()) {
                 boolean stops = "tab-stops".equals(tab.getId());
                 if (tab.getType() != ComponentType.TEXT
@@ -230,7 +255,9 @@ final class DiceChapterView {
             featureRow(comparison, row, direct ? "↗" : "◆", badge,
                     direct ? MINT : overLimit ? MUTED : GOLD, stops);
         }
-        if (routes.getSubtitle() != null) detail(comparison, routes.getSubtitle(), MINT);
+        if (routes.getSubtitle() != null) {
+            contextCard(comparison, "Arrival window", routes.getSubtitle(), MINT, 0xff1c3c46);
+        }
     }
 
     private void arrival(A2uiComponent root, LinearLayout left, LinearLayout right,
@@ -262,6 +289,7 @@ final class DiceChapterView {
         Reservation current = reservation != null ? reservation : reservation();
         boolean locked = readOnly || reservation != null;
         summary(right, card.getTitle(), card.getSubtitle(), 22);
+        LinearLayout customer = null;
         for (A2uiComponent field : card.getChildren()) {
             switch (field.getType()) {
                 case DATE_TIME_INPUT -> {
@@ -276,7 +304,8 @@ final class DiceChapterView {
                 }
                 case TEXT_FIELD -> {
                     if ("appointment-name".equals(field.getId())) {
-                        name(right, field, current.name(), locked);
+                        if (customer == null) customer = inlineFormRow(right, 40);
+                        name(customer, field, current.name(), locked);
                     }
                 }
                 case CHECK_BOX -> {
@@ -290,29 +319,28 @@ final class DiceChapterView {
                     trade.setEnabled(!locked);
                     trade.setOnCheckedChangeListener((view, checked) -> mTradeIn = checked);
                     trade.setButtonTintList(ColorStateList.valueOf(LILAC));
-                    right.addView(trade, new LinearLayout.LayoutParams(-1, dp(36)));
+                    if (customer == null) customer = inlineFormRow(right, 40);
+                    customer.addView(trade, new LinearLayout.LayoutParams(-2, dp(40)));
                 }
                 default -> { }
             }
         }
         A2uiComponent checkout = node(root, DiceChapter.CHECKOUT, ComponentType.BUTTON);
         if (checkout != null) {
-            detail(right, checkout.getSubtitle(), LILAC);
+            contextCard(right, "Preview reservation", checkout.getSubtitle(), LILAC, 0xff2c314e);
             action(right, checkout, binder, LILAC);
         }
     }
 
     private void time(LinearLayout parent, A2uiComponent field, int slot, boolean readOnly) {
-        detail(parent, field.getTitle() + " · evening", LILAC);
-        choices(parent, field.getId(), slot, readOnly, value -> mSlot = value,
+        LinearLayout slots = formChoices(parent, field.getTitle());
+        choices(slots, field.getId(), slot, readOnly, value -> mSlot = value,
                 "6:00 PM", "6:30 PM", "7:00 PM");
     }
 
     private void choice(LinearLayout parent, A2uiComponent field, Reservation current,
             boolean readOnly) {
-        detail(parent, field.getTitle() + " · A11+", LILAC);
-        LinearLayout specs = new LinearLayout(mContent.getContext());
-        parent.addView(specs, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout specs = formChoices(parent, field.getTitle() + " · A11+");
         choices(specs, field.getId(), current.option(), readOnly, value -> mOption = value,
                 "Wi-Fi", "5G");
         choices(specs, field.getId() + "-storage", current.storage(), readOnly,
@@ -322,11 +350,8 @@ final class DiceChapterView {
     private void choices(LinearLayout parent, String id, int selected, boolean readOnly,
             IntConsumer select, String... labels) {
         LinearLayout row = new LinearLayout(mContent.getContext());
-        boolean inline = parent.getOrientation() == LinearLayout.HORIZONTAL;
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                inline ? 0 : -1, -2, inline ? 1 : 0);
-        if (inline && parent.getChildCount() > 0) params.leftMargin = dp(12);
-        params.topMargin = dp(3);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, labels.length);
+        params.leftMargin = dp(6);
         parent.addView(row, params);
         for (int i = 0; i < labels.length; i++) {
             int index = i;
@@ -359,9 +384,27 @@ final class DiceChapterView {
         if (!readOnly) mNameField = edit;
         edit.setPadding(dp(10), 0, dp(10), 0);
         edit.setBackground(cardBackground(0xff0d1b2a, 0xff4c5772, 8));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(36));
-        params.topMargin = dp(5);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(36), 1);
+        if (parent.getChildCount() > 0) params.leftMargin = dp(6);
         parent.addView(edit, params);
+    }
+
+    private LinearLayout formChoices(LinearLayout parent, String title) {
+        LinearLayout row = inlineFormRow(parent, 40);
+        TextView label = text(title, 14, true);
+        label.setTextColor(LILAC);
+        row.addView(label, new LinearLayout.LayoutParams(dp(94), -2));
+        return row;
+    }
+
+    private LinearLayout inlineFormRow(LinearLayout parent, int height) {
+        LinearLayout row = new LinearLayout(mContent.getContext());
+        row.setBaselineAligned(false);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(height));
+        params.topMargin = dp(5);
+        parent.addView(row, params);
+        return row;
     }
 
     private void charge(A2uiComponent root, LinearLayout left, LinearLayout right,
@@ -415,7 +458,9 @@ final class DiceChapterView {
                             nearest ? GOLD : MINT, false);
                 }
             }
-            if (chargers.getSubtitle() != null) detail(nearby, chargers.getSubtitle(), GOLD);
+            if (chargers.getSubtitle() != null) {
+                contextCard(nearby, "Before you plug in", chargers.getSubtitle(), GOLD, 0xff3a363b);
+            }
         }
         slider(right, node(root, "slider-charge", ComponentType.SLIDER), readOnly, true, null);
     }
@@ -451,8 +496,9 @@ final class DiceChapterView {
     private void slider(LinearLayout parent, @Nullable A2uiComponent component, boolean readOnly,
             boolean charge, @Nullable Runnable onChange) {
         if (component == null) return;
+        LinearLayout row = inlineFormRow(parent, 30);
         String units = charge ? "%" : " min";
-        TextView label = addText(parent, component.getTitle() + " · "
+        TextView label = addText(row, component.getTitle() + " · "
                 + (charge ? mCharge : mDetour) + units, 15, true);
         SeekBar slider = new SeekBar(mContent.getContext());
         slider.setTag(component.getId());
@@ -472,7 +518,7 @@ final class DiceChapterView {
             @Override public void onStartTrackingTouch(SeekBar bar) { }
             @Override public void onStopTrackingTouch(SeekBar bar) { }
         });
-        parent.addView(slider, new LinearLayout.LayoutParams(-1, dp(30)));
+        row.addView(slider, new LinearLayout.LayoutParams(0, dp(30), 1));
     }
 
     private void live(A2uiComponent root, LinearLayout left, LinearLayout right) {
@@ -516,17 +562,18 @@ final class DiceChapterView {
     private void featureRow(LinearLayout parent, A2uiComponent component, String glyph,
             String badge, int accent, boolean subtitleFirst) {
         LinearLayout row = new LinearLayout(mContent.getContext());
+        row.setBaselineAligned(false);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(8), dp(6), dp(8), dp(6));
+        row.setPadding(dp(8), dp(3), dp(8), dp(3));
         row.setBackground(cardBackground(0xff1c3349, 0xff354d65, 12));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(52));
         params.topMargin = dp(6);
         parent.addView(row, params);
         TextView icon = text(glyph, 21, true);
         icon.setTextColor(accent);
         icon.setGravity(Gravity.CENTER);
         icon.setBackground(cardBackground(0xff294357, 0, 10));
-        row.addView(icon, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        row.addView(icon, new LinearLayout.LayoutParams(dp(32), dp(32)));
         LinearLayout copy = new LinearLayout(mContent.getContext());
         copy.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(0, -2, 1);
@@ -558,6 +605,21 @@ final class DiceChapterView {
         params.bottomMargin = dp(2);
         parent.addView(text, params);
         return text;
+    }
+
+    private void contextCard(LinearLayout parent, String title, String subtitle, int accent,
+            int fill) {
+        LinearLayout context = new LinearLayout(mContent.getContext());
+        context.setOrientation(LinearLayout.VERTICAL);
+        context.setGravity(Gravity.CENTER_VERTICAL);
+        context.setPadding(dp(10), 0, dp(10), 0);
+        context.setBackground(cardBackground(fill, 0, 10));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(36), 1);
+        params.topMargin = dp(6);
+        params.bottomMargin = dp(5);
+        parent.addView(context, params);
+        addText(context, title, 15, true).setTextColor(accent);
+        addText(context, subtitle, 14, false);
     }
 
     private void action(LinearLayout parent, A2uiComponent component, A2uiActionBinder binder,

@@ -1043,7 +1043,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mWinterAppliedListener = action;
         if (showingDice() && mPolicyGate != null) {
             mPolicyGate.close();
-            setPolicyGate(client, diceProposal());
+            setPolicyGate(client, mDiceChapter == null ? diceProposal()
+                    : chapterProposal(mDiceChapter, !mDiceVoiceTurn));
         }
     }
 

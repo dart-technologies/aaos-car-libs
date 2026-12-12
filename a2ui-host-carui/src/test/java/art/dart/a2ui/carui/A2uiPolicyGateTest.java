@@ -644,7 +644,9 @@ public class A2uiPolicyGateTest {
             assertWithMessage("height of %s in %s", child instanceof TextView text
                     ? text.getText() : child.getClass().getSimpleName(), parent.getHeight())
                     .that(child.getMeasuredHeight()).isGreaterThan(0);
-            assertThat(child.getTop()).isAtLeast(0);
+            assertWithMessage("top of %s in %s", child instanceof TextView text
+                    ? text.getText() : child.getClass().getSimpleName(), parent.getHeight())
+                    .that(child.getTop()).isAtLeast(0);
             assertThat(child.getBottom()).isAtMost(parent.getHeight());
             if (child instanceof LinearLayout layout) assertChildrenFit(layout);
         }
