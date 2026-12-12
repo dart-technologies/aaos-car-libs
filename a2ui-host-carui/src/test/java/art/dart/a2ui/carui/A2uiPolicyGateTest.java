@@ -743,6 +743,95 @@ public class A2uiPolicyGateTest {
         return intent;
     }
 
+    @Test
+    @Config(qualifiers = "w1024dp-h600dp-land-mdpi")
+    public void contextualChaptersFitAndRestoreOnlyAfterRepark() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
+            start(server, DiceChapter.ROUTE.caseId());
+            LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            for (DiceChapter chapter : DiceChapter.values()) {
+                assertThat(mActivity.selectCase(chapter.caseId())).isTrue();
+                await(() -> dashboard.getChildCount() == 2);
+                int width = View.MeasureSpec.makeMeasureSpec(1024, View.MeasureSpec.EXACTLY);
+                int height = View.MeasureSpec.makeMeasureSpec(372, View.MeasureSpec.EXACTLY);
+                dashboard.measure(width, height);
+                dashboard.layout(0, 0, 1024, 372);
+                assertChildrenFit(dashboard);
+                assertThat(dashboard.canScrollVertically(1)).isFalse();
+                mask.set(511);
+                drive(mActivity, 511);
+                await(() -> dashboard.getChildCount() == 1);
+                mask.set(0);
+                drive(mActivity, 0);
+                assertThat(dashboard.getChildCount()).isEqualTo(0);
+                await(() -> dashboard.getChildCount() == 2);
+            }
+        }
+    }
+
+    @Test
+    public void chapterCheckoutConfirmsTwiceAndVoiceCheckoutIsReadOnly() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        AtomicInteger mask = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, calls)) {
+            start(server, DiceChapter.ARRIVAL.caseId());
+            View dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            await(() -> dashboard.findViewWithTag(DiceChapter.CHECKOUT) != null);
+            dashboard.findViewWithTag(DiceChapter.CHECKOUT).performClick();
+            await(() -> confirmation() != null && confirmation().isShowing());
+            AlertDialog stale = confirmation();
+            mask.set(511);
+            drive(mActivity, 511);
+            assertThat(stale.isShowing()).isFalse();
+            assertThat(calls.get()).isEqualTo(1);
+            mask.set(0);
+            drive(mActivity, 0);
+            await(() -> dashboard.findViewWithTag(DiceChapter.CHECKOUT) != null);
+            dashboard.findViewWithTag(DiceChapter.CHECKOUT).performClick();
+            await(() -> confirmation() != null && confirmation().isShowing());
+            confirmation().findViewById(R.id.a2ui_confirm_ok).performClick();
+            await(() -> dashboard.findViewWithTag(DiceChapter.CHECKOUT) instanceof TextView t
+                    && "Reservation confirmed".contentEquals(t.getText()));
+            assertThat(calls.get()).isEqualTo(3);
+
+            mActivity.onDiceVoiceTurn("Show Samsung", DiceChapter.ARRIVAL.compose(true, false)
+                    .put("chapter", "arrival").toString(), "Samsung at six thirty.");
+            await(() -> dashboard.findViewWithTag(DiceChapter.CHECKOUT) != null);
+            assertThat(dashboard.findViewWithTag(DiceChapter.CHECKOUT).isEnabled()).isFalse();
+            assertThat(calls.get()).isEqualTo(3);
+        }
+    }
+
+    @Test
+    public void liveGroupRendersNestedRowsButNotWhileDriving() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
+            start(server, DiceErrand.SURFACE_ID);
+            mActivity.onDiceVoiceTurn("Show chargers", """
+                    {"op":"drive","version":"1.0","catalogId":"automotive","display":"driver",
+                     "surfaceId":"dice-errand","root":"root","dataModel":{},"components":[
+                       {"id":"root","component":"Column",
+                        "children":["route-hero","list-charging-1"]},
+                       {"id":"route-hero","component":"Text","title":"Charging preview"},
+                       {"id":"list-charging-1","component":"List","title":"Nearby",
+                        "children":["row-charging-1-1"]},
+                       {"id":"row-charging-1-1","component":"Row","title":"Queens Center"}]}
+                    """, "Charging preview.");
+            LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            await(() -> dashboard.getChildCount() == 2);
+            ArrayList<View> found = new ArrayList<>();
+            dashboard.findViewsWithText(found, "Queens Center", View.FIND_VIEWS_WITH_TEXT);
+            assertThat(found).hasSize(1);
+            mask.set(511);
+            drive(mActivity, 511);
+            await(() -> dashboard.getChildCount() == 1);
+            found.clear();
+            dashboard.findViewsWithText(found, "Queens Center", View.FIND_VIEWS_WITH_TEXT);
+            assertThat(found).isEmpty();
+        }
+    }
+
     private static String base64(String text) {
         return java.util.Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
     }
@@ -775,6 +864,11 @@ public class A2uiPolicyGateTest {
             if ("invoke".equals(call.get("op"))) {
                 assertThat(mask.get()).isEqualTo(0);
                 String action = (String) call.get("action");
+                if ("checkout".equals(action)) {
+                    saveInvokes.incrementAndGet();
+                    reply(out, invoke(action, "CONFIRM", "CONSEQUENTIAL"));
+                    return;
+                }
                 reply(out, "diceSaveList".equals(action)
                         ? invoke(action, saveInvokes.incrementAndGet() % 2 == 1
                                 ? "CONFIRM" : secondDecision, "DESTRUCTIVE")
@@ -782,28 +876,43 @@ public class A2uiPolicyGateTest {
                 return;
             }
             assertThat(call.get("surfaceId")).isEqualTo("dice-errand");
-            org.json.JSONArray rows = new org.json.JSONArray();
             org.json.JSONObject decisions = new org.json.JSONObject();
             int reading = mask.get();
+            Map<String, Map<?, ?>> definitions = new java.util.LinkedHashMap<>();
             for (Object item : (java.util.List<?>) call.get("components")) {
                 Map<?, ?> def = (Map<?, ?>) item;
-                String id = (String) def.get("id");
-                if ("root".equals(id)) continue;
-                String type = (String) def.get("component");
-                if (reading != 0 && !"Text".equals(type)) continue;
-                rows.put(new org.json.JSONObject(def).put("type", type)
-                        .put("children", new org.json.JSONArray()));
-                if (def.get("action") != null) {
-                    decisions.put(id, "diceSaveList".equals(def.get("action")) ? "CONFIRM" : "ALLOW");
-                }
+                definitions.put((String) def.get("id"), def);
             }
             reply(out, PolicyServiceClientTest.drive(reading,
-                    root(rows.toString().substring(1, rows.toString().length() - 1)),
+                    diceProjection(definitions, (String) call.get("root"), reading, decisions)
+                            .toString(),
                     decisions.toString()));
             assertThat(request(in).get("op")).isEqualTo("admit");
             reply(out, "{\"admit\":\"allow\"}");
             admissions.incrementAndGet();
         });
+    }
+
+    private static org.json.JSONObject diceProjection(Map<String, Map<?, ?>> definitions,
+            String id, int mask, org.json.JSONObject decisions) throws org.json.JSONException {
+        Map<?, ?> def = definitions.get(id);
+        String type = (String) def.get("component");
+        if (mask != 0 && !java.util.Set.of("Column", "Row", "Text", "Icon", "Divider", "Button")
+                .contains(type)) return null;
+        org.json.JSONArray children = new org.json.JSONArray();
+        if (def.get("children") instanceof List<?> ids) {
+            for (Object child : ids) {
+                org.json.JSONObject projected = diceProjection(definitions, (String) child, mask,
+                        decisions);
+                if (projected != null) children.put(projected);
+            }
+        }
+        if (def.get("action") instanceof String action) {
+            decisions.put(id, "checkout".equals(action) && mask != 0 ? "REFUSE"
+                    : "checkout".equals(action) || "diceSaveList".equals(action)
+                    ? "CONFIRM" : "ALLOW");
+        }
+        return new org.json.JSONObject(def).put("type", type).put("children", children);
     }
 
     private void tap(String title) {

@@ -21,8 +21,8 @@ the host does not execute model-generated actions. Cached checklist rows use `se
 have a dedicated local handler; no purchases, navigation launch, live availability or garage
 directions are claimed. Present the cached information as a preview.
 
-Select a cached beat using the debug CASE broadcast with CASE_ID set to `dice-route`,
-`dice-arrival`, or `dice-shopping`. The Activity routes that selection through
+Select a cached chapter using the debug CASE broadcast with CASE_ID set to
+`dice-chapter-route`, `dice-chapter-arrival`, or `dice-chapter-charge`. The Activity routes that selection through
 `PolicyRenderGate`. For live integration, call
 `void A2uiCarUiActivity.onDiceVoiceTurn(String utterance, String proposalJson, String speech)`
 on the main thread in the active debug host, on the driver display. Pass the full serialized
@@ -40,9 +40,43 @@ generation-bound host binder and a fresh invoke.
 
 | Beat | Recorded input script | TTS script |
 |---|---|---|
-| Route | Take me from Hudson Yards to Queens Center. I’d like to grab dinner on the way, but only if it won’t add much time. | Queens Center is about 35 minutes in this preview. I’ve put the direct trip and the dinner option side by side. |
-| Arrival | We’re almost there. Which garage entrance puts me closest to Target? Show me where to go after I park. | Here’s the garage entrance in the preview, with the walk to Target beside it. |
-| Shopping | Before we head home, I still need paper towels and detergent. Put those on a checklist and show dinner as a separate stop. | I’ve put both items on the Target checklist and kept dinner separate. |
+| Route | Take me from Hudson Yards to Queens Center. Is Court Square Diner worth a stop? | Queens Center is about 35 minutes. The diner adds eight minutes in this preview. |
+| Arrival | We’re at Queens Center. Show me the Samsung A11+ appointment and where to park. | In this preview, use Entrance B for the Samsung appointment at six thirty. |
+| Coffee and charging | While I’m parked for coffee, show me something to watch and where I can charge afterward. | The nearby charger is point four miles away, with about 25 minutes to eighty percent. |
+
+## Contextual chapters and live groups
+
+The [recording beat handoff](dice-contextual-beats.json) is in gateway \`beats[]\` shape.
+
+The cached gateway may send top-level `"chapter": "route"`, `"arrival"` or `"charge"`
+inside the driver `drive` object. The host validates the envelope, replaces its contents with
+the corresponding read-only bundled projection, and admits that projection. The model must not
+emit `chapter`. Only the host-owned local case can invoke `checkout` or start bundled playback.
+Checkout requires a current admitted `Modal`, a positive tap, and fresh authorization. It
+simulates a reservation; no booking or payment is made.
+
+Live `answer.groups` may supply two read-only lists with three rows each. The gateway emits
+`List` IDs `list-<kind>-<g>`, with `Row` children `row-<kind>-<g>-<n>`, using only title and
+subtitle. Keep the root-level `route-hero` Text. The host renders from the admitted nested tree
+when parked; groups disappear while driving. Existing tile and proposal byte caps still apply.
+
+| Chapter | Admitted IDs (in addition to `root`, `route-hero`, `hero-icon`) |
+|---|---|
+| Route | `map-route`, `tabs-route`, `tab-route`, `tab-stops`, `list-route`, `row-route-1`, `row-route-2`, `divider-route`, `slider-detour` |
+| Arrival | `slides-samsung`, `slides-target`, `slides-food-court`, `tile-store-1`, `appointment-slot`, `appointment-option`, `appointment-name`, `appointment-trade-in`, `action-checkout`, `modal-checkout` |
+| Coffee and charging | `video-coffee`, `audio-coffee`, `list-chargers`, `row-charger-1`, `row-charger-2`, `slider-charge` |
+
+`tabs-route` has exactly two direct `Text` children. They are labels, not columns or data
+panes; the two views share `list-route` as their admitted content.
+
+| Asset key (exact component ID) | Bundled Android resource |
+|---|---|
+| `map-route` | `drawable/dice_route_map` (original schematic) |
+| `slides-samsung` | `drawable/dice_poi_samsung` (original illustration) |
+| `slides-target` | `drawable/dice_poi_target` (original illustration) |
+| `slides-food-court` | `drawable/dice_poi_food_court` (original illustration) |
+| `video-coffee` | `raw/bbb_passenger` with `drawable/demo_media_poster` |
+| `audio-coffee` | `raw/demo_placeholder_audio` |
 
 Use cached beats for the recording; an audience prompt is a separate live turn using the same
 gated catalog. Recording, recognition and speech synthesis are owned by the live voice session.
