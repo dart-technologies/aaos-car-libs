@@ -1,6 +1,6 @@
 # BOTOPIA DICE — AAOS release and submission packet
 
-**Candidate:** `botopia-rc.2` (proposed QNX tag, not created). AAOS snapshot: [`cad8f2f52d108f0e45ae26c813c6b81fe12a7c99`](https://github.com/dart-technologies/aaos-car-libs/commit/cad8f2f52d108f0e45ae26c813c6b81fe12a7c99); policy snapshot: [`466979136fdfb569356b036161014712edb88fb3`](https://github.com/dart-technologies/a2ui-qnx/commit/466979136fdfb569356b036161014712edb88fb3). No external submission. DICE replaces Winter Commute as the submission story; the [older transaction report](../BOTOPIA-INTEGRATED-TRANSACTION.md) remains historical.
+**Candidate:** `botopia-rc.1` (tagged on AAOS at `b73411b` and QNX at `241a4a6`; no GitHub release). AAOS snapshot: [`cad8f2f52d108f0e45ae26c813c6b81fe12a7c99`](https://github.com/dart-technologies/aaos-car-libs/commit/cad8f2f52d108f0e45ae26c813c6b81fe12a7c99); policy snapshot: [`466979136fdfb569356b036161014712edb88fb3`](https://github.com/dart-technologies/a2ui-qnx/commit/466979136fdfb569356b036161014712edb88fb3). No external submission. DICE replaces Winter Commute as the submission story; the [older transaction report](../BOTOPIA-INTEGRATED-TRANSACTION.md) remains historical.
 
 ## Implementation delta
 
