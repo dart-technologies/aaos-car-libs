@@ -120,6 +120,53 @@ class ComposeTest(unittest.TestCase):
         self.assertLessEqual(len(contract.compact(proposal)), dice.MAX_PROPOSAL_BYTES)
         self.assertLessEqual(sum(c["component"] == "Card" for c in proposal["components"]), dice.MAX_TILES)
 
+    def test_groups_become_read_only_lists_that_trim_whole(self):
+        grouped = dict(LIVE, groups=[
+            {"kind": "charging", "title": "Chargers", "rows": [
+                {"title": f"Charger {n}", "subtitle": f"{n} min"} for n in range(1, 6)]},
+            {"kind": "charging", "title": "More", "rows": [{"title": "Fast", "subtitle": "9 min"}]},
+            {"kind": "coffee", "title": "Dropped", "rows": [{"title": "x", "subtitle": "y"}]}])
+        _, proposal = dice.compose(grouped)
+        comps = {c["id"]: c for c in proposal["components"]}
+        self.assertEqual(comps["list-charging-1"]["children"],
+                         ["row-charging-1-1", "row-charging-1-2", "row-charging-1-3"])
+        self.assertEqual(comps["list-charging-2"]["children"], ["row-charging-2-1"])
+        self.assertNotIn("list-coffee-1", comps)
+        self.assertNotIn("row-charging-1-4", comps)
+        self.assertNotIn("action", comps["list-charging-1"])
+        self.assertIn("list-charging-1", comps["root"]["children"])
+        self.assertNotIn("row-charging-1-1", comps["root"]["children"])
+        self.assertNotIn("chapter", proposal)
+        big = dict(grouped, groups=[{"kind": "info", "title": "G" * 500, "rows": [
+            {"title": "T" * 500, "subtitle": "S" * 500}] * 3}] * 2,
+            tiles=[{"kind": "info", "title": "T" * 500, "subtitle": "S" * 500, "action": ""}] * 6)
+        _, clipped = dice.compose(big)
+        self.assertLessEqual(len(contract.compact(clipped)), dice.MAX_PROPOSAL_BYTES)
+        ids = {c["id"] for c in clipped["components"]}
+        for c in clipped["components"]:
+            for child in c.get("children", []):
+                self.assertIn(child, ids)
+
+    def test_only_recorded_beats_name_a_chapter(self):
+        _, proposal = dice.compose(LIVE, "charge")
+        self.assertEqual((proposal["chapter"], proposal["surfaceId"]), ("charge", "dice-errand"))
+        with self.assertRaises(dice.DiceError):
+            dice.compose(LIVE, "checkout")
+        with self.assertRaises(dice.DiceError):
+            dice.compose(dict(LIVE, chapter="route"))
+        self.assertNotIn("chapter", dice.ANSWER_SCHEMA["properties"])
+        data = copy.deepcopy(DATA)
+        data["beats"][0]["answer"]["chapter"] = "route"
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        gw = core.Gateway(core.load_config(), {}, pathlib.Path(tmp.name), True,
+                          complete=Vendor(), which=lambda command: None)
+        self.addCleanup(gw.close)
+        voice = dice.Dice(gw, data)
+        self.addCleanup(voice.close)
+        status, body = voice.handle(request(DINNER["utterance"]))
+        self.assertEqual((status, body["source"], body["proposal"]["chapter"]), (200, "beat", "route"))
+
 
 class TurnTest(DiceCase):
     def test_recorded_beats_answer_without_a_model_even_with_stt_drift(self):

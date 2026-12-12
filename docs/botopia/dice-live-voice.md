@@ -16,18 +16,22 @@ mic ─▶ scripts/dice-voice.py ─▶ POST /v1/dice ─▶ beat │ cache │ 
 
 ## What the gateway guarantees
 
-- The model fills a small answer schema (`hero`, `next`, `tiles`, `checklist`, `buttons`,
-  `speech`). The gateway writes every id and the `drive` proposal itself, so the model cannot
+- The model fills a small answer schema (`hero`, `next`, `tiles`, `groups`, `checklist`,
+  `buttons`, `speech`). The gateway writes every id and the `drive` proposal itself, so the model cannot
   choose ids, component types, styling, image URLs or wire fields.
 - The ids are artwork keys: `route-hero` (direct-child `Text`, the only line shown while
-  driving), `route-next` (parked-only detail), `tile-<kind>-<n>` (`Card`), `check-<n>` (`CheckBox`) and `action-<n>` (`Button`).
+  driving), `route-next` (parked-only detail), `tile-<kind>-<n>` (`Card`), `list-<kind>-<g>` (read-only `List`, up to 2) with
+  `row-<kind>-<g>-<n>` (`Row`, up to 3 each), `check-<n>` (`CheckBox`) and `action-<n>` (`Button`).
   The kinds are route, dinner, coffee, store, parking, walk, checklist, charging, weather and info.
 - Actions are limited to `navigate`, `open` and `select`, all Navigation-class in a2uid. An
   unknown action name would classify as Destructive. Host B keeps model-generated actions
   read-only, and every tap still needs a fresh invoke.
 - Strings are clipped and the word "errand" is rewritten. The hero subtitle always says
   "preview" because the trip, ETA and garage are bundled sample data, not live traffic. If the
-  proposal goes over 4 KiB, trailing tiles are dropped and the hero stays.
+  proposal goes over 4 KiB, trailing blocks (a whole list with its rows) are dropped and the hero stays.
+- Only a recorded beat may set `answer.chapter` (`route`, `arrival` or `charge`). It is passed
+  as `chapter` inside the `drive` proposal, Host B expands it into its own chapter tree before
+  admission, and the live model schema has no such field.
 - A timeout, a refusal or no configured key returns `speech` without a `proposal`. The car
   says the line and keeps its current screen.
 
