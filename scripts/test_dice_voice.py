@@ -41,7 +41,8 @@ class DriverTest(unittest.TestCase):
         args = voice.main.__globals__["argparse"].Namespace(
             host="127.0.0.1", port=self.httpd.server_address[1], token="tok",
             cacert=pathlib.Path(__file__), serial="emulator-5554", mode="auto", restrictions=0,
-            dry_run=False, no_audio=True, json=False, max_seconds=1, pause=0.7)
+            dry_run=False, no_audio=True, json=False, max_seconds=1, pause=0.7,
+            bridge_after=0.05)
         plain = lambda host, port, context, timeout: voice.http.client.HTTPConnection(
             host, port, timeout=timeout)
         with mock.patch.object(voice.ssl, "create_default_context",
@@ -74,6 +75,26 @@ class DriverTest(unittest.TestCase):
         command = run.call_args.args[0]
         self.assertNotIn(voice.EXTRA + "PROPOSAL", command)
         self.assertEqual(session.history, [])
+
+    def test_slow_answer_gets_a_holding_line_first_and_beats_do_not(self):
+        session = self.session()
+        slow = session.gateway.turn
+
+        def late(*args):
+            voice.time.sleep(0.2)
+            return slow(*args)
+
+        with mock.patch.object(voice.subprocess, "run") as run, \
+                mock.patch.object(session.gateway, "turn", side_effect=late):
+            reply = session.beat("plan")
+        first, second = (c.args[0] for c in run.call_args_list)
+        speech = lambda cmd: base64.b64decode(cmd[cmd.index(voice.EXTRA + "SPEECH") + 1]).decode()
+        self.assertEqual(speech(first), voice.BRIDGES[0])
+        self.assertNotIn(voice.EXTRA + "PROPOSAL", first)
+        self.assertEqual(speech(second), reply["speech"])
+        with mock.patch.object(voice.subprocess, "run") as run:
+            session.beat("park")
+        self.assertEqual(run.call_count, 1)
 
     def test_listen_transcribes_the_selected_device_and_delivers_the_cached_beat(self):
         session = self.session()

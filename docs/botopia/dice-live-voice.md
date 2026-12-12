@@ -6,7 +6,7 @@ prompt, such as one from the audience, goes live through the same catalog and th
 The tile catalog and Host B rendering are specified in [dice-tile-catalog.md](dice-tile-catalog.md).
 
 ```
-mic ─▶ scripts/dice-voice.py ─▶ POST /v1/dice ─▶ beat │ cache │ live race (realtime profile)
+mic ─▶ scripts/dice-voice.py ─▶ POST /v1/dice ─▶ beat │ cache │ live (Muse contributor)
           (STT on the host)        (gateway)            └─▶ {speech, proposal}  ≤ 4 KiB
                 │
                 └─ adb broadcast DICE_TURN ─▶ A2uiCarUiActivity.onDiceVoiceTurn
@@ -36,8 +36,12 @@ mic ─▶ scripts/dice-voice.py ─▶ POST /v1/dice ─▶ beat │ cache │ 
 | Path | Measured | How |
 | --- | --- | --- |
 | Recorded beat | 1 ms gateway, 1 ms round trip on a warm connection | Fuzzy match (≥ 0.82 after normalizing), so STT drift still hits. Beats are composed once at startup. The request goes out while the driver's clip is still playing. |
-| Repeat prompt | Disk cache under `build/a2ui-gateway-cache/dice/` | The key is the exact prompt plus context. |
-| New prompt | Not measured here (no provider key on this VM) | Realtime profile of every keyed provider raced, first valid answer wins, `maxTokens` ≤ 1200, a compact schema, a 6 s deadline (`--dice-deadline-ms`). |
+| Repeat prompt | Disk cache under `build/a2ui-gateway-cache/dice/` | The key is the exact prompt, its context and the provider:model that answered. |
+| New prompt | Not measured yet (waiting on `META_API_KEY`) | `"live"` in `dice-voice.json`: Muse `muse-spark-1.3-contributor` at minimal effort, `maxTokens` ≤ 1200, a compact schema, a 10 s deadline (`--dice-deadline-ms`). If no answer arrives within 0.4 s (`--bridge-after`), the car says a holding line ("One moment, I'm putting that together.") and keeps its screen until the answer is admitted. |
+
+To switch models, set the other provider's key and start the gateway with
+`--dice-providers gemini` (or `claude`, `chatgpt`, `grok`). That races that provider's
+realtime model from `providers.json`; several names race and the first valid answer wins.
 
 The gateway now disables Nagle, which removed a 40 ms delayed-ACK stall from every kept-alive
 response, including `/v1`. The driver opens its TLS connection before the first turn.
