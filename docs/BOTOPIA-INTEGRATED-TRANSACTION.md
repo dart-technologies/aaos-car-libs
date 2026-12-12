@@ -1,5 +1,7 @@
 # BOTOPIA first integrated transaction (dart-aaos-m2)
 
+Historical Winter Commute regression. The active submission is the [DICE release candidate](botopia/DICE-RELEASE-CANDIDATE.md).
+
 Friday 8 PM checkpoint: AAOS Host B on the `dart-aaos-m2` emulator completing live `drive → admit`
 and `invoke` transactions against the real `a2ui-qnx` policy daemon (`a2uid-linux`) with
 `--admit-bind-state` and the separate operator-side `safety_signal_sim.py` (`--aaos-uxr`).
