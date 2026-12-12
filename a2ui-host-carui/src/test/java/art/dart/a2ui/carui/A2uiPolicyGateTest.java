@@ -641,13 +641,18 @@ public class A2uiPolicyGateTest {
                 occupied = Math.max(occupied, extent + parent.getPaddingTop()
                         + parent.getPaddingBottom());
             }
-            assertWithMessage("height of %s in %s", child instanceof TextView text
-                    ? text.getText() : child.getClass().getSimpleName(), parent.getHeight())
+            assertWithMessage("height of %s in %s; remaining before child: %s; visibility: %s",
+                    child instanceof TextView text ? text.getText() : child.getClass().getSimpleName(),
+                    parent.getHeight(), parent.getMeasuredHeight() - occupied + extent,
+                    child.getVisibility())
                     .that(child.getMeasuredHeight()).isGreaterThan(0);
             assertWithMessage("top of %s in %s", child instanceof TextView text
                     ? text.getText() : child.getClass().getSimpleName(), parent.getHeight())
                     .that(child.getTop()).isAtLeast(0);
-            assertThat(child.getBottom()).isAtMost(parent.getHeight());
+            assertWithMessage("bottom of %s (child %s in %s-child %s)",
+                    child instanceof TextView text ? text.getText() : child.getClass().getSimpleName(),
+                    i, parent.getChildCount(), parent.getClass().getSimpleName())
+                    .that(child.getBottom()).isAtMost(parent.getHeight());
             if (child instanceof LinearLayout layout) assertChildrenFit(layout);
         }
         assertThat(occupied).isAtMost(parent.getMeasuredHeight());
@@ -760,7 +765,17 @@ public class A2uiPolicyGateTest {
                 int height = View.MeasureSpec.makeMeasureSpec(372, View.MeasureSpec.EXACTLY);
                 dashboard.measure(width, height);
                 dashboard.layout(0, 0, 1024, 372);
+                System.out.printf("%s dashboard viewport=%dx%d, remaining after hero=%d%n",
+                        chapter, dashboard.getMeasuredWidth(), dashboard.getMeasuredHeight(),
+                        dashboard.getMeasuredHeight() - dashboard.getChildAt(0).getBottom());
                 assertChildrenFit(dashboard);
+                if (chapter == DiceChapter.ARRIVAL) {
+                    TextView checkout = dashboard.findViewWithTag(DiceChapter.CHECKOUT);
+                    assertThat(checkout.getText().toString())
+                            .isEqualTo("Reserve & checkout · $229.99");
+                    assertThat(checkout.getVisibility()).isEqualTo(View.VISIBLE);
+                    assertThat(checkout.getMeasuredHeight()).isGreaterThan(0);
+                }
                 assertThat(dashboard.canScrollVertically(1)).isFalse();
                 mask.set(511);
                 drive(mActivity, 511);

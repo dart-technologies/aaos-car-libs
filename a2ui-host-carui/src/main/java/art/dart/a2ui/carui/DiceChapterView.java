@@ -174,9 +174,13 @@ final class DiceChapterView {
         mContent.addView(body, params);
         LinearLayout left = panel();
         LinearLayout right = panel();
-        body.addView(left, new LinearLayout.LayoutParams(0, -1, 1.1f));
-        LinearLayout.LayoutParams other = new LinearLayout.LayoutParams(0, -1, 1);
+        boolean wideChapter = chapter != null
+                && mContent.getResources().getConfiguration().screenWidthDp >= 1200;
+        body.addView(left, new LinearLayout.LayoutParams(0, -1, wideChapter ? 1.5f : 1.1f));
+        LinearLayout.LayoutParams other = new LinearLayout.LayoutParams(
+                0, chapter == null ? -1 : -2, 1);
         other.leftMargin = dp(8);
+        other.gravity = Gravity.CENTER_VERTICAL;
         body.addView(right, other);
         if (chapter == null) {
             live(root, left, right);
@@ -194,14 +198,11 @@ final class DiceChapterView {
             boolean readOnly) {
         A2uiComponent map = node(root, "map-route", ComponentType.IMAGE);
         if (map != null) {
+            FrameLayout artwork = addMediaStage(left);
             ImageView graphic = image(R.drawable.dice_route_map);
-            graphic.setBackground(cardBackground(0xff113d56, 0, 10));
-            graphic.setClipToOutline(true);
             graphic.setContentDescription(map.getTitle());
-            left.addView(graphic, new LinearLayout.LayoutParams(-1, 0, 1));
-            addText(left, "HUDSON YARDS  /  LONG ISLAND CITY  /  QUEENS CENTER", 14, true)
-                    .setTextColor(MINT);
-            addText(left, map.getSubtitle(), 14, false);
+            artwork.addView(graphic, new FrameLayout.LayoutParams(-1, -1));
+            addText(mediaCaption(artwork), map.getSubtitle(), 14, false);
         }
         LinearLayout comparison = new LinearLayout(mContent.getContext());
         comparison.setOrientation(LinearLayout.VERTICAL);
@@ -232,7 +233,7 @@ final class DiceChapterView {
                 });
             }
         }
-        right.addView(comparison, new LinearLayout.LayoutParams(-1, 0, 1));
+        right.addView(comparison, new LinearLayout.LayoutParams(-1, -2));
         compare(comparison, routes, mStops);
         if (node(root, "divider-route", ComponentType.DIVIDER) != null) {
             View line = new View(mContent.getContext());
@@ -270,15 +271,15 @@ final class DiceChapterView {
             LinearLayout gallery = new LinearLayout(mContent.getContext());
             gallery.setOrientation(LinearLayout.VERTICAL);
             left.addView(gallery, new LinearLayout.LayoutParams(-1, 0, 1));
-            FrameLayout artwork = stage();
-            gallery.addView(artwork, new LinearLayout.LayoutParams(-1, 0, 1));
+            FrameLayout artwork = addMediaStage(gallery);
             ImageView foreground = image(0);
             foreground.setScaleType(ImageView.ScaleType.CENTER_CROP);
             artwork.addView(foreground, new FrameLayout.LayoutParams(-1, -1));
-            TextView title = addText(gallery, "", 20, true);
-            TextView caption = addText(gallery, "", 14, false);
+            LinearLayout captionPanel = mediaCaption(artwork);
+            TextView title = addText(captionPanel, "", 20, true);
+            TextView caption = addText(captionPanel, "", 14, false);
             TextView credit = text("", 14, false);
-            TextView counter = addText(gallery, "", 14, false);
+            TextView counter = addText(captionPanel, "", 14, false);
             counter.setTextColor(LILAC);
             mSlideshow = new ArtworkSlideshow(gallery, image(0), foreground, title, caption,
                     credit, counter, () -> true, true);
@@ -326,10 +327,7 @@ final class DiceChapterView {
             }
         }
         A2uiComponent checkout = node(root, DiceChapter.CHECKOUT, ComponentType.BUTTON);
-        if (checkout != null) {
-            contextCard(right, "Preview reservation", checkout.getSubtitle(), LILAC, 0xff2c314e);
-            action(right, checkout, binder, LILAC);
-        }
+        if (checkout != null) action(right, checkout, binder, LILAC);
     }
 
     private void time(LinearLayout parent, A2uiComponent field, int slot, boolean readOnly) {
@@ -411,8 +409,7 @@ final class DiceChapterView {
             boolean readOnly, A2uiActionBinder binder) {
         A2uiComponent video = node(root, "video-coffee", ComponentType.VIDEO);
         if (video != null) {
-            FrameLayout stage = stage();
-            left.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
+            FrameLayout stage = addMediaStage(left);
             ImageView poster = image(R.drawable.dice_coffee_poster);
             poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
             stage.addView(poster, new FrameLayout.LayoutParams(-1, -1));
@@ -428,10 +425,8 @@ final class DiceChapterView {
             play.setEnabled(!readOnly && decision == A2uiActionPolicy.Decision.ALLOW);
             play.setOnClickListener(view -> binder.onInvoke(video));
             overlay.addView(play, new FrameLayout.LayoutParams(-2, dp(44), Gravity.CENTER));
-            TextView title = text(video.getTitle(), 22, true);
-            title.setPadding(dp(12), dp(7), dp(12), dp(7));
-            title.setBackgroundColor(0xc0122030);
-            overlay.addView(title, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+            LinearLayout caption = mediaCaption(overlay);
+            summary(caption, video.getTitle(), video.getSubtitle(), 20);
             Button stop = button("Stop video");
             mVideoStop = stop;
             styleButton(stop, GOLD, true);
@@ -441,7 +436,6 @@ final class DiceChapterView {
                     -2, dp(40), Gravity.BOTTOM | Gravity.END);
             stopParams.setMargins(dp(8), dp(8), dp(8), dp(8));
             stage.addView(stop, stopParams);
-            detail(left, video.getSubtitle(), GOLD);
         }
         A2uiComponent audio = node(root, "audio-coffee", ComponentType.AUDIO_PLAYER);
         if (audio != null) action(left, audio, binder, null);
@@ -449,7 +443,7 @@ final class DiceChapterView {
         if (chargers != null) {
             LinearLayout nearby = new LinearLayout(mContent.getContext());
             nearby.setOrientation(LinearLayout.VERTICAL);
-            right.addView(nearby, new LinearLayout.LayoutParams(-1, 0, 1));
+            right.addView(nearby, new LinearLayout.LayoutParams(-1, -2));
             addText(nearby, chargers.getTitle(), 19, true);
             for (A2uiComponent row : chargers.getChildren()) {
                 if (row.getType() == ComponentType.ROW) {
@@ -597,28 +591,19 @@ final class DiceChapterView {
         tag.setBackground(cardBackground(0xff294357, 0, 8));
     }
 
-    private TextView detail(LinearLayout parent, String copy, int accent) {
-        TextView text = text(copy, 14, true);
-        text.setTextColor(accent);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(5);
-        params.bottomMargin = dp(2);
-        parent.addView(text, params);
-        return text;
-    }
-
     private void contextCard(LinearLayout parent, String title, String subtitle, int accent,
             int fill) {
         LinearLayout context = new LinearLayout(mContent.getContext());
         context.setOrientation(LinearLayout.VERTICAL);
-        context.setGravity(Gravity.CENTER_VERTICAL);
-        context.setPadding(dp(10), 0, dp(10), 0);
+        context.setPadding(dp(10), dp(3), dp(10), dp(3));
         context.setBackground(cardBackground(fill, 0, 10));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(36), 1);
-        params.topMargin = dp(6);
-        params.bottomMargin = dp(5);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(4);
+        params.bottomMargin = dp(2);
         parent.addView(context, params);
-        addText(context, title, 15, true).setTextColor(accent);
+        if (mContent.getResources().getConfiguration().screenHeightDp > 600) {
+            addText(context, title, 15, true).setTextColor(accent);
+        }
         addText(context, subtitle, 14, false);
     }
 
@@ -630,7 +615,9 @@ final class DiceChapterView {
         A2uiActionPolicy.Decision decision = binder.decisionFor(component);
         button.setEnabled(decision != null && decision != A2uiActionPolicy.Decision.REFUSE);
         button.setOnClickListener(view -> binder.onInvoke(component));
-        parent.addView(button, new LinearLayout.LayoutParams(-1, dp(40)));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(40));
+        params.topMargin = dp(5);
+        parent.addView(button, params);
     }
 
     private void addSlide(List<ArtworkSlideshow.Slide> slides, A2uiComponent root, String id,
@@ -712,11 +699,21 @@ final class DiceChapterView {
         button.setPadding(dp(8), 0, dp(8), 0);
     }
 
-    private FrameLayout stage() {
+    private FrameLayout addMediaStage(LinearLayout parent) {
         FrameLayout stage = new FrameLayout(mContent.getContext());
         stage.setBackground(cardBackground(0xff101e30, 0, 10));
         stage.setClipToOutline(true);
+        parent.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
         return stage;
+    }
+
+    private LinearLayout mediaCaption(FrameLayout stage) {
+        LinearLayout caption = new LinearLayout(mContent.getContext());
+        caption.setOrientation(LinearLayout.VERTICAL);
+        caption.setPadding(dp(12), dp(6), dp(12), dp(6));
+        caption.setBackgroundColor(0xe0122030);
+        stage.addView(caption, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        return caption;
     }
 
     private ImageView image(int art) {

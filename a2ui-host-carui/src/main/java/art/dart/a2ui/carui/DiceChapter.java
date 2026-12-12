@@ -116,12 +116,11 @@ enum DiceChapter {
                 nodes.put(node("appointment-name", "TextField", "Name", null));
                 nodes.put(node("appointment-trade-in", "CheckBox", "Bring a trade-in", null));
                 JSONObject checkout = node(CHECKOUT, "Button",
-                        reserved ? "Reservation confirmed" : "Reserve & checkout",
-                        "A11+ from $229.99 · Preview, no payment");
+                        reserved ? "Reservation confirmed" : "Reserve & checkout · $229.99", null);
                 if (local && !reserved) checkout.put("action", "checkout");
                 add(nodes, children, checkout);
                 add(nodes, children, node(CONFIRMATION, "Modal", "Confirm preview reservation?",
-                        "No payment or real booking will be made."));
+                        "Preview · no payment or real booking."));
                 break;
             case CHARGE:
                 JSONObject video = node("video-coffee", "Video", "Big Buck Bunny",
