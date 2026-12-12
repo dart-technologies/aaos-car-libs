@@ -174,13 +174,27 @@ public class A2uiSurfaceTest {
 
     @Test
     public void aNonListChildrenPropertyIsMalformed() {
-        for (Object children : Arrays.asList("leaf", null)) {
+        for (Object children : Arrays.asList("leaf", 42, props("id", "leaf"))) {
             A2uiSurface s = surface();
             s.putComponent("root", props("id", "root", "component", "Row", "children", children));
             A2uiProtocolException e = assertThrows(A2uiProtocolException.class,
                     () -> s.project("root"));
             assertThat(e.getCategory()).isEqualTo(A2uiProtocolException.Category.MALFORMED);
         }
+    }
+
+    @Test
+    public void nullChildrenPropertyRemovesExistingChildren() {
+        A2uiSurface s = surface();
+        s.putComponent("root", props("id", "root", "component", "Row",
+                "children", Collections.singletonList("leaf")));
+        s.putComponent("leaf", props("id", "leaf", "component", "Text"));
+        assertThat(s.project("root").getChildren()).hasSize(1);
+
+        s.putComponent("root", props("children", null));
+
+        assertThat(s.getComponents().get("root")).doesNotContainKey("children");
+        assertThat(s.project("root").getChildren()).isEmpty();
     }
 
     @Test
@@ -314,6 +328,25 @@ public class A2uiSurfaceTest {
 
         assertThat(s.project("buy").getAction()).isEqualTo("purchase");
         assertThat(s.project("buy").hasChildren()).isFalse();
+    }
+
+    @Test
+    public void putComponentPreservesOmittedPropertiesAndRemovesExplicitNulls() {
+        A2uiSurface s = surface();
+        s.putComponent("t", props("id", "t", "component", "Text",
+                "title", "Keep me", "subtitle", "Remove me"));
+        s.putComponent("t", props("subtitle", null));
+
+        assertThat(s.getComponents().get("t")).containsExactly(
+                "id", "t", "component", "Text", "title", "Keep me");
+    }
+
+    @Test
+    public void putComponentOmitsExplicitNullsOnInsert() {
+        A2uiSurface s = surface();
+        s.putComponent("t", props("id", "t", "component", "Text", "subtitle", null));
+
+        assertThat(s.getComponents().get("t")).containsExactly("id", "t", "component", "Text");
     }
 
     @Test

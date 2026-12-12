@@ -34,6 +34,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The protocol layer. Cases that mirror upstream name their fixture from
@@ -61,6 +63,28 @@ public class A2uiMessageProcessorTest {
 
     // Surface lifecycle. Upstream: test_create_surface_basic, test_create_surface_duplicate_error,
     // test_delete_surface, test_update_data_model_unknown_surface_error.
+
+    @Test
+    public void processorRejectsAccessFromAnotherThread() throws Exception {
+        A2uiMessageProcessor p = processor();
+        A2uiMessage message = A2uiMessage.createSurface(V, "s1", "automotive");
+        FutureTask<Void> access = new FutureTask<>(() -> {
+            assertThrows(IllegalStateException.class, () -> p.process(message));
+            assertThrows(IllegalStateException.class, () -> p.processAll(Collections.emptyList()));
+            assertThrows(IllegalStateException.class, p::getSurfaces);
+            assertThrows(IllegalStateException.class, () -> p.getSurface("s1"));
+            assertThrows(IllegalStateException.class, p::reset);
+            return null;
+        });
+        new Thread(access).start();
+        access.get(5, TimeUnit.SECONDS);
+
+        assertThat(p.getSurfaces()).isEmpty();
+        p.process(message);
+        assertThat(p.getSurface("s1")).isNotNull();
+        p.reset();
+        assertThat(p.getSurfaces()).isEmpty();
+    }
 
     @Test
     public void createSurface_makesItAddressable() {
@@ -208,6 +232,32 @@ public class A2uiMessageProcessorTest {
         Map<String, Object> merged = p.getSurface("s1").getComponents().get("t");
         assertThat(merged.get("title")).isEqualTo("two");
         assertThat(merged.get("subtitle")).isEqualTo("keep me");
+    }
+
+    @Test
+    public void updateComponents_explicitNullRemovesOptionalProperties() {
+        A2uiMessageProcessor p = processor();
+        p.process(A2uiMessage.createSurface(V, "s1", "automotive"));
+        Map<String, Object> button = actionable("button", "play");
+        button.put("title", "Play");
+        button.put("subtitle", "Remove me");
+        p.process(A2uiMessage.updateComponents(V, "s1", Collections.singletonList(button)));
+        p.setRestrictionReader(new MutableReader());
+        assertThat(p.dispatchAction("s1", "button", "play", null))
+                .isEqualTo(A2uiActionPolicy.Decision.ALLOW);
+
+        Map<String, Object> update = A2uiMessage.component("button", "Button");
+        update.put("action", null);
+        update.put("subtitle", null);
+        p.process(A2uiMessage.updateComponents(V, "s1", Collections.singletonList(update)));
+
+        Map<String, Object> merged = p.getSurface("s1").getComponents().get("button");
+        assertThat(merged).doesNotContainKey("action");
+        assertThat(merged).doesNotContainKey("subtitle");
+        assertThat(merged).containsEntry("title", "Play");
+        assertThat(assertThrows(A2uiProtocolException.class,
+                () -> p.dispatchAction("s1", "button", "play", null)).getCategory())
+                .isEqualTo(A2uiProtocolException.Category.INTEGRITY);
     }
 
     // Projection: the seam between protocol state and what a host draws.
