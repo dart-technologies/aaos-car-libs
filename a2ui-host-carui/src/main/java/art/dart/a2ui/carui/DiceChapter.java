@@ -70,12 +70,13 @@ enum DiceChapter {
         switch (this) {
             case ROUTE:
                 add(nodes, children, node("map-route", "Image", "Hudson Yards to Queens Center",
-                        "Route illustration · not navigation"));
+                        "Illustrative route · not navigation"));
                 add(nodes, children, node("tabs-route", "Tabs", null, null)
                         .put("children", ids("tab-route", "tab-stops")));
                 nodes.put(node("tab-route", "Text", "Route", null));
                 nodes.put(node("tab-stops", "Text", "Stops", null));
-                add(nodes, children, node("list-route", "List", "Compare routes", null)
+                add(nodes, children, node("list-route", "List", "Compare routes",
+                        "Preview · Arrive 6:22 PM direct / 6:30 PM via dinner")
                         .put("children", ids("row-route-1", "row-route-2")));
                 nodes.put(node("row-route-1", "Row", "Direct · 35 min", "Queens Center"));
                 nodes.put(node("row-route-2", "Row", "Dinner stop · +8 min", "Court Square Diner"));
@@ -84,9 +85,11 @@ enum DiceChapter {
                 break;
             case ARRIVAL:
                 add(nodes, children, node("slides-samsung", "Image", "Samsung Experience Store",
-                        "Try the A11+ tablet"));
-                add(nodes, children, node("slides-target", "Image", "Target", "Level 2 skybridge"));
-                add(nodes, children, node("slides-food-court", "Image", "Food court", "Dining break"));
+                        "Preview · A11+ hands-on demo"));
+                add(nodes, children, node("slides-target", "Image", "Target",
+                        "Preview · Level 2 skybridge"));
+                add(nodes, children, node("slides-food-court", "Image", "Food court",
+                        "Preview · Dining on the lower level"));
                 add(nodes, children, node("tile-store-1", "Card", "Samsung Experience Store",
                         reserved ? "Preview reservation confirmed" : "A11+ tablet appointment")
                         .put("children", ids("appointment-slot", "appointment-option",
@@ -97,15 +100,15 @@ enum DiceChapter {
                 nodes.put(node("appointment-trade-in", "CheckBox", "Bring a trade-in", null));
                 JSONObject checkout = node(CHECKOUT, "Button",
                         reserved ? "Reservation confirmed" : "Reserve & checkout",
-                        "Preview only · no payment or real booking");
+                        "A11+ from $229.99 · Preview, no payment");
                 if (local && !reserved) checkout.put("action", "checkout");
                 add(nodes, children, checkout);
                 add(nodes, children, node(CONFIRMATION, "Modal", "Confirm preview reservation?",
                         "No payment or real booking will be made."));
                 break;
             case CHARGE:
-                JSONObject video = node("video-coffee", "Video", "Parked entertainment",
-                        "Big Buck Bunny · bundled clip");
+                JSONObject video = node("video-coffee", "Video", "Big Buck Bunny",
+                        "Parked entertainment · Offline preview");
                 JSONObject audio = node("audio-coffee", "AudioPlayer", "Coffee break audio", null);
                 if (local) {
                     video.put("action", "play");
@@ -113,10 +116,13 @@ enum DiceChapter {
                 }
                 add(nodes, children, video);
                 add(nodes, children, audio);
-                add(nodes, children, node("list-chargers", "List", "Nearby chargers", null)
+                add(nodes, children, node("list-chargers", "List", "Nearby chargers",
+                        "Preview · Pricing and availability are illustrative")
                         .put("children", ids("row-charger-1", "row-charger-2")));
-                nodes.put(node("row-charger-1", "Row", "Queens Center · 0.4 mi", "25 min to 80%"));
-                nodes.put(node("row-charger-2", "Row", "Queens Boulevard · 1.2 mi", "Preview alternative"));
+                nodes.put(node("row-charger-1", "Row", "Queens Center · 0.4 mi",
+                        "150 kW · 3 free · $0.42/kWh"));
+                nodes.put(node("row-charger-2", "Row", "Queens Boulevard · 1.2 mi",
+                        "75 kW · 2 free · $0.36/kWh"));
                 add(nodes, children, node("slider-charge", "Slider", "Target charge", null));
                 break;
         }

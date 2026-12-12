@@ -1,7 +1,5 @@
 package art.dart.a2ui.carui;
 
-import android.app.AlertDialog;
-import android.app.TimePickerDialog;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -28,25 +26,27 @@ import art.dart.a2ui.model.ComponentType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntConsumer;
 
 final class DiceChapterView {
     private static final int INK = 0xffebf6fb;
     private static final int MUTED = 0xffbdd5e3;
-    private static final int ACCENT = 0xff8ee8d4;
-    private static final String[] OPTIONS = {"A11+ · Wi-Fi", "A11+ · cellular"};
+    private static final int MINT = 0xff86ebd5;
+    private static final int LILAC = 0xffd6baff;
+    private static final int GOLD = 0xffffd18a;
+    private static final int SURFACE = 0xff142537;
 
     private final LinearLayout mContent;
     @Nullable private ArtworkSlideshow mSlideshow;
-    @Nullable private AlertDialog mPicker;
     @Nullable private VideoView mVideo;
-    @Nullable private Button mVideoPlay;
+    @Nullable private View mVideoOverlay;
     @Nullable private DemoMediaController mPlaying;
     private boolean mStops;
     private int mDetour = 10;
     private int mCharge = 80;
-    private int mHour = 18;
-    private int mMinute = 30;
+    private int mSlot = 1;
     private int mOption;
+    private int mStorage;
     private boolean mTradeIn;
     private String mName = "";
     @Nullable private EditText mNameField;
@@ -73,16 +73,12 @@ final class DiceChapterView {
             mSlideshow.stop();
             mSlideshow = null;
         }
-        if (mPicker != null) {
-            mPicker.dismiss();
-            mPicker = null;
-        }
         if (mPlaying != null) {
             mPlaying.stop();
             mPlaying = null;
         }
         mVideo = null;
-        mVideoPlay = null;
+        mVideoOverlay = null;
     }
 
     void reset() {
@@ -90,9 +86,9 @@ final class DiceChapterView {
         mStops = false;
         mDetour = 10;
         mCharge = 80;
-        mHour = 18;
-        mMinute = 30;
+        mSlot = 1;
         mOption = 0;
+        mStorage = 0;
         mTradeIn = false;
         mName = "";
     }
@@ -111,7 +107,11 @@ final class DiceChapterView {
                 case ARRIVAL -> "◎";
                 case CHARGE -> "⚡";
             }, parked ? 25 : 38, true);
-            icon.setTextColor(ACCENT);
+            icon.setTextColor(switch (chapter) {
+                case ROUTE -> MINT;
+                case ARRIVAL -> LILAC;
+                case CHARGE -> GOLD;
+            });
             icon.setPadding(0, 0, dp(12), 0);
             icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             headline.addView(icon);
@@ -126,13 +126,13 @@ final class DiceChapterView {
 
         LinearLayout body = new LinearLayout(mContent.getContext());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, 0, 1);
-        params.topMargin = dp(6);
+        params.topMargin = dp(8);
         mContent.addView(body, params);
         LinearLayout left = panel();
         LinearLayout right = panel();
         body.addView(left, new LinearLayout.LayoutParams(0, -1, 1.1f));
         LinearLayout.LayoutParams other = new LinearLayout.LayoutParams(0, -1, 1);
-        other.leftMargin = dp(6);
+        other.leftMargin = dp(8);
         body.addView(right, other);
         if (chapter == null) {
             live(root, left, right);
@@ -153,13 +153,15 @@ final class DiceChapterView {
             ImageView graphic = image(R.drawable.dice_route_map);
             graphic.setContentDescription(map.getTitle());
             left.addView(graphic, new LinearLayout.LayoutParams(-1, 0, 1));
-            addText(left, "Hudson Yards   →   Court Square Diner   →   Queens Center", 14, true);
+            addText(left, "HUDSON YARDS  /  LONG ISLAND CITY  /  QUEENS CENTER", 14, true)
+                    .setTextColor(MINT);
             addText(left, map.getSubtitle(), 14, false);
         }
         LinearLayout comparison = new LinearLayout(mContent.getContext());
         comparison.setOrientation(LinearLayout.VERTICAL);
         A2uiComponent tabs = node(root, "tabs-route", ComponentType.TABS);
         A2uiComponent routes = node(root, "list-route", ComponentType.LIST);
+        if (routes != null) addText(right, routes.getTitle(), 19, true);
         if (tabs != null) {
             LinearLayout tabBar = new LinearLayout(mContent.getContext());
             right.addView(tabBar);
@@ -167,8 +169,7 @@ final class DiceChapterView {
                 boolean stops = "tab-stops".equals(tab.getId());
                 if (tab.getType() != ComponentType.TEXT
                         || (!stops && !"tab-route".equals(tab.getId()))) continue;
-                Button button = button(tab.getTitle());
-                tabBar.addView(button, new LinearLayout.LayoutParams(0, dp(40), 1));
+                Button button = chip(tabBar, tab.getTitle(), MINT);
                 button.setSelected(stops == mStops);
                 button.setEnabled(!readOnly);
                 button.setOnClickListener(view -> {
@@ -176,12 +177,12 @@ final class DiceChapterView {
                     for (int i = 0; i < tabBar.getChildCount(); i++) {
                         tabBar.getChildAt(i).setSelected(tabBar.getChildAt(i) == view);
                     }
-                    compare(comparison, routes);
+                    compare(comparison, routes, mStops);
                 });
             }
         }
         right.addView(comparison, new LinearLayout.LayoutParams(-1, 0, 1));
-        compare(comparison, routes);
+        compare(comparison, routes, mStops);
         if (node(root, "divider-route", ComponentType.DIVIDER) != null) {
             View line = new View(mContent.getContext());
             line.setBackgroundColor(0xff426477);
@@ -190,16 +191,16 @@ final class DiceChapterView {
         slider(right, node(root, "slider-detour", ComponentType.SLIDER), readOnly, false);
     }
 
-    private void compare(LinearLayout comparison, @Nullable A2uiComponent routes) {
+    private void compare(LinearLayout comparison, @Nullable A2uiComponent routes, boolean stops) {
         comparison.removeAllViews();
         if (routes == null) return;
-        addText(comparison, mStops ? "Stops on this trip" : routes.getTitle(), 19, true);
         for (A2uiComponent row : routes.getChildren()) {
             if (row.getType() != ComponentType.ROW) continue;
-            LinearLayout line = featureRow(comparison);
-            summary(line, mStops ? row.getSubtitle() : row.getTitle(),
-                    mStops ? row.getTitle() : row.getSubtitle(), 18);
+            boolean direct = "row-route-1".equals(row.getId());
+            featureRow(comparison, row, direct ? "↗" : "◆", direct ? "Fastest" : "Dinner",
+                    direct ? MINT : GOLD, stops);
         }
+        if (routes.getSubtitle() != null) detail(comparison, routes.getSubtitle(), MINT);
     }
 
     private void arrival(A2uiComponent root, LinearLayout left, LinearLayout right,
@@ -212,21 +213,23 @@ final class DiceChapterView {
             LinearLayout gallery = new LinearLayout(mContent.getContext());
             gallery.setOrientation(LinearLayout.VERTICAL);
             left.addView(gallery, new LinearLayout.LayoutParams(-1, 0, 1));
-            FrameLayout artwork = new FrameLayout(mContent.getContext());
+            FrameLayout artwork = stage();
             gallery.addView(artwork, new LinearLayout.LayoutParams(-1, 0, 1));
             ImageView foreground = image(0);
+            foreground.setScaleType(ImageView.ScaleType.CENTER_CROP);
             artwork.addView(foreground, new FrameLayout.LayoutParams(-1, -1));
-            TextView title = addText(gallery, "", 18, true);
+            TextView title = addText(gallery, "", 20, true);
             TextView caption = addText(gallery, "", 14, false);
             TextView credit = text("", 14, false);
             TextView counter = addText(gallery, "", 14, false);
+            counter.setTextColor(LILAC);
             mSlideshow = new ArtworkSlideshow(gallery, image(0), foreground, title, caption,
-                    credit, counter, () -> true);
+                    credit, counter, () -> true, true);
             mSlideshow.show(slides);
         }
         A2uiComponent card = node(root, "tile-store-1", ComponentType.CARD);
         if (card == null) return;
-        summary(right, card.getTitle(), card.getSubtitle(), 18);
+        summary(right, card.getTitle(), card.getSubtitle(), 22);
         for (A2uiComponent field : card.getChildren()) {
             switch (field.getType()) {
                 case DATE_TIME_INPUT -> {
@@ -247,46 +250,56 @@ final class DiceChapterView {
                     trade.setChecked(!readOnly && mTradeIn);
                     trade.setEnabled(!readOnly);
                     trade.setOnCheckedChangeListener((view, checked) -> mTradeIn = checked);
-                    right.addView(trade, new LinearLayout.LayoutParams(-1, 0, 1));
+                    trade.setButtonTintList(ColorStateList.valueOf(LILAC));
+                    right.addView(trade, new LinearLayout.LayoutParams(-1, dp(36)));
                 }
                 default -> { }
             }
         }
         A2uiComponent checkout = node(root, DiceChapter.CHECKOUT, ComponentType.BUTTON);
-        if (checkout != null) action(right, checkout, binder);
+        if (checkout != null) {
+            detail(right, checkout.getSubtitle(), LILAC);
+            action(right, checkout, binder, LILAC);
+        }
     }
 
     private void time(LinearLayout parent, A2uiComponent field, boolean readOnly) {
-        Button control = button(field.getTitle() + " · " + (readOnly ? field.getSubtitle() : slot()));
-        parent.addView(control, new LinearLayout.LayoutParams(-1, 0, 1));
-        control.setEnabled(!readOnly);
-        control.setOnClickListener(view -> {
-            mPicker = new TimePickerDialog(mContent.getContext(), (picker, hour, minute) -> {
-                mHour = hour;
-                mMinute = minute;
-                control.setText(field.getTitle() + " · " + slot());
-            }, mHour, mMinute, false);
-            mPicker.show();
-        });
-    }
-
-    private String slot() {
-        return String.format(java.util.Locale.US, "%d:%02d %s", (mHour + 11) % 12 + 1,
-                mMinute, mHour < 12 ? "AM" : "PM");
+        detail(parent, field.getTitle() + " · evening", LILAC);
+        choices(parent, field.getId(), mSlot, readOnly, value -> mSlot = value,
+                "6:00 PM", "6:30 PM", "7:00 PM");
     }
 
     private void choice(LinearLayout parent, A2uiComponent field, boolean readOnly) {
-        Button control = button(readOnly ? field.getSubtitle() : OPTIONS[mOption]);
-        parent.addView(control, new LinearLayout.LayoutParams(-1, 0, 1));
-        control.setEnabled(!readOnly);
-        control.setOnClickListener(view -> {
-            mPicker = new AlertDialog.Builder(mContent.getContext()).setTitle(field.getTitle())
-                    .setSingleChoiceItems(OPTIONS, mOption, (dialog, which) -> {
-                        mOption = which;
-                        control.setText(OPTIONS[which]);
-                        dialog.dismiss();
-                    }).show();
-        });
+        detail(parent, field.getTitle() + " · A11+", LILAC);
+        LinearLayout specs = new LinearLayout(mContent.getContext());
+        parent.addView(specs, new LinearLayout.LayoutParams(-1, -2));
+        choices(specs, field.getId(), mOption, readOnly, value -> mOption = value, "Wi-Fi", "5G");
+        choices(specs, field.getId() + "-storage", mStorage, readOnly,
+                value -> mStorage = value, "64 GB", "128 GB");
+    }
+
+    private void choices(LinearLayout parent, String id, int selected, boolean readOnly,
+            IntConsumer select, String... labels) {
+        LinearLayout row = new LinearLayout(mContent.getContext());
+        boolean inline = parent.getOrientation() == LinearLayout.HORIZONTAL;
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                inline ? 0 : -1, -2, inline ? 1 : 0);
+        if (inline && parent.getChildCount() > 0) params.leftMargin = dp(12);
+        params.topMargin = dp(3);
+        parent.addView(row, params);
+        for (int i = 0; i < labels.length; i++) {
+            int index = i;
+            Button option = chip(row, labels[i], LILAC);
+            option.setTag(id + ":" + i);
+            option.setSelected(i == selected);
+            option.setEnabled(!readOnly);
+            option.setOnClickListener(view -> {
+                select.accept(index);
+                for (int j = 0; j < row.getChildCount(); j++) {
+                    row.getChildAt(j).setSelected(j == index);
+                }
+            });
+        }
     }
 
     private void name(LinearLayout parent, A2uiComponent field, boolean readOnly) {
@@ -304,29 +317,42 @@ final class DiceChapterView {
             edit.setText(mName);
             mNameField = edit;
         }
-        parent.addView(edit, new LinearLayout.LayoutParams(-1, 0, 1));
+        edit.setPadding(dp(10), 0, dp(10), 0);
+        edit.setBackground(cardBackground(0xff0d1b2a, 0xff4c5772, 8));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(36));
+        params.topMargin = dp(5);
+        parent.addView(edit, params);
     }
 
     private void charge(A2uiComponent root, LinearLayout left, LinearLayout right,
             boolean readOnly, A2uiActionBinder binder) {
         A2uiComponent video = node(root, "video-coffee", ComponentType.VIDEO);
         if (video != null) {
-            FrameLayout stage = new FrameLayout(mContent.getContext());
+            FrameLayout stage = stage();
             left.addView(stage, new LinearLayout.LayoutParams(-1, 0, 1));
-            stage.addView(image(R.drawable.demo_media_poster), new FrameLayout.LayoutParams(-1, -1));
+            ImageView poster = image(R.drawable.dice_coffee_poster);
+            poster.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            stage.addView(poster, new FrameLayout.LayoutParams(-1, -1));
             mVideo = new VideoView(mContent.getContext());
             mVideo.setVisibility(View.INVISIBLE);
             stage.addView(mVideo, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+            FrameLayout overlay = new FrameLayout(mContent.getContext());
+            mVideoOverlay = overlay;
+            stage.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
             Button play = button("Play bundled clip");
-            mVideoPlay = play;
+            styleButton(play, GOLD, true);
             A2uiActionPolicy.Decision decision = binder.decisionFor(video);
             play.setEnabled(!readOnly && decision == A2uiActionPolicy.Decision.ALLOW);
             play.setOnClickListener(view -> binder.onInvoke(video));
-            stage.addView(play, new FrameLayout.LayoutParams(-2, dp(44), Gravity.CENTER));
-            addText(left, video.getSubtitle(), 14, false);
+            overlay.addView(play, new FrameLayout.LayoutParams(-2, dp(44), Gravity.CENTER));
+            TextView title = text(video.getTitle(), 22, true);
+            title.setPadding(dp(12), dp(7), dp(12), dp(7));
+            title.setBackgroundColor(0xc0122030);
+            overlay.addView(title, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+            detail(left, video.getSubtitle(), GOLD);
         }
         A2uiComponent audio = node(root, "audio-coffee", ComponentType.AUDIO_PLAYER);
-        if (audio != null) action(left, audio, binder);
+        if (audio != null) action(left, audio, binder, null);
         A2uiComponent chargers = node(root, "list-chargers", ComponentType.LIST);
         if (chargers != null) {
             LinearLayout nearby = new LinearLayout(mContent.getContext());
@@ -335,22 +361,25 @@ final class DiceChapterView {
             addText(nearby, chargers.getTitle(), 19, true);
             for (A2uiComponent row : chargers.getChildren()) {
                 if (row.getType() == ComponentType.ROW) {
-                    summary(featureRow(nearby), row.getTitle(), row.getSubtitle(), 18);
+                    boolean nearest = "row-charger-1".equals(row.getId());
+                    featureRow(nearby, row, "⚡", nearest ? "Nearest" : "Alternate",
+                            nearest ? GOLD : MINT, false);
                 }
             }
+            if (chargers.getSubtitle() != null) detail(nearby, chargers.getSubtitle(), GOLD);
         }
         slider(right, node(root, "slider-charge", ComponentType.SLIDER), readOnly, true);
     }
 
     void play(A2uiComponent component, DemoMediaController media) {
-        if (component.getType() == ComponentType.VIDEO && mVideo != null && mVideoPlay != null) {
+        if (component.getType() == ComponentType.VIDEO && mVideo != null && mVideoOverlay != null) {
             mVideo.setVisibility(View.VISIBLE);
-            mVideoPlay.setVisibility(View.GONE);
+            mVideoOverlay.setVisibility(View.GONE);
             media.playVideo(mVideo, R.raw.bbb_passenger);
         } else if (component.getType() == ComponentType.AUDIO_PLAYER) {
-            if (mVideo != null && mVideoPlay != null) {
+            if (mVideo != null && mVideoOverlay != null) {
                 mVideo.setVisibility(View.INVISIBLE);
-                mVideoPlay.setVisibility(View.VISIBLE);
+                mVideoOverlay.setVisibility(View.VISIBLE);
             }
             media.toggleAudio();
         } else {
@@ -422,18 +451,57 @@ final class DiceChapterView {
         }
     }
 
-    private LinearLayout featureRow(LinearLayout parent) {
-        LinearLayout row = panel();
+    private void featureRow(LinearLayout parent, A2uiComponent component, String glyph,
+            String badge, int accent, boolean subtitleFirst) {
+        LinearLayout row = new LinearLayout(mContent.getContext());
         row.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, 0, 1);
-        params.topMargin = dp(5);
-        params.bottomMargin = dp(3);
+        row.setPadding(dp(8), dp(6), dp(8), dp(6));
+        row.setBackground(cardBackground(0xff1c3349, 0xff354d65, 12));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(6);
         parent.addView(row, params);
-        return row;
+        TextView icon = text(glyph, 21, true);
+        icon.setTextColor(accent);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(cardBackground(0xff294357, 0, 10));
+        row.addView(icon, new LinearLayout.LayoutParams(dp(34), dp(34)));
+        LinearLayout copy = new LinearLayout(mContent.getContext());
+        copy.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams copyParams = new LinearLayout.LayoutParams(0, -2, 1);
+        copyParams.leftMargin = dp(8);
+        copyParams.rightMargin = dp(8);
+        row.addView(copy, copyParams);
+        String title = component.getTitle();
+        String subtitle = component.getSubtitle();
+        int split = title == null ? -1 : title.lastIndexOf(" · ");
+        String name = split < 0 ? title : title.substring(0, split);
+        if (subtitleFirst && subtitle != null) summary(copy, subtitle, name, 17);
+        else summary(copy, name, subtitle, 17);
+        LinearLayout end = new LinearLayout(mContent.getContext());
+        end.setOrientation(LinearLayout.VERTICAL);
+        end.setGravity(Gravity.END);
+        row.addView(end);
+        if (split >= 0) addText(end, title.substring(split + 3), 22, true).setTextColor(accent);
+        TextView tag = addText(end, badge, 14, true);
+        tag.setPadding(dp(7), dp(2), dp(7), dp(2));
+        tag.setTextColor(accent);
+        tag.setBackground(cardBackground(0xff294357, 0, 8));
     }
 
-    private void action(LinearLayout parent, A2uiComponent component, A2uiActionBinder binder) {
+    private TextView detail(LinearLayout parent, String copy, int accent) {
+        TextView text = text(copy, 14, true);
+        text.setTextColor(accent);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(5);
+        params.bottomMargin = dp(2);
+        parent.addView(text, params);
+        return text;
+    }
+
+    private void action(LinearLayout parent, A2uiComponent component, A2uiActionBinder binder,
+            @Nullable Integer accent) {
         Button button = button(component.getTitle());
+        if (accent != null) styleButton(button, accent, true);
         button.setTag(component.getId());
         A2uiActionPolicy.Decision decision = binder.decisionFor(component);
         button.setEnabled(decision != null && decision != A2uiActionPolicy.Decision.REFUSE);
@@ -496,6 +564,37 @@ final class DiceChapterView {
         return button;
     }
 
+    private Button chip(LinearLayout row, CharSequence title, int accent) {
+        Button chip = button(title);
+        styleButton(chip, accent, false);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(36), 1);
+        if (row.getChildCount() > 0) params.leftMargin = dp(5);
+        row.addView(chip, params);
+        return chip;
+    }
+
+    private void styleButton(Button button, int accent, boolean primary) {
+        int[][] states = {new int[]{-android.R.attr.state_enabled, android.R.attr.state_selected},
+                new int[]{-android.R.attr.state_enabled}, new int[]{android.R.attr.state_selected},
+                new int[]{}};
+        button.setBackground(new android.graphics.drawable.RippleDrawable(
+                ColorStateList.valueOf(0x557b96ad), cardBackground(0xffffffff, 0, 9), null));
+        button.setBackgroundTintList(new ColorStateList(states, new int[]{
+                0xff40556b, 0xff26364a, accent, primary ? accent : 0xff2a4157}));
+        button.setTextColor(new ColorStateList(states, new int[]{
+                INK, MUTED, SURFACE, primary ? SURFACE : INK}));
+        button.setTypeface(null, Typeface.BOLD);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(8), 0, dp(8), 0);
+    }
+
+    private FrameLayout stage() {
+        FrameLayout stage = new FrameLayout(mContent.getContext());
+        stage.setBackground(cardBackground(0xff101e30, 0, 10));
+        stage.setClipToOutline(true);
+        return stage;
+    }
+
     private ImageView image(int art) {
         ImageView image = new ImageView(mContent.getContext());
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -506,13 +605,17 @@ final class DiceChapterView {
     private LinearLayout panel() {
         LinearLayout panel = new LinearLayout(mContent.getContext());
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(10), dp(4), dp(10), dp(4));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(0xff153346);
-        background.setStroke(dp(1), 0xff30556b);
-        background.setCornerRadius(dp(12));
-        panel.setBackground(background);
+        panel.setPadding(dp(12), dp(7), dp(12), dp(7));
+        panel.setBackground(cardBackground(SURFACE, 0xff344d65, 14));
         return panel;
+    }
+
+    private GradientDrawable cardBackground(int fill, int stroke, int radius) {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(fill);
+        if (stroke != 0) background.setStroke(dp(1), stroke);
+        background.setCornerRadius(dp(radius));
+        return background;
     }
 
     private int dp(int value) {

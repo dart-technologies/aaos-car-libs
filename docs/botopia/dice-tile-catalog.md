@@ -71,11 +71,11 @@ panes; the two views share `list-route` as their admitted content.
 
 | Asset key (exact component ID) | Bundled Android resource |
 |---|---|
-| `map-route` | `drawable/dice_route_map` (original schematic) |
+| `map-route` | `drawable-nodpi/dice_route_map.webp` (original illustrated route; [source artwork](dice-route-map.svg)) |
 | `slides-samsung` | `drawable/dice_poi_samsung` (original illustration) |
 | `slides-target` | `drawable/dice_poi_target` (original illustration) |
 | `slides-food-court` | `drawable/dice_poi_food_court` (original illustration) |
-| `video-coffee` | `raw/bbb_passenger` with `drawable/demo_media_poster` |
+| `video-coffee` | `raw/bbb_passenger` with `drawable-nodpi/dice_coffee_poster.webp` (frame from the clip) |
 | `audio-coffee` | `raw/demo_placeholder_audio` |
 
 Use cached beats for the recording; an audience prompt is a separate live turn using the same
