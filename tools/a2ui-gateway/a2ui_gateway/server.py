@@ -28,7 +28,8 @@ import ssl
 import sys
 import time
 
-from . import contract, core, dice as dice_voice
+from . import contract, core
+from . import dice as dice_voice
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8787
