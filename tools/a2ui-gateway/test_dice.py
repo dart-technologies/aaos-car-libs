@@ -176,6 +176,22 @@ class TurnTest(DiceCase):
         self.assertEqual(vendor.calls[-1]["model"],
                          gw.model("gemini", "realtime_low_latency"))
 
+    def test_primed_answers_replay_offline_without_the_key(self):
+        primed = core.Gateway(core.load_config(), {"META_API_KEY": KEY}, self.cache,
+                              complete=Vendor(), which=lambda command: None)
+        self.addCleanup(primed.close)
+        voice = dice.Dice(primed)
+        self.addCleanup(voice.close)
+        self.assertEqual(voice.handle(request("Where can I charge?"))[1]["source"], "live")
+        offline = core.Gateway(core.load_config(), {}, self.cache, True,
+                               complete=Vendor(), which=lambda command: None)
+        self.addCleanup(offline.close)
+        replay = dice.Dice(offline)
+        self.addCleanup(replay.close)
+        status, body = replay.handle(request("Where can I charge?"))
+        self.assertEqual((status, body["source"], body["model"]),
+                         (200, "cache", "muse-spark-1.3-contributor"))
+
     def test_race_takes_the_first_valid_answer(self):
         vendor = Vendor(delays={"anthropic_messages": 0.5},
                         errors={"openai_responses": adapters.AdapterError("upstream", "x")})

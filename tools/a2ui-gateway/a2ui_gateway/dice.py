@@ -215,11 +215,13 @@ class Dice:
         self._beats = {b["id"]: compose({"speech": b["speech"], **b["answer"]})
                        for b in self.data["beats"]}
 
-    def live_providers(self) -> list[str]:
+    def configured_providers(self) -> list[str]:
         names = self.providers or list(self.gateway.config["providers"])
         return [p for p in names if p in self.gateway.config["providers"]
-                and "realtime_low_latency" in self.gateway.config["providers"][p]["profiles"]
-                and self.gateway.transport(p) == "api"]
+                and "realtime_low_latency" in self.gateway.config["providers"][p]["profiles"]]
+
+    def live_providers(self) -> list[str]:
+        return [p for p in self.configured_providers() if self.gateway.transport(p) == "api"]
 
     def handle(self, request: Any) -> tuple[int, dict]:
         started = time.monotonic()
@@ -262,7 +264,7 @@ class Dice:
                 return self._reply(turn, started, "beat", speech, proposal, beat=beat["id"])
         system, user = build_prompt(self.data, turn["utterance"], turn["display"],
                                     turn["history"])
-        models = ",".join(f"{p}:{self._model(p)}" for p in sorted(self.live_providers()))
+        models = ",".join(f"{p}:{self._model(p)}" for p in sorted(self.configured_providers()))
         key = hashlib.sha256((models + "\0" + system + "\0" + user).encode()).hexdigest()
         hit = self._cache_get(key)
         if hit is not None and turn["mode"] != "live":
