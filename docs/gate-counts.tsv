@@ -5,16 +5,17 @@
 #
 # module	count	recorded	commit   (a -dirty suffix means the tree had uncommitted changes,
 #                                    so the counts are NOT reproducible from that commit alone)
-a2ui-host-carapp	252	2026-12-12	7b125137d
-a2ui-host-carui	207	2026-12-12	7b125137d
-a2ui-model	306	2026-12-12	7b125137d
-car-apps-common	24	2026-12-12	7b125137d
-car-assist-lib	9	2026-12-12	7b125137d
-car-media-common	92	2026-12-12	7b125137d
-car-rotary-lib	6	2026-12-12	7b125137d
-car-telephony-common	3	2026-12-12	7b125137d
-car-ui-lib	54	2026-12-12	7b125137d
-car-uxr-client-lib	20	2026-12-12	7b125137d
-model	17	2026-12-12	7b125137d
-oem-apis	15	2026-12-12	7b125137d
-plugin	29	2026-12-12	7b125137d
+a2ui-guest-client	13	2026-12-12	18f63baf6-dirty
+a2ui-host-carapp	252	2026-12-12	18f63baf6-dirty
+a2ui-host-carui	207	2026-12-12	18f63baf6-dirty
+a2ui-model	306	2026-12-12	18f63baf6-dirty
+car-apps-common	24	2026-12-12	18f63baf6-dirty
+car-assist-lib	9	2026-12-12	18f63baf6-dirty
+car-media-common	92	2026-12-12	18f63baf6-dirty
+car-rotary-lib	6	2026-12-12	18f63baf6-dirty
+car-telephony-common	3	2026-12-12	18f63baf6-dirty
+car-ui-lib	54	2026-12-12	18f63baf6-dirty
+car-uxr-client-lib	20	2026-12-12	18f63baf6-dirty
+model	17	2026-12-12	18f63baf6-dirty
+oem-apis	15	2026-12-12	18f63baf6-dirty
+plugin	29	2026-12-12	18f63baf6-dirty

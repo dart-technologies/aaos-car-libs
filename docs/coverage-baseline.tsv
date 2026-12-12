@@ -19,16 +19,17 @@
 # module	status	covered	missed	recorded	commit
 
 # 2026-11-03 accepted loss (car-media-common 740->739): Java 17 target: nestmates drop the synthetic accessor calls that gave 6 continuation lines their own line-table entry (2 covered, 4 missed). Same instructions, attributed to the statement's first line; no test lost reach.
-a2ui-host-carapp	MEASURED	439	60	2026-11-03	055d5ae04-dirty
-a2ui-host-carui	MEASURED	656	494	2026-11-03	055d5ae04-dirty
-a2ui-model	MEASURED	1482	32	2026-11-03	055d5ae04-dirty
-car-apps-common	MEASURED	72	1377	2026-11-03	055d5ae04-dirty
-car-assist-lib	MEASURED	18	130	2026-11-03	055d5ae04-dirty
-car-media-common	MEASURED	739	974	2026-11-03	055d5ae04-dirty
-car-rotary-lib	MEASURED	16	955	2026-11-03	055d5ae04-dirty
-car-telephony-common	MEASURED	58	856	2026-11-03	055d5ae04-dirty
-car-ui-lib	MEASURED	163	7138	2026-11-03	055d5ae04-dirty
-car-uxr-client-lib	MEASURED	66	47	2026-11-03	055d5ae04-dirty
-model	MEASURED	149	56	2026-11-03	055d5ae04-dirty
-oem-apis	EMPTY	0	0	2026-11-03	055d5ae04-dirty
-plugin	MEASURED	111	1943	2026-11-03	055d5ae04-dirty
+a2ui-guest-client	MEASURED	148	12	2026-12-12	18f63baf6
+a2ui-host-carapp	MEASURED	1307	143	2026-12-12	18f63baf6
+a2ui-host-carui	MEASURED	4266	648	2026-12-12	18f63baf6
+a2ui-model	MEASURED	1861	47	2026-12-12	18f63baf6
+car-apps-common	MEASURED	72	1377	2026-12-12	18f63baf6
+car-assist-lib	MEASURED	18	130	2026-12-12	18f63baf6
+car-media-common	MEASURED	739	974	2026-12-12	18f63baf6
+car-rotary-lib	MEASURED	16	955	2026-12-12	18f63baf6
+car-telephony-common	MEASURED	58	856	2026-12-12	18f63baf6
+car-ui-lib	MEASURED	163	7138	2026-12-12	18f63baf6
+car-uxr-client-lib	MEASURED	66	47	2026-12-12	18f63baf6
+model	MEASURED	149	56	2026-12-12	18f63baf6
+oem-apis	EMPTY	0	0	2026-12-12	18f63baf6
+plugin	MEASURED	111	1943	2026-12-12	18f63baf6
