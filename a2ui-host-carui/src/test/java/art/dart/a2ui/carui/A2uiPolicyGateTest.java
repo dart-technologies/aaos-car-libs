@@ -15,6 +15,9 @@ import static org.robolectric.Shadows.shadowOf;
 import android.app.AlertDialog;
 import android.car.drivingstate.CarUxRestrictions;
 import android.content.Intent;
+import android.graphics.drawable.ClipDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Bundle;
 import android.os.Looper;
 import android.provider.Settings;
@@ -790,6 +793,43 @@ public class A2uiPolicyGateTest {
                 drive(mActivity, 0);
                 assertThat(dashboard.getChildCount()).isEqualTo(0);
                 await(() -> dashboard.getChildCount() == 2);
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "w1408dp-h792dp-land-mdpi")
+    public void wideChaptersTopAlignPanelsAndShowSliderTracks() throws Exception {
+        try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger())) {
+            start(server, DiceChapter.ROUTE.caseId());
+            LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            for (DiceChapter chapter : DiceChapter.values()) {
+                assertThat(mActivity.selectCase(chapter.caseId())).isTrue();
+                await(() -> dashboard.getChildCount() == 2);
+                dashboard.measure(View.MeasureSpec.makeMeasureSpec(1408, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(564, View.MeasureSpec.EXACTLY));
+                dashboard.layout(0, 0, 1408, 564);
+                LinearLayout body = (LinearLayout) dashboard.getChildAt(1);
+                assertThat(body.getChildAt(1).getTop()).isEqualTo(body.getChildAt(0).getTop());
+                assertChildrenFit(dashboard);
+                assertThat(dashboard.canScrollVertically(1)).isFalse();
+                if (chapter != DiceChapter.ARRIVAL) {
+                    boolean charge = chapter == DiceChapter.CHARGE;
+                    SeekBar slider = dashboard.findViewWithTag(
+                            charge ? "slider-charge" : "slider-detour");
+                    LayerDrawable track = (LayerDrawable) slider.getProgressDrawable();
+                    GradientDrawable inactive = (GradientDrawable)
+                            track.findDrawableByLayerId(android.R.id.background);
+                    ClipDrawable fill = (ClipDrawable)
+                            track.findDrawableByLayerId(android.R.id.progress);
+                    assertThat(inactive.getColor().getDefaultColor()).isEqualTo(0xff58748c);
+                    assertThat(((GradientDrawable) fill.getDrawable()).getColor().getDefaultColor())
+                            .isEqualTo(charge ? 0xffffd18a : 0xff86ebd5);
+                    slider.setProgress(slider.getMin());
+                    assertThat(fill.getLevel()).isEqualTo(0);
+                    slider.setProgress(slider.getMax());
+                    assertThat(fill.getLevel()).isEqualTo(10_000);
+                }
             }
         }
     }
