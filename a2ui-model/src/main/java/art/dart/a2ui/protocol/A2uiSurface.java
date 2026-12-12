@@ -114,17 +114,24 @@ public final class A2uiSurface {
     }
 
     /**
-     * Adds or merges a component (upstream's fixtures update properties in place). Copies deeply,
-     * so a sender keeping a reference cannot change the surface later.
+     * Adds or merges a component's top-level properties. Omitted properties are preserved,
+     * explicit nulls remove properties, and non-null values replace them with deep copies.
      */
     void putComponent(@NonNull String id, @NonNull Map<String, Object> props) {
         @SuppressWarnings("unchecked")
         Map<String, Object> copy = (Map<String, Object>) deepCopy(props);
         Map<String, Object> existing = mComponents.get(id);
         if (existing == null) {
+            copy.values().removeAll(Collections.singleton(null));
             mComponents.put(id, copy);
-        } else {
-            existing.putAll(copy);
+            return;
+        }
+        for (Map.Entry<String, Object> entry : copy.entrySet()) {
+            if (entry.getValue() == null) {
+                existing.remove(entry.getKey());
+            } else {
+                existing.put(entry.getKey(), entry.getValue());
+            }
         }
     }
 

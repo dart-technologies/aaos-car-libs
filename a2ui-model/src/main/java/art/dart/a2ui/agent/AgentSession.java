@@ -15,6 +15,9 @@ import art.dart.a2ui.protocol.A2uiProtocolException;
  * <p>Switching provider, submitting a newer turn, or closing increments the generation. A late
  * callback is discarded before it can mutate the processor, preventing same-node stale futures and
  * cross-provider responses from overwriting newer state.
+ *
+ * <p>Construct the session, select providers, reset before a turn, and close on the processor's
+ * construction thread. Use a turn callback executor that delivers responses to that thread.
  */
 public final class AgentSession implements AutoCloseable {
     @SuppressWarnings("GenericCallbacks")

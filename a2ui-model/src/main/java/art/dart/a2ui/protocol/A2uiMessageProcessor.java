@@ -40,6 +40,11 @@ import java.util.Set;
  * skipped. Each surface speaks the version it was created with; v1.0 brings the {@code @}
  * envelope mixins, null-deletes, and the extended {@code createSurface}. Streaming, the v0.8
  * shapes, themes and styles are not implemented.
+ *
+ * <p>Each processor is confined to the thread that constructs it. All instance methods must
+ * be called on that thread; calls from another thread throw {@link IllegalStateException}.
+ * The live surfaces and the live map returned by {@link #getSurfaces()} must also be accessed
+ * only on that thread.
  */
 public final class A2uiMessageProcessor {
 
@@ -102,6 +107,7 @@ public final class A2uiMessageProcessor {
 
     private final String mAcceptedCatalogId;
     private final Set<String> mAcceptedVersions;
+    private final Thread mOwnerThread = Thread.currentThread();
     private final Map<String, A2uiSurface> mSurfaces = new LinkedHashMap<>();
     @Nullable
     private ActionSink mActionSink;
@@ -117,6 +123,7 @@ public final class A2uiMessageProcessor {
     }
 
     public void setActionSink(@Nullable ActionSink sink) {
+        checkThread();
         mActionSink = sink;
     }
 
@@ -125,31 +132,37 @@ public final class A2uiMessageProcessor {
      * A live transport must install a resolver such as {@code TrustedActionRegistry}.
      */
     public void setActionClassResolver(@Nullable ActionClassResolver resolver) {
+        checkThread();
         mActionClassResolver = resolver;
     }
 
     /** Supplies the vehicle state actions are decided against. Null restores the fail-closed one. */
     public void setRestrictionReader(@Nullable RestrictionReader reader) {
+        checkThread();
         mRestrictionReader = reader == null ? FAIL_CLOSED_READER : reader;
     }
 
     @NonNull
     public Map<String, A2uiSurface> getSurfaces() {
+        checkThread();
         return Collections.unmodifiableMap(mSurfaces);
     }
 
     @Nullable
     public A2uiSurface getSurface(@NonNull String surfaceId) {
+        checkThread();
         return mSurfaces.get(surfaceId);
     }
 
     /** Clears all protocol state at an authenticated session or provider boundary. */
     public void reset() {
+        checkThread();
         mSurfaces.clear();
     }
 
     /** Applies one message, or throws {@link A2uiProtocolException}. */
     public void process(@NonNull A2uiMessage message) {
+        checkThread();
         if (!mAcceptedVersions.contains(message.getVersion())) {
             throw new A2uiProtocolException(A2uiProtocolException.Category.CATALOG,
                     "protocol version " + message.getVersion() + " not negotiated; accepted "
@@ -182,6 +195,7 @@ public final class A2uiMessageProcessor {
 
     /** Applies a trace atomically; the first refusal restores the complete pre-batch state. */
     public void processAll(@NonNull Iterable<A2uiMessage> messages) {
+        checkThread();
         Map<String, A2uiSurface> before = new LinkedHashMap<>();
         for (Map.Entry<String, A2uiSurface> entry : mSurfaces.entrySet()) {
             before.put(entry.getKey(), new A2uiSurface(entry.getValue()));
@@ -209,6 +223,7 @@ public final class A2uiMessageProcessor {
     public A2uiActionPolicy.Decision dispatchAction(@NonNull String surfaceId,
             @NonNull String componentId, @NonNull String action, @Nullable Object payload,
             @Nullable A2uiActionClass declaredClass) {
+        checkThread();
         return dispatchAction(surfaceId, componentId, action, payload, declaredClass,
                 mRestrictionReader);
     }
@@ -221,6 +236,7 @@ public final class A2uiMessageProcessor {
     public A2uiActionPolicy.Decision dispatchAction(@NonNull String surfaceId,
             @NonNull String componentId, @NonNull String action, @Nullable Object payload,
             @Nullable A2uiActionClass declaredClass, @NonNull RestrictionReader reader) {
+        checkThread();
         A2uiActionClass actionClass = classifyAgainstSurface(surfaceId, componentId, action,
                 declaredClass);
         RestrictionReading reading = reader.currentReading();
@@ -282,6 +298,7 @@ public final class A2uiMessageProcessor {
     @NonNull
     public VoiceOutcome dispatchByVoice(@NonNull String surfaceId, @Nullable String spoken,
             @Nullable A2uiComponent renderedRoot) {
+        checkThread();
         return dispatchByVoiceForResult(surfaceId, spoken, renderedRoot, mRestrictionReader)
                 .getOutcome();
     }
@@ -291,6 +308,7 @@ public final class A2uiMessageProcessor {
     public VoiceDispatchResult dispatchByVoiceForResult(@NonNull String surfaceId,
             @Nullable String spoken, @Nullable A2uiComponent renderedRoot,
             @NonNull RestrictionReader reader) {
+        checkThread();
         A2uiSurface surface = requireSurface(surfaceId);
         if (spoken == null || spoken.trim().isEmpty() || renderedRoot == null) {
             return new VoiceDispatchResult(VoiceOutcome.NO_MATCH, null);
@@ -349,6 +367,7 @@ public final class A2uiMessageProcessor {
     public A2uiActionPolicy.Decision confirmAction(@NonNull String surfaceId,
             @NonNull String componentId, @NonNull String action, @Nullable Object payload,
             @Nullable A2uiActionClass declaredClass) {
+        checkThread();
         return confirmAction(surfaceId, componentId, action, payload, declaredClass,
                 mRestrictionReader);
     }
@@ -358,6 +377,7 @@ public final class A2uiMessageProcessor {
     public A2uiActionPolicy.Decision confirmAction(@NonNull String surfaceId,
             @NonNull String componentId, @NonNull String action, @Nullable Object payload,
             @Nullable A2uiActionClass declaredClass, @NonNull RestrictionReader reader) {
+        checkThread();
         A2uiActionClass actionClass = classifyAgainstSurface(surfaceId, componentId, action,
                 declaredClass);
         RestrictionReading reading = reader.currentReading();
@@ -428,7 +448,10 @@ public final class A2uiMessageProcessor {
         }
     }
 
-    /** Applies a component update atomically, so a rejected message leaves the surface unchanged. */
+    /**
+     * Atomically merges components by id, preserving omitted top-level properties and removing
+     * properties set to null. A rejected message leaves the surface unchanged.
+     */
     private void updateComponents(A2uiMessage message) {
         A2uiSurface surface = requireSurface(message.getSurfaceId());
         requireSurfaceVersion(surface, message);
@@ -520,6 +543,13 @@ public final class A2uiMessageProcessor {
 
     private static String escapePointerSegment(String segment) {
         return segment.replace("~", "~0").replace("/", "~1");
+    }
+
+    private void checkThread() {
+        if (Thread.currentThread() != mOwnerThread) {
+            throw new IllegalStateException(
+                    "A2uiMessageProcessor must be accessed on its construction thread");
+        }
     }
 
     @NonNull
