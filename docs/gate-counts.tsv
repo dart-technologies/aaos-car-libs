@@ -5,16 +5,16 @@
 #
 # module	count	recorded	commit   (a -dirty suffix means the tree had uncommitted changes,
 #                                    so the counts are NOT reproducible from that commit alone)
-a2ui-host-carapp	252	2026-12-12	d77ea713e
-a2ui-host-carui	206	2026-12-12	d77ea713e
-a2ui-model	299	2026-12-12	d77ea713e
-car-apps-common	24	2026-12-12	d77ea713e
-car-assist-lib	9	2026-12-12	d77ea713e
-car-media-common	92	2026-12-12	d77ea713e
-car-rotary-lib	6	2026-12-12	d77ea713e
-car-telephony-common	3	2026-12-12	d77ea713e
-car-ui-lib	54	2026-12-12	d77ea713e
-car-uxr-client-lib	20	2026-12-12	d77ea713e
-model	17	2026-12-12	d77ea713e
-oem-apis	15	2026-12-12	d77ea713e
-plugin	29	2026-12-12	d77ea713e
+a2ui-host-carapp	252	2026-12-12	9ee1968ed
+a2ui-host-carui	207	2026-12-12	9ee1968ed
+a2ui-model	299	2026-12-12	9ee1968ed
+car-apps-common	24	2026-12-12	9ee1968ed
+car-assist-lib	9	2026-12-12	9ee1968ed
+car-media-common	92	2026-12-12	9ee1968ed
+car-rotary-lib	6	2026-12-12	9ee1968ed
+car-telephony-common	3	2026-12-12	9ee1968ed
+car-ui-lib	54	2026-12-12	9ee1968ed
+car-uxr-client-lib	20	2026-12-12	9ee1968ed
+model	17	2026-12-12	9ee1968ed
+oem-apis	15	2026-12-12	9ee1968ed
+plugin	29	2026-12-12	9ee1968ed
