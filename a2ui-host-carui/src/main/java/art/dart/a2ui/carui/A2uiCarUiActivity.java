@@ -193,7 +193,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     private boolean mDiceVoiceTurn;
     @Nullable private DiceChapter mDiceChapter;
     private DiceChapterView mDiceChapterView;
-    private boolean mDiceReserved;
+    @Nullable private DiceChapterView.Reservation mDiceReservation;
     private boolean mShowingDiceTiles;
     @Nullable private String mPendingDiceSpeech;
 
@@ -1003,7 +1003,9 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         if (showingDice() && mDiceChapter != null && !mDiceVoiceTurn) {
             Bundle chapterState = new Bundle();
             chapterState.putString("beat", mDiceChapter.caseId());
-            chapterState.putBoolean("reserved", mDiceReserved);
+            if (mDiceReservation != null) {
+                chapterState.putBundle("reservation", mDiceReservation.saveState());
+            }
             outState.putBundle(STATE_DICE_ERRAND, chapterState);
         } else if (showingDice() && mDice != null && !mDiceVoiceTurn) {
             outState.putBundle(STATE_DICE_ERRAND, mDice.saveState());
@@ -1688,7 +1690,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             if (!contextual) mDiceChapterView.clear();
             boolean shown = contextual
                     ? mDiceChapterView.render(mRenderedRoot, parked, mDiceChapter, mDiceVoiceTurn,
-                            binder)
+                            mDiceVoiceTurn ? null : mDiceReservation, binder)
                     : mDiceDashboard.render(mRenderedRoot, parked, binder, checks);
             mLimitedList.setVisibility(View.GONE);
             mDiceDashboardView.setVisibility(shown ? View.VISIBLE : View.GONE);
@@ -1727,7 +1729,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
 
     private A2uiActionPolicy.Decision localPolicyDemoDecision(A2uiComponent component) {
         boolean handled = showingDice() ? !mDiceVoiceTurn && (mDiceChapter != null
-                ? mDiceChapter.canCheckout(component) || mDiceChapter.canPlay(component)
+                ? (mDiceReservation == null && mDiceChapter.canCheckout(component))
+                        || mDiceChapter.canPlay(component)
                 : mDice != null && mDice.handles(component))
                 : (WinterOnboarding.APPLY_ID.equals(component.getId())
                 && WinterOnboarding.APPLY_ACTION.equals(component.getAction())
@@ -1786,7 +1789,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                 if (showingDice()) {
                     if (mDiceChapter != null && mDiceChapter.canCheckout(component)) {
                         if (!confirmed) return;
-                        mDiceReserved = true;
+                        mDiceReservation = mDiceChapterView.reservation();
                         mPolicyGate.replaceProposal(chapterProposal(mDiceChapter, true));
                     } else if (mDiceChapter != null && mDiceChapter.canPlay(component)) {
                         mDiceChapterView.play(component, mDemoMedia);
@@ -3407,7 +3410,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         DiceChapter chapter = DiceChapter.fromCase(caseId);
         if (chapter != null) {
             if (!canShowPolicyDemo()) return false;
-            mDiceReserved = diceState != null && diceState.getBoolean("reserved");
+            mDiceReservation = diceState == null ? null
+                    : DiceChapterView.Reservation.from(diceState.getBundle("reservation"));
             return openDiceDashboard(chapterProposal(chapter, true), chapter, false,
                     diceState == null ? chapter.speech : null);
         }
@@ -3570,8 +3574,8 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     @Nullable
     private PolicyServiceClient.Proposal chapterProposal(DiceChapter chapter, boolean local) {
         try {
-            return new PolicyServiceClient.Proposal(chapter.compose(local, local && mDiceReserved)
-                    .toString());
+            return new PolicyServiceClient.Proposal(
+                    chapter.compose(local, local && mDiceReservation != null).toString());
         } catch (IOException | JSONException invalid) {
             Log.w(TAG, "Invalid bundled DICE chapter", invalid);
             return null;

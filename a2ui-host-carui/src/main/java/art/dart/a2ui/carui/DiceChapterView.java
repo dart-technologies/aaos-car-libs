@@ -3,6 +3,7 @@ package art.dart.a2ui.carui;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
 import android.text.InputFilter;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -51,6 +52,29 @@ final class DiceChapterView {
     private String mName = "";
     @Nullable private EditText mNameField;
 
+    record Reservation(int slot, int option, int storage, String name, boolean tradeIn) {
+        Bundle saveState() {
+            Bundle state = new Bundle();
+            state.putInt("slot", slot);
+            state.putInt("option", option);
+            state.putInt("storage", storage);
+            state.putString("name", name);
+            state.putBoolean("tradeIn", tradeIn);
+            return state;
+        }
+
+        @Nullable static Reservation from(@Nullable Bundle state) {
+            return state == null ? null : new Reservation(state.getInt("slot"),
+                    state.getInt("option"), state.getInt("storage"),
+                    state.getString("name", ""), state.getBoolean("tradeIn"));
+        }
+    }
+
+    Reservation reservation() {
+        return new Reservation(mSlot, mOption, mStorage,
+                mNameField == null ? mName : mNameField.getText().toString(), mTradeIn);
+    }
+
     DiceChapterView(LinearLayout content) {
         mContent = content;
     }
@@ -94,7 +118,7 @@ final class DiceChapterView {
     }
 
     boolean render(@Nullable A2uiComponent root, boolean parked, @Nullable DiceChapter chapter,
-            boolean readOnly, A2uiActionBinder binder) {
+            boolean readOnly, @Nullable Reservation reservation, A2uiActionBinder binder) {
         clear();
         mContent.removeAllViews();
         A2uiComponent hero = node(root, "route-hero", ComponentType.TEXT);
@@ -139,7 +163,7 @@ final class DiceChapterView {
         } else {
             switch (chapter) {
                 case ROUTE -> route(root, left, right, readOnly);
-                case ARRIVAL -> arrival(root, left, right, readOnly, binder);
+                case ARRIVAL -> arrival(root, left, right, readOnly, reservation, binder);
                 case CHARGE -> charge(root, left, right, readOnly, binder);
             }
         }
@@ -204,7 +228,7 @@ final class DiceChapterView {
     }
 
     private void arrival(A2uiComponent root, LinearLayout left, LinearLayout right,
-            boolean readOnly, A2uiActionBinder binder) {
+            boolean readOnly, @Nullable Reservation reservation, A2uiActionBinder binder) {
         List<ArtworkSlideshow.Slide> slides = new ArrayList<>();
         addSlide(slides, root, "slides-samsung", R.drawable.dice_poi_samsung);
         addSlide(slides, root, "slides-target", R.drawable.dice_poi_target);
@@ -229,26 +253,35 @@ final class DiceChapterView {
         }
         A2uiComponent card = node(root, "tile-store-1", ComponentType.CARD);
         if (card == null) return;
+        Reservation current = reservation != null ? reservation : reservation();
+        boolean locked = readOnly || reservation != null;
         summary(right, card.getTitle(), card.getSubtitle(), 22);
         for (A2uiComponent field : card.getChildren()) {
             switch (field.getType()) {
                 case DATE_TIME_INPUT -> {
-                    if ("appointment-slot".equals(field.getId())) time(right, field, readOnly);
+                    if ("appointment-slot".equals(field.getId())) {
+                        time(right, field, current.slot(), locked);
+                    }
                 }
                 case CHOICE_PICKER -> {
-                    if ("appointment-option".equals(field.getId())) choice(right, field, readOnly);
+                    if ("appointment-option".equals(field.getId())) {
+                        choice(right, field, current, locked);
+                    }
                 }
                 case TEXT_FIELD -> {
-                    if ("appointment-name".equals(field.getId())) name(right, field, readOnly);
+                    if ("appointment-name".equals(field.getId())) {
+                        name(right, field, current.name(), locked);
+                    }
                 }
                 case CHECK_BOX -> {
                     if (!"appointment-trade-in".equals(field.getId())) break;
                     CheckBox trade = new CheckBox(mContent.getContext());
+                    trade.setTag(field.getId());
                     trade.setText(field.getTitle());
                     trade.setTextColor(INK);
                     trade.setTextSize(14);
-                    trade.setChecked(!readOnly && mTradeIn);
-                    trade.setEnabled(!readOnly);
+                    trade.setChecked(current.tradeIn());
+                    trade.setEnabled(!locked);
                     trade.setOnCheckedChangeListener((view, checked) -> mTradeIn = checked);
                     trade.setButtonTintList(ColorStateList.valueOf(LILAC));
                     right.addView(trade, new LinearLayout.LayoutParams(-1, dp(36)));
@@ -263,18 +296,20 @@ final class DiceChapterView {
         }
     }
 
-    private void time(LinearLayout parent, A2uiComponent field, boolean readOnly) {
+    private void time(LinearLayout parent, A2uiComponent field, int slot, boolean readOnly) {
         detail(parent, field.getTitle() + " · evening", LILAC);
-        choices(parent, field.getId(), mSlot, readOnly, value -> mSlot = value,
+        choices(parent, field.getId(), slot, readOnly, value -> mSlot = value,
                 "6:00 PM", "6:30 PM", "7:00 PM");
     }
 
-    private void choice(LinearLayout parent, A2uiComponent field, boolean readOnly) {
+    private void choice(LinearLayout parent, A2uiComponent field, Reservation current,
+            boolean readOnly) {
         detail(parent, field.getTitle() + " · A11+", LILAC);
         LinearLayout specs = new LinearLayout(mContent.getContext());
         parent.addView(specs, new LinearLayout.LayoutParams(-1, -2));
-        choices(specs, field.getId(), mOption, readOnly, value -> mOption = value, "Wi-Fi", "5G");
-        choices(specs, field.getId() + "-storage", mStorage, readOnly,
+        choices(specs, field.getId(), current.option(), readOnly, value -> mOption = value,
+                "Wi-Fi", "5G");
+        choices(specs, field.getId() + "-storage", current.storage(), readOnly,
                 value -> mStorage = value, "64 GB", "128 GB");
     }
 
@@ -302,8 +337,9 @@ final class DiceChapterView {
         }
     }
 
-    private void name(LinearLayout parent, A2uiComponent field, boolean readOnly) {
+    private void name(LinearLayout parent, A2uiComponent field, String name, boolean readOnly) {
         EditText edit = new EditText(mContent.getContext());
+        edit.setTag(field.getId());
         edit.setSingleLine();
         edit.setTextSize(14);
         edit.setTextColor(INK);
@@ -313,10 +349,8 @@ final class DiceChapterView {
         edit.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         edit.setEnabled(!readOnly);
-        if (!readOnly) {
-            edit.setText(mName);
-            mNameField = edit;
-        }
+        edit.setText(name);
+        if (!readOnly) mNameField = edit;
         edit.setPadding(dp(10), 0, dp(10), 0);
         edit.setBackground(cardBackground(0xff0d1b2a, 0xff4c5772, 8));
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(36));

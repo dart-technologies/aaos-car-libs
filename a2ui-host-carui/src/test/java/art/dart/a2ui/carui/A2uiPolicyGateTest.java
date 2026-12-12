@@ -804,6 +804,55 @@ public class A2uiPolicyGateTest {
     }
 
     @Test
+    public void confirmedChapterBookingKeepsItsSelectionsAndLocksAfterRecreation() throws Exception {
+        try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger())) {
+            start(server, DiceChapter.ARRIVAL.caseId());
+            View dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            await(() -> dashboard.findViewWithTag(DiceChapter.CHECKOUT) != null);
+            dashboard.findViewWithTag("appointment-slot:2").performClick();
+            dashboard.findViewWithTag("appointment-option:1").performClick();
+            dashboard.findViewWithTag("appointment-option-storage:1").performClick();
+            ((TextView) dashboard.findViewWithTag("appointment-name")).setText("Sam Lee");
+            ((CheckBox) dashboard.findViewWithTag("appointment-trade-in")).setChecked(true);
+            dashboard.findViewWithTag(DiceChapter.CHECKOUT).performClick();
+            await(() -> confirmation() != null && confirmation().isShowing());
+            confirmation().findViewById(R.id.a2ui_confirm_ok).performClick();
+            await(() -> dashboard.findViewWithTag(DiceChapter.CHECKOUT) instanceof TextView button
+                    && "Reservation confirmed".contentEquals(button.getText()));
+            assertLockedReservation(dashboard);
+
+            Bundle state = new Bundle();
+            mController.saveInstanceState(state).pause().stop().destroy();
+            mController = Robolectric.buildActivity(A2uiCarUiActivity.class).create(state);
+            mActivity = mController.get();
+            mActivity.setPolicyClientForTesting(server.client(), mApplied::incrementAndGet);
+            drive(mActivity, 0);
+            mController.start().resume();
+            View restored = mActivity.findViewById(R.id.dice_dashboard);
+            await(() -> restored.findViewWithTag(DiceChapter.CHECKOUT) != null);
+            assertLockedReservation(restored);
+        }
+    }
+
+    private static void assertLockedReservation(View dashboard) {
+        for (String selected : List.of("appointment-slot:2", "appointment-option:1",
+                "appointment-option-storage:1")) {
+            View option = dashboard.findViewWithTag(selected);
+            assertThat(option.isSelected()).isTrue();
+            assertThat(option.isEnabled()).isFalse();
+        }
+        assertThat(dashboard.findViewWithTag("appointment-slot:1").isEnabled()).isFalse();
+        TextView name = dashboard.findViewWithTag("appointment-name");
+        assertThat(name.getText().toString()).isEqualTo("Sam Lee");
+        assertThat(name.isEnabled()).isFalse();
+        CheckBox tradeIn = dashboard.findViewWithTag("appointment-trade-in");
+        assertThat(tradeIn.isChecked()).isTrue();
+        assertThat(tradeIn.isEnabled()).isFalse();
+        assertThat(((TextView) dashboard.findViewWithTag(DiceChapter.CHECKOUT)).getText().toString())
+                .isEqualTo("Reservation confirmed");
+    }
+
+    @Test
     public void liveGroupRendersNestedRowsButNotWhileDriving() throws Exception {
         AtomicInteger mask = new AtomicInteger();
         try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
