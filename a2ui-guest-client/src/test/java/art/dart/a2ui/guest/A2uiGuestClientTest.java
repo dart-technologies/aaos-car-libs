@@ -6,7 +6,10 @@ import static org.junit.Assert.assertThrows;
 
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.IOException;
 import java.net.ServerSocket;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
@@ -39,12 +42,67 @@ public class A2uiGuestClientTest {
     }
 
     @Test
+    public void oversizeReplyRefusesBeforeReadingPayload() throws Exception {
+        assertReplyLengthRejected(A2uiFrame.REPLY_CAP + 1);
+    }
+
+    @Test
+    public void unsignedReplyLengthRefusesBeforeAllocation() throws Exception {
+        assertReplyLengthRejected(0x80000000);
+    }
+
+    private static void assertReplyLengthRejected(int length) throws Exception {
+        try (ServerSocket server = new ServerSocket(0);
+                A2uiGuestClient client = new A2uiGuestClient("127.0.0.1", server.getLocalPort(), 5000);
+                Socket peer = server.accept()) {
+            DataOutputStream output = new DataOutputStream(peer.getOutputStream());
+            output.writeInt(length);
+            output.flush();
+            IOException error = assertThrows(IOException.class,
+                    () -> client.transactRaw(new JSONObject()));
+            assertThat(error).hasMessageThat().contains("reply prefix "
+                    + Integer.toUnsignedString(length) + " exceeds " + A2uiFrame.REPLY_CAP);
+        }
+    }
+
+    @Test
     public void extractProjectionIsVerbatim() throws Exception {
-        String reply = "{\"display\":\"driver\",\"projection\":{\"a\":[1,{\"b\":\"x}\"}]}},"
-                + "\"s\":\"q\\\"{\"},\"decisions\":{}}";
+        String reply = "{\"display\":\"driver\",\"projection\":{\"a\":[1,{\"b\":\"x}\"}]},"
+                + "\"s\":\"q\\\"{\",\"decisions\":{}}";
         assertThat(A2uiGuestClient.extractProjection(reply.getBytes("UTF-8")))
                 .isEqualTo("{\"a\":[1,{\"b\":\"x}\"}]}");
         assertThat(A2uiGuestClient.extractProjection("{\"n\":1}".getBytes("UTF-8"))).isNull();
+    }
+
+    @Test
+    public void extractProjectionIgnoresShadowingStringsAndNestedKeys() {
+        String projection = "[ {\"label\":\"café \\\\\\\" [ }\"}, -1.2e+3, null, false ]";
+        String decoys = "\"message\":\"literal \\\"projection\\\":{}\","
+                + "\"other\\\"projection\":{\"decoy\":1},"
+                + "\"nested\":[{\"projection\":{\"decoy\":2}}]";
+        String reply = "{" + decoys + ",\n \"projection\" \t:\r\n " + projection + " }";
+        assertThat(A2uiGuestClient.extractProjection(reply.getBytes(StandardCharsets.UTF_8)))
+                .isEqualTo(projection);
+        assertThat(A2uiGuestClient.extractProjection(
+                ("{" + decoys + "}").getBytes(StandardCharsets.UTF_8))).isNull();
+    }
+
+    @Test
+    public void extractProjectionRejectsMalformedOrAmbiguousReplies() {
+        for (String reply : new String[] {
+                "[{\"projection\":{}}]",
+                "{\"projection\":true}",
+                "{\"projection\":[{]}]}",
+                "{\"projection\":[1,]}",
+                "{\"projection\":{},\"broken\":}",
+                "{\"projection\":{}} extra",
+                "{\"projection\":{},\"project\\u0069on\":[]}"
+        }) {
+            assertThat(A2uiGuestClient.extractProjection(reply.getBytes(StandardCharsets.UTF_8)))
+                    .isNull();
+        }
+        assertThat(A2uiGuestClient.extractProjection(
+                "{\"project\\u0069on\":{ }}".getBytes(StandardCharsets.UTF_8))).isEqualTo("{ }");
     }
 
     @Test

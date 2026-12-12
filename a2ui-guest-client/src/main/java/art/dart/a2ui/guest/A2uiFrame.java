@@ -5,8 +5,11 @@ import androidx.annotation.NonNull;
 
 /** Length-prefix framing: u32 big-endian + bytes, caps shared with the daemon. */
 public final class A2uiFrame {
-    /** One frame carries one drive/admit request or reply. */
+    /** Maximum payload in a request sent to the daemon. */
     public static final int FRAME_CAP = 64 * 1024;
+
+    /** Maximum payload in a reply received from the daemon. */
+    public static final int REPLY_CAP = 256 * 1024;
 
     private A2uiFrame() {
     }
@@ -37,4 +40,3 @@ public final class A2uiFrame {
                 | (prefix[3] & 0xff);
     }
 }
-

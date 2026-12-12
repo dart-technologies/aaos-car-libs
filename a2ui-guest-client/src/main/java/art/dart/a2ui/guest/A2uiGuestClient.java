@@ -9,8 +9,15 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.json.JSONException;
 import org.json.JSONObject;
+import org.json.JSONTokener;
 
 /**
  * Framed drive/admit client. One connection, sequential transactions; the
@@ -38,7 +45,12 @@ public final class A2uiGuestClient implements Closeable {
         mOutput.flush();
         byte[] prefix = new byte[4];
         mInput.readFully(prefix);
-        byte[] reply = new byte[A2uiFrame.decodeLength(prefix)];
+        int length = A2uiFrame.decodeLength(prefix);
+        if (length < 0 || length > A2uiFrame.REPLY_CAP) {
+            throw new IOException("reply prefix " + Integer.toUnsignedString(length)
+                    + " exceeds " + A2uiFrame.REPLY_CAP);
+        }
+        byte[] reply = new byte[length];
         if (reply.length > 0) {
             mInput.readFully(reply);
         }
@@ -82,46 +94,162 @@ public final class A2uiGuestClient implements Closeable {
 
     /**
      * Extracts the projection SUBSTRING from raw reply bytes verbatim (never
-     * re-encode: any re-serialization fails as tampered). Null when absent.
+     * re-encode: any re-serialization fails as tampered). Null for a missing
+     * or ambiguous projection, a non-container value, or a malformed reply.
      */
     @Nullable
     public static String extractProjection(@NonNull byte[] replyBytes) {
-        String text = new String(replyBytes, StandardCharsets.UTF_8);
-        String key = "\"projection\":";
-        int start = text.indexOf(key);
-        if (start < 0) {
+        try {
+            String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(replyBytes))
+                    .toString();
+            return new ProjectionReader(text).read();
+        } catch (CharacterCodingException | JSONException e) {
             return null;
         }
-        start += key.length();
-        while (start < text.length() && text.charAt(start) == ' ') {
-            start++;
+    }
+
+    private static final class ProjectionReader {
+        private static final Pattern NUMBER =
+                Pattern.compile("-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?");
+        private final String mText;
+        private final Matcher mNumber;
+        private int mPosition;
+
+        ProjectionReader(String text) {
+            mText = text;
+            mNumber = NUMBER.matcher(text);
         }
-        if (start >= text.length() || (text.charAt(start) != '{' && text.charAt(start) != '[')) {
-            return null;
-        }
-        int depth = 0;
-        boolean inString = false;
-        boolean escaped = false;
-        for (int i = start; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (inString) {
-                if (escaped) {
-                    escaped = false;
-                } else if (c == '\\') {
-                    escaped = true;
-                } else if (c == '"') {
-                    inString = false;
+
+        @Nullable
+        String read() throws JSONException {
+            if (!take('{') || take('}')) {
+                return null;
+            }
+            String projection = null;
+            do {
+                int nameStart = mPosition;
+                readString();
+                Object name = new JSONTokener(mText.substring(nameStart, mPosition)).nextValue();
+                require(':');
+                char value = peek();
+                int valueStart = mPosition;
+                skipValue();
+                if ("projection".equals(name)) {
+                    if (projection != null || (value != '{' && value != '[')) {
+                        return null;
+                    }
+                    projection = mText.substring(valueStart, mPosition);
                 }
-            } else if (c == '"') {
-                inString = true;
-            } else if (c == '{' || c == '[') {
-                depth++;
-            } else if (c == '}' || c == ']') {
-                if (--depth == 0) {
-                    return text.substring(start, i + 1);
+            } while (take(','));
+            require('}');
+            peek();
+            return mPosition == mText.length() ? projection : null;
+        }
+
+        private void skipValue() throws JSONException {
+            ArrayDeque<Character> containers = new ArrayDeque<>();
+            while (true) {
+                char token = peek();
+                if (token == '{' || token == '[') {
+                    mPosition++;
+                    char end = token == '{' ? '}' : ']';
+                    if (!take(end)) {
+                        containers.push(end);
+                        if (end == '}') {
+                            readString();
+                            require(':');
+                        }
+                        continue;
+                    }
+                } else if (token == '"') {
+                    readString();
+                } else if (token == 't') {
+                    requireLiteral("true");
+                } else if (token == 'f') {
+                    requireLiteral("false");
+                } else if (token == 'n') {
+                    requireLiteral("null");
+                } else if (mNumber.region(mPosition, mText.length()).lookingAt()) {
+                    mPosition = mNumber.end();
+                } else {
+                    throw new JSONException("Expected JSON value");
+                }
+
+                while (!containers.isEmpty() && take(containers.peek())) {
+                    containers.pop();
+                }
+                if (containers.isEmpty()) {
+                    return;
+                }
+                require(',');
+                if (containers.peek() == '}') {
+                    readString();
+                    require(':');
                 }
             }
         }
-        return null;
+
+        private void readString() throws JSONException {
+            require('"');
+            while (mPosition < mText.length()) {
+                char c = mText.charAt(mPosition++);
+                if (c == '"') {
+                    return;
+                }
+                if (c < ' ') {
+                    break;
+                }
+                if (c == '\\') {
+                    if (mPosition == mText.length()) {
+                        break;
+                    }
+                    char escape = mText.charAt(mPosition++);
+                    if (escape == 'u') {
+                        for (int i = 0; i < 4; i++) {
+                            if (mPosition == mText.length()
+                                    || "0123456789abcdefABCDEF".indexOf(
+                                            mText.charAt(mPosition++)) < 0) {
+                                throw new JSONException("Invalid Unicode escape");
+                            }
+                        }
+                    } else if ("\"\\/bfnrt".indexOf(escape) < 0) {
+                        break;
+                    }
+                }
+            }
+            throw new JSONException("Invalid JSON string");
+        }
+
+        private void requireLiteral(String literal) throws JSONException {
+            if (!mText.startsWith(literal, mPosition)) {
+                throw new JSONException("Expected " + literal);
+            }
+            mPosition += literal.length();
+        }
+
+        private char peek() {
+            while (mPosition < mText.length()) {
+                char c = mText.charAt(mPosition);
+                if (" \t\r\n".indexOf(c) < 0) {
+                    return c;
+                }
+                mPosition++;
+            }
+            return 0;
+        }
+
+        private boolean take(char token) {
+            if (peek() != token) {
+                return false;
+            }
+            mPosition++;
+            return true;
+        }
+
+        private void require(char token) throws JSONException {
+            if (!take(token)) {
+                throw new JSONException("Expected " + token);
+            }
+        }
     }
 }
