@@ -148,6 +148,7 @@ public class A2uiPolicyGateTest {
                     tick(PolicyRenderGate.REFRESH_MS);
                 }
                 await(() -> titles().isEmpty());
+                await(() -> A2uiCarUiActivity.POLICY_UNAVAILABLE_NOTE.equals(emptyNote()));
                 assertThat(stale.isShowing()).isFalse();
                 stale.findViewById(R.id.a2ui_confirm_ok).performClick();
                 shadowOf(Looper.getMainLooper()).idle();
@@ -177,8 +178,11 @@ public class A2uiPolicyGateTest {
         })) {
             start(server);
             assertThat(admitWaiting.await(2, TimeUnit.SECONDS)).isTrue();
+            shadowOf(Looper.getMainLooper()).idle();
+            assertThat(emptyNote()).isEqualTo(A2uiCarUiActivity.POLICY_PENDING_NOTE);
             drive(mActivity, 511);
             assertThat(titles()).isEmpty();
+            assertThat(emptyNote()).isEqualTo(A2uiCarUiActivity.POLICY_PENDING_NOTE);
             allowLate.countDown();
             await(() -> drives.get() > 1);
             assertThat(titles()).isEmpty();
@@ -1105,6 +1109,10 @@ public class A2uiPolicyGateTest {
                 mCorpusCalls.incrementAndGet());
         mActivity.setPolicyClientForTesting(server.client(), mApplied::incrementAndGet);
         assertThat(mActivity.selectCase(surfaceId)).isTrue();
+    }
+
+    private String emptyNote() {
+        return ((TextView) mActivity.findViewById(R.id.empty_state)).getText().toString();
     }
 
     private java.util.List<String> titles() {
