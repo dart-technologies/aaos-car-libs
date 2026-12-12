@@ -9,6 +9,7 @@ import static art.dart.a2ui.carui.A2uiHostCardsTest.reading;
 import static art.dart.a2ui.carui.LoopbackPolicyServer.reply;
 import static art.dart.a2ui.carui.LoopbackPolicyServer.request;
 import static com.google.common.truth.Truth.assertThat;
+import static com.google.common.truth.Truth.assertWithMessage;
 import static org.robolectric.Shadows.shadowOf;
 
 import android.app.AlertDialog;
@@ -505,7 +506,7 @@ public class A2uiPolicyGateTest {
     }
 
     @Test
-    @Config(qualifiers = "w1408dp")
+    @Config(qualifiers = "w1408dp-h792dp-land")
     public void diceDashboardRestoresTilesOnlyAfterFreshParkedAdmission() throws Exception {
         AtomicInteger mask = new AtomicInteger();
         AtomicInteger admissions = new AtomicInteger();
@@ -519,6 +520,7 @@ public class A2uiPolicyGateTest {
             assertThat(dashboard.getChildAt(0).getLayoutParams().width).isEqualTo(-1);
             assertThat(((LinearLayout) dashboard.getChildAt(1)).getChildCount()).isEqualTo(3);
             assertThat(((LinearLayout) dashboard.getChildAt(2)).getChildCount()).isEqualTo(2);
+            assertDashboardFits(dashboard, 1408, 600);
             int routeAdmissions = admissions.get();
             assertThat(mActivity.selectCase("dice-arrival")).isTrue();
             await(() -> admissions.get() > routeAdmissions && dashboard.getChildCount() == 3);
@@ -542,17 +544,110 @@ public class A2uiPolicyGateTest {
             mask.set(511);
             drive(mActivity, 511);
             await(() -> dashboard.getChildCount() == 1 && admissions.get() > parkedAdmissions);
+            assertDashboardFits(dashboard, 1408, 600);
             int drivingAdmissions = admissions.get();
             mask.set(0);
             drive(mActivity, 0);
             assertThat(dashboard.getChildCount()).isLessThan(3);
             await(() -> dashboard.getChildCount() == 3 && admissions.get() > drivingAdmissions);
+            assertDashboardFits(dashboard, 1408, 600);
             CheckBox current = dashboardCheckBox(dashboard);
             assertThat(current.isChecked()).isTrue();
             stale.performClick();
             tick(50);
             assertThat(current.isChecked()).isTrue();
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w1024dp-h600dp-land")
+    public void diceDashboardFitsFullVoiceAnswerAtCompactViewport() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
+            start(server, DiceErrand.SURFACE_ID);
+            await(() -> titles().contains("Target"));
+            org.json.JSONObject proposal = DiceErrand.load(mActivity).compose();
+            org.json.JSONArray components = new org.json.JSONArray();
+            org.json.JSONArray children = new org.json.JSONArray();
+            components.put(new org.json.JSONObject().put("id", "root")
+                    .put("component", "Column").put("children", children));
+            addVoiceRow(components, children, "route-hero", "Text", "Plan for Queens Center");
+            addVoiceRow(components, children, "route-next", "Text", "Dinner in Long Island City");
+            for (int i = 1; i <= 6; i++) {
+                addVoiceRow(components, children, "tile-dinner-" + i, "Card", "Court Square Diner");
+            }
+            for (int i = 1; i <= 5; i++) {
+                addVoiceRow(components, children, "check-" + i, "CheckBox", "Laundry detergent");
+            }
+            for (int i = 1; i <= 2; i++) {
+                addVoiceRow(components, children, "action-" + i, "Button", "View route");
+            }
+            proposal.put("components", components);
+            mActivity.onDiceVoiceTurn("Plan the trip", proposal.toString(), "Here is your plan");
+            LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            await(() -> dashboard.getChildCount() == 5);
+            assertThat(((LinearLayout) dashboard.getChildAt(0)).getChildCount()).isEqualTo(3);
+            int tiles = 0;
+            for (int i = 1; i < dashboard.getChildCount(); i++) {
+                tiles += ((LinearLayout) dashboard.getChildAt(i)).getChildCount();
+            }
+            assertThat(tiles).isEqualTo(13);
+            assertDashboardFits(dashboard, 1024, 372);
+            assertDashboardFits(dashboard, 1024, 300);
+            TextView next = (TextView) ((LinearLayout) dashboard.getChildAt(0)).getChildAt(2);
+            assertThat(next.getText().toString()).isEqualTo("Dinner in Long Island City");
+            assertThat(next.getVisibility()).isEqualTo(View.VISIBLE);
+            assertThat(next.getMeasuredHeight()).isGreaterThan(0);
+            mask.set(511);
+            drive(mActivity, 511);
+            await(() -> dashboard.getChildCount() == 1);
+            assertThat(((LinearLayout) dashboard.getChildAt(0)).getChildCount()).isEqualTo(2);
+        }
+    }
+
+    private static void addVoiceRow(org.json.JSONArray components, org.json.JSONArray children,
+            String id, String type, String title) throws Exception {
+        org.json.JSONObject component = new org.json.JSONObject().put("id", id)
+                .put("component", type).put("title", title);
+        if ("Card".equals(type) || "route-hero".equals(id)) {
+            component.put("subtitle", "Hudson Yards to Queens Center · preview");
+        }
+        if ("Button".equals(type)) component.put("action", "navigate");
+        components.put(component);
+        children.put(id);
+    }
+
+    private static void assertDashboardFits(LinearLayout dashboard, int width, int height) {
+        dashboard.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        dashboard.layout(0, 0, width, height);
+        assertThat(dashboard.getMeasuredHeight()).isEqualTo(height);
+        assertThat(dashboard.canScrollVertically(-1)).isFalse();
+        assertThat(dashboard.canScrollVertically(1)).isFalse();
+        assertChildrenFit(dashboard);
+    }
+
+    private static void assertChildrenFit(LinearLayout parent) {
+        int occupied = parent.getPaddingTop() + parent.getPaddingBottom();
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View child = parent.getChildAt(i);
+            if (child.getVisibility() == View.GONE) continue;
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) child.getLayoutParams();
+            int extent = child.getMeasuredHeight() + params.topMargin + params.bottomMargin;
+            if (parent.getOrientation() == LinearLayout.VERTICAL) {
+                occupied += extent;
+            } else {
+                occupied = Math.max(occupied, extent + parent.getPaddingTop()
+                        + parent.getPaddingBottom());
+            }
+            assertWithMessage("height of %s in %s", child instanceof TextView text
+                    ? text.getText() : child.getClass().getSimpleName(), parent.getHeight())
+                    .that(child.getMeasuredHeight()).isGreaterThan(0);
+            assertThat(child.getTop()).isAtLeast(0);
+            assertThat(child.getBottom()).isAtMost(parent.getHeight());
+            if (child instanceof LinearLayout layout) assertChildrenFit(layout);
+        }
+        assertThat(occupied).isAtMost(parent.getMeasuredHeight());
     }
 
     @Test
