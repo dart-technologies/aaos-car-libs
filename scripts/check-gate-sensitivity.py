@@ -32,6 +32,14 @@ MINIMUM_MUTATIONS = 133
 # (name, file, old, new, gradle module, results dir under build/)
 MUTATIONS = [
     (
+        'guest client accepts a reply one byte over the cap',
+        'a2ui-guest-client/src/main/java/art/dart/a2ui/guest/A2uiGuestClient.java',
+        '        if (length < 0 || length > A2uiFrame.REPLY_CAP) {',
+        '        if (length < 0 || length > A2uiFrame.REPLY_CAP + 1) {',
+        ':a2ui-guest-client:testDebugUnitTest',
+        'a2ui-guest-client',
+    ),
+    (
         # Detected by the existing stop_unregistersFromTheUtil.
         'content limiter stop() registers instead of unregistering',
         'car-uxr-client-lib/src/com/android/car/uxr/UxrContentLimiterImpl.java',
@@ -1585,6 +1593,8 @@ BASELINE_EXECUTED = {}
 # Which test is expected to notice a given mutation, by substring. Without it any red test, even
 # one red for an unrelated reason, credits the mutation. Unnamed entries print their detectors.
 EXPECTED_DETECTOR = {
+    'guest client accepts a reply one byte over the cap':
+        'A2uiGuestClientTest.oversizeReplyRefusesBeforeReadingPayload',
     # The voice gate, both hosts.
     'host B opens the mic when transcription is forbidden': 'A2uiVoiceWiringTest',
     'host B accepts a transcript the vehicle forbids': 'A2uiVoiceWiringTest',

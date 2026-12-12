@@ -25,6 +25,7 @@
 :car-ui-lib	car-ui-lib
 :car-rotary-lib	car-rotary-lib
 :a2ui-model	a2ui-model
+:a2ui-guest-client	a2ui-guest-client
 :a2ui-host-carapp	a2ui-host-carapp
 :a2ui-host-carui	a2ui-host-carui
 :car-apps-common	car-apps-common
