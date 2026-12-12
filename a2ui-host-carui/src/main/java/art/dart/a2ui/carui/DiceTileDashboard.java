@@ -5,10 +5,12 @@
 package art.dart.a2ui.carui;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.CheckBox;
@@ -22,6 +24,7 @@ import art.dart.a2ui.policy.A2uiActionPolicy;
 import art.dart.a2ui.policy.A2uiVisibleTree;
 
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 final class DiceTileDashboard {
@@ -43,36 +46,56 @@ final class DiceTileDashboard {
         mChecks.clear();
         mHasTiles = false;
         mContent.removeAllViews();
+        List<A2uiComponent> rows = A2uiVisibleTree.renderableRows(root);
+        long tileCount = parked ? rows.stream().filter(DiceTileDashboard::isTile).count() : 0;
+        int viewportWidth = mContent.getWidth();
+        boolean wide = viewportWidth > 0 ? viewportWidth >= dp(900)
+                : mContent.getResources().getConfiguration().screenWidthDp >= 900;
+        int columns = (wide ? 3 : 2) + (tileCount > 6 ? 1 : 0);
+        int rowCount = (int) ((tileCount + columns - 1) / columns);
+        int gutter = rowCount > 2 ? 4 : 8;
+        A2uiComponent next = null;
+        if (parked) {
+            for (A2uiComponent component : rows) {
+                if (component.getType() == ComponentType.TEXT
+                        && "route-next".equals(component.getId())) next = component;
+            }
+        }
         LinearLayout row = null;
-        int columns = mContent.getResources().getConfiguration().screenWidthDp >= 900 ? 3 : 2;
-        for (A2uiComponent component : A2uiVisibleTree.renderableRows(root)) {
-            boolean heroText = "route-hero".equals(component.getId());
-            if (component.getType() == ComponentType.TEXT
-                    && (heroText || (parked && "route-next".equals(component.getId())))) {
-                row = null;
-                LinearLayout hero = panel(parked ? 0xff193d54 : 0xff18334a);
-                hero.addView(text(component.getTitle(), heroText ? (parked ? 52 : 64) : 26, true));
+        for (A2uiComponent component : rows) {
+            if (component.getType() == ComponentType.TEXT && "route-hero".equals(component.getId())) {
+                FittingPanel hero = new FittingPanel(parked ? 0xff193d54 : 0xff18334a, false,
+                        parked ? (next == null ? 124 : 166) : 168);
+                hero.addView(text(component.getTitle(), parked ? 52 : 64, true));
                 if (component.getSubtitle() != null) {
-                    hero.addView(text(component.getSubtitle(), heroText ? 21 : 18, false));
+                    hero.addView(text(component.getSubtitle(), 21, false));
                 }
-                if (heroText) hero.setMinimumHeight(dp(parked ? 124 : 168));
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-                params.setMargins(dp(8), dp(8), dp(8), dp(8));
-                mContent.addView(hero, params);
-            } else if (parked && (component.getType() == ComponentType.CARD
-                    || component.getType() == ComponentType.CHECK_BOX
-                    || component.getType() == ComponentType.BUTTON)) {
+                if (next != null) {
+                    hero.addView(text(next.getTitle(), 18, false));
+                }
+                LinearLayout.LayoutParams params = tileCount == 0
+                        ? new LinearLayout.LayoutParams(-1, -2)
+                        : new LinearLayout.LayoutParams(-1, 0, next == null ? .72f : .9f);
+                params.setMargins(dp(gutter), dp(gutter), dp(gutter), dp(gutter));
+                mContent.addView(hero, 0, params);
+            } else if (parked && isTile(component)) {
                 if (row == null || row.getChildCount() == columns) {
                     row = new LinearLayout(mContent.getContext());
-                    mContent.addView(row, new LinearLayout.LayoutParams(-1, -2));
+                    mContent.addView(row, new LinearLayout.LayoutParams(-1, 0, 1));
                 }
                 LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -1, 1);
-                params.setMargins(dp(8), dp(8), dp(8), dp(8));
+                params.setMargins(dp(gutter), dp(gutter), dp(gutter), dp(gutter));
                 row.addView(tile(component, binder, checks), params);
                 mHasTiles = true;
             }
         }
         return mContent.getChildCount() != 0;
+    }
+
+    private static boolean isTile(A2uiComponent component) {
+        return component.getType() == ComponentType.CARD
+                || component.getType() == ComponentType.CHECK_BOX
+                || component.getType() == ComponentType.BUTTON;
     }
 
     boolean hasTiles() {
@@ -83,13 +106,11 @@ final class DiceTileDashboard {
             CarUiRenderer.CheckBoxState checks) {
         boolean checkbox = component.getType() == ComponentType.CHECK_BOX;
         Accent accent = checkbox ? CHECKLIST : accentFor(component.getId());
-        LinearLayout tile = panel(accent.surface());
-        tile.setMinimumHeight(dp(192));
+        LinearLayout tile = new FittingPanel(accent.surface(), true, 192);
         A2uiActionPolicy.Decision decision = binder.decisionFor(component);
         boolean actionable = decision != null && decision != A2uiActionPolicy.Decision.REFUSE;
         TextView icon = text(accent.glyph(), 44, true);
         icon.setGravity(Gravity.CENTER);
-        icon.setIncludeFontPadding(false);
         icon.setTextColor(0xff14232b);
         icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         icon.setBackground(round(accent.color(), 34));
@@ -100,12 +121,14 @@ final class DiceTileDashboard {
             CheckBox check = new CheckBox(mContent.getContext());
             check.setText(component.getTitle());
             check.setTextSize(30);
+            check.setIncludeFontPadding(false);
+            check.setEllipsize(TextUtils.TruncateAt.END);
+            check.setButtonDrawable((Drawable) null);
             check.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             check.setTextColor(Color.WHITE);
             check.setPadding(0, 0, 0, 0);
             check.setMinHeight(0);
             check.setMinimumHeight(0);
-            check.setButtonTintList(ColorStateList.valueOf(CHECKLIST.color()));
             check.setEnabled(actionable);
             mChecks.put(component, new CheckTile(tile, icon, check));
             setChecked(component, checks.isChecked(component));
@@ -156,13 +179,78 @@ final class DiceTileDashboard {
         };
     }
 
-    private LinearLayout panel(int color) {
-        LinearLayout panel = new LinearLayout(mContent.getContext());
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setGravity(Gravity.CENTER_VERTICAL);
-        panel.setPadding(dp(24), dp(14), dp(24), dp(14));
-        panel.setBackground(round(color, 28));
-        return panel;
+    private final class FittingPanel extends LinearLayout {
+        private final boolean mHasGlyph;
+        private final int mPreferredHeight;
+        private final Map<TextView, Float> mTextSizes = new IdentityHashMap<>();
+
+        FittingPanel(int color, boolean hasGlyph, int preferredHeight) {
+            super(mContent.getContext());
+            mHasGlyph = hasGlyph;
+            mPreferredHeight = preferredHeight;
+            setOrientation(VERTICAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            setBackground(round(color, 28));
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            int height = MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED
+                    ? dp(mPreferredHeight) : MeasureSpec.getSize(heightSpec);
+            float scale = Math.min(1f, (float) height / dp(mPreferredHeight));
+            boolean roomy = scale >= .8f && MeasureSpec.getSize(widthSpec) >= dp(280);
+            int paddingX = dp(12 + 12 * scale);
+            int paddingY = dp(roomy ? 10 * scale : 2);
+            if (paddingX != getPaddingLeft() || paddingY != getPaddingTop()) {
+                setPadding(paddingX, paddingY, paddingX, paddingY);
+            }
+            for (int i = 0; i < getChildCount(); i++) {
+                TextView text = (TextView) getChildAt(i);
+                float original = mTextSizes.computeIfAbsent(text, TextView::getTextSize);
+                float size = original * scale;
+                float minimum = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14,
+                        getResources().getDisplayMetrics());
+                if (mHasGlyph && i == 0) {
+                    LayoutParams params = (LayoutParams) text.getLayoutParams();
+                    params.width = params.height = dp((roomy ? 68 : 52) * scale);
+                    params.bottomMargin = dp(roomy ? 8 * scale : 2);
+                } else {
+                    int lines = mHasGlyph && roomy ? 2 : 1;
+                    if (text.getMaxLines() != lines) text.setMaxLines(lines);
+                    int width = MeasureSpec.getSize(widthSpec) - 2 * paddingX
+                            - text.getCompoundPaddingLeft() - text.getCompoundPaddingRight();
+                    float measured = text.getPaint().measureText(text.getText().toString());
+                    if (lines == 1 && width > 0 && measured > 0 && text.getTextSize() > 0) {
+                        float fit = text.getTextSize() * width / measured;
+                        size = Math.min(size, fit);
+                    }
+                    size = Math.max(minimum, size);
+                }
+                if (Math.abs(text.getTextSize() - size) > .1f) {
+                    text.setTextSize(TypedValue.COMPLEX_UNIT_PX, size);
+                }
+            }
+            int remaining = height - 2 * paddingY;
+            int width = Math.max(0, MeasureSpec.getSize(widthSpec) - 2 * paddingX);
+            for (int i = 0; i < getChildCount(); i++) {
+                TextView text = (TextView) getChildAt(i);
+                LayoutParams params = (LayoutParams) text.getLayoutParams();
+                boolean glyph = mHasGlyph && i == 0;
+                int desired;
+                if (glyph) {
+                    desired = params.height + params.bottomMargin;
+                } else {
+                    text.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST),
+                            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                    desired = text.getMeasuredHeight();
+                }
+                int visibility = !glyph && i > (mHasGlyph ? 1 : 0) && desired > remaining
+                        ? GONE : VISIBLE;
+                if (text.getVisibility() != visibility) text.setVisibility(visibility);
+                if (visibility == VISIBLE) remaining -= desired;
+            }
+            super.onMeasure(widthSpec, heightSpec);
+        }
     }
 
     private GradientDrawable round(int color, int radius) {
@@ -177,6 +265,8 @@ final class DiceTileDashboard {
         TextView text = new TextView(context);
         text.setText(value);
         text.setTextSize(size);
+        text.setIncludeFontPadding(false);
+        text.setEllipsize(TextUtils.TruncateAt.END);
         text.setTextColor(bold ? Color.WHITE : 0xffc5dbeb);
         if (bold) text.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         return text;

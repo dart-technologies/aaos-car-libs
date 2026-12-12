@@ -188,7 +188,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     @Nullable private WinterOnboarding mWinter;
     @Nullable private DiceErrand mDice;
     private DiceTileDashboard mDiceDashboard;
-    private View mDiceDashboardScroll;
+    private View mDiceDashboardView;
     private boolean mDiceVoiceTurn;
     private boolean mShowingDiceTiles;
     @Nullable private String mPendingDiceSpeech;
@@ -889,8 +889,9 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mUnlimitedLabel = findViewById(R.id.unlimited_label);
         mUnlimitedColumn = findViewById(R.id.unlimited_column);
         mLimitedList = findViewById(R.id.limited_list);
-        mDiceDashboardScroll = findViewById(R.id.dice_dashboard_scroll);
-        mDiceDashboard = new DiceTileDashboard(findViewById(R.id.dice_dashboard));
+        LinearLayout diceDashboard = findViewById(R.id.dice_dashboard);
+        mDiceDashboardView = diceDashboard;
+        mDiceDashboard = new DiceTileDashboard(diceDashboard);
         mUnlimitedList = findViewById(R.id.unlimited_list);
         mLimitedList.setLayoutManager(new LinearLayoutManager(this));
         mUnlimitedList.setLayoutManager(new LinearLayoutManager(this));
@@ -1673,7 +1674,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                     && isParked(snapshot.getSource(), restrictions);
             boolean shown = mDiceDashboard.render(mRenderedRoot, parked, binder, checks);
             mLimitedList.setVisibility(View.GONE);
-            mDiceDashboardScroll.setVisibility(shown ? View.VISIBLE : View.GONE);
+            mDiceDashboardView.setVisibility(shown ? View.VISIBLE : View.GONE);
             updateBanner(snapshot.getSource(), restrictions.getActiveRestrictions());
             mEmptyState.setText(admission == null ? "Policy service unavailable"
                     : A2uiActionBinder.EMPTY_WHILE_DRIVING_NOTE);
@@ -3404,7 +3405,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
             mDiceVoiceTurn = false;
             mShowingDiceTiles = false;
             mPendingDiceSpeech = null;
-            mDiceDashboardScroll.setVisibility(View.GONE);
+            mDiceDashboardView.setVisibility(View.GONE);
             mShowingAgent = false;
             dropPendingTurn();
             mCorpusSurfaceId = caseId;
@@ -3430,7 +3431,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
         mDiceVoiceTurn = false;
         mShowingDiceTiles = false;
         mPendingDiceSpeech = null;
-        mDiceDashboardScroll.setVisibility(View.GONE);
+        mDiceDashboardView.setVisibility(View.GONE);
         mShowingAgent = false;
         mCorpusSurfaceId = caseId;
         mAgentBadge = null;

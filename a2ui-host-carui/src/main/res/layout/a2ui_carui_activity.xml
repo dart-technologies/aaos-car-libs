@@ -224,20 +224,14 @@
                 android:layout_weight="1"
                 tools:ignore="Instantiatable" />
 
-            <ScrollView
-                android:id="@+id/dice_dashboard_scroll"
+            <LinearLayout
+                android:id="@+id/dice_dashboard"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:id="@+id/dice_dashboard"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="@dimen/a2ui_space_l" />
-            </ScrollView>
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/a2ui_space_l"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
