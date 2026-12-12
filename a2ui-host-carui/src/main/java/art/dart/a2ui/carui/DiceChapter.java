@@ -19,6 +19,7 @@ enum DiceChapter {
 
     static final String CHECKOUT = "action-checkout";
     static final String CONFIRMATION = "modal-checkout";
+    static final int DINNER_DETOUR_MINUTES = 8;
     final String key;
     final String hero;
     final String subtitle;
@@ -79,7 +80,8 @@ enum DiceChapter {
                         "Preview · Arrive 6:22 PM direct / 6:30 PM via dinner")
                         .put("children", ids("row-route-1", "row-route-2")));
                 nodes.put(node("row-route-1", "Row", "Direct · 35 min", "Queens Center"));
-                nodes.put(node("row-route-2", "Row", "Dinner stop · +8 min", "Court Square Diner"));
+                nodes.put(node("row-route-2", "Row",
+                        "Dinner stop · +" + DINNER_DETOUR_MINUTES + " min", "Court Square Diner"));
                 add(nodes, children, node("divider-route", "Divider", null, null));
                 add(nodes, children, node("slider-detour", "Slider", "Maximum detour", null));
                 break;

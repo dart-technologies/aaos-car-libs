@@ -212,7 +212,8 @@ final class DiceChapterView {
             line.setBackgroundColor(0xff426477);
             right.addView(line, new LinearLayout.LayoutParams(-1, dp(1)));
         }
-        slider(right, node(root, "slider-detour", ComponentType.SLIDER), readOnly, false);
+        slider(right, node(root, "slider-detour", ComponentType.SLIDER), readOnly, false,
+                () -> compare(comparison, routes, mStops));
     }
 
     private void compare(LinearLayout comparison, @Nullable A2uiComponent routes, boolean stops) {
@@ -221,8 +222,11 @@ final class DiceChapterView {
         for (A2uiComponent row : routes.getChildren()) {
             if (row.getType() != ComponentType.ROW) continue;
             boolean direct = "row-route-1".equals(row.getId());
-            featureRow(comparison, row, direct ? "↗" : "◆", direct ? "Fastest" : "Dinner",
-                    direct ? MINT : GOLD, stops);
+            boolean overLimit = !direct && mDetour < DiceChapter.DINNER_DETOUR_MINUTES;
+            String badge = direct ? "Fastest" : overLimit ? "Over " + mDetour + " min limit"
+                    : "Dinner";
+            featureRow(comparison, row, direct ? "↗" : "◆", badge,
+                    direct ? MINT : overLimit ? MUTED : GOLD, stops);
         }
         if (routes.getSubtitle() != null) detail(comparison, routes.getSubtitle(), MINT);
     }
@@ -402,7 +406,7 @@ final class DiceChapterView {
             }
             if (chargers.getSubtitle() != null) detail(nearby, chargers.getSubtitle(), GOLD);
         }
-        slider(right, node(root, "slider-charge", ComponentType.SLIDER), readOnly, true);
+        slider(right, node(root, "slider-charge", ComponentType.SLIDER), readOnly, true, null);
     }
 
     void play(A2uiComponent component, DemoMediaController media) {
@@ -423,12 +427,13 @@ final class DiceChapterView {
     }
 
     private void slider(LinearLayout parent, @Nullable A2uiComponent component, boolean readOnly,
-            boolean charge) {
+            boolean charge, @Nullable Runnable onChange) {
         if (component == null) return;
         String units = charge ? "%" : " min";
         TextView label = addText(parent, component.getTitle() + " · "
                 + (charge ? mCharge : mDetour) + units, 15, true);
         SeekBar slider = new SeekBar(mContent.getContext());
+        slider.setTag(component.getId());
         slider.setContentDescription(component.getTitle());
         slider.setMin(charge ? 50 : 0);
         slider.setMax(charge ? 100 : 20);
@@ -439,6 +444,7 @@ final class DiceChapterView {
                 if (charge) mCharge = value;
                 else mDetour = value;
                 label.setText(component.getTitle() + " · " + value + units);
+                if (onChange != null) onChange.run();
             }
 
             @Override public void onStartTrackingTouch(SeekBar bar) { }

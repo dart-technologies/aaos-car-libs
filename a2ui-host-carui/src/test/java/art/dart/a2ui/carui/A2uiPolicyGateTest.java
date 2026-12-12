@@ -23,6 +23,7 @@ import android.view.View;
 import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
@@ -801,6 +802,36 @@ public class A2uiPolicyGateTest {
             assertThat(dashboard.findViewWithTag(DiceChapter.CHECKOUT).isEnabled()).isFalse();
             assertThat(calls.get()).isEqualTo(3);
         }
+    }
+
+    @Test
+    public void routeDetourLimitUpdatesDinnerOnBothTabs() throws Exception {
+        try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger())) {
+            start(server, DiceChapter.ROUTE.caseId());
+            View dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            await(() -> dashboard.findViewWithTag("slider-detour") != null);
+            SeekBar detour = dashboard.findViewWithTag("slider-detour");
+            assertThat(chapterText(dashboard, "Dinner")).isNotNull();
+            detour.setProgress(5);
+            assertThat(chapterText(dashboard, "Over 5 min limit")).isNotNull();
+            assertThat(chapterText(dashboard, "Court Square Diner")).isNotNull();
+            chapterText(dashboard, "Stops").performClick();
+            assertThat(chapterText(dashboard, "Over 5 min limit")).isNotNull();
+            detour.setProgress(8);
+            assertThat(chapterText(dashboard, "Over 5 min limit")).isNull();
+            assertThat(chapterText(dashboard, "Dinner")).isNotNull();
+        }
+    }
+
+    private static View chapterText(View dashboard, String text) {
+        ArrayList<View> matches = new ArrayList<>();
+        dashboard.findViewsWithText(matches, text, View.FIND_VIEWS_WITH_TEXT);
+        for (View match : matches) {
+            if (match instanceof TextView label && text.contentEquals(label.getText())) {
+                return label;
+            }
+        }
+        return null;
     }
 
     @Test
