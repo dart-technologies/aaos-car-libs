@@ -200,11 +200,14 @@ class Dice:
     """One /v1/dice turn: beat, then exact cache, then a live provider race."""
 
     def __init__(self, gateway, data: dict | None = None, providers: list[str] | None = None,
-                 deadline_ms: int = DEFAULT_DEADLINE_MS):
+                 deadline_ms: int | None = None):
         self.gateway = gateway
         self.data = data or load_data()
-        self.providers = providers
-        self.deadline_ms = deadline_ms
+        live = self.data.get("live", {})
+        # An explicit --dice-providers wins and races those providers' own realtime models.
+        self.providers = providers or live.get("providers")
+        self.models = {} if providers else live.get("models", {})
+        self.deadline_ms = deadline_ms or live.get("deadlineMs") or DEFAULT_DEADLINE_MS
         self.cache_dir = gateway.cache.root / "dice"
         self._pool = concurrent.futures.ThreadPoolExecutor(max_workers=8,
                                                            thread_name_prefix="dice-vendor")
@@ -212,11 +215,13 @@ class Dice:
         self._beats = {b["id"]: compose({"speech": b["speech"], **b["answer"]})
                        for b in self.data["beats"]}
 
-    def live_providers(self) -> list[str]:
+    def configured_providers(self) -> list[str]:
         names = self.providers or list(self.gateway.config["providers"])
         return [p for p in names if p in self.gateway.config["providers"]
-                and "realtime_low_latency" in self.gateway.config["providers"][p]["profiles"]
-                and self.gateway.transport(p) == "api"]
+                and "realtime_low_latency" in self.gateway.config["providers"][p]["profiles"]]
+
+    def live_providers(self) -> list[str]:
+        return [p for p in self.configured_providers() if self.gateway.transport(p) == "api"]
 
     def handle(self, request: Any) -> tuple[int, dict]:
         started = time.monotonic()
@@ -259,7 +264,8 @@ class Dice:
                 return self._reply(turn, started, "beat", speech, proposal, beat=beat["id"])
         system, user = build_prompt(self.data, turn["utterance"], turn["display"],
                                     turn["history"])
-        key = hashlib.sha256((system + "\0" + user).encode()).hexdigest()
+        models = ",".join(f"{p}:{self._model(p)}" for p in sorted(self.configured_providers()))
+        key = hashlib.sha256((models + "\0" + system + "\0" + user).encode()).hexdigest()
         hit = self._cache_get(key)
         if hit is not None and turn["mode"] != "live":
             return self._reply(turn, started, "cache", hit["speech"], hit["proposal"],
@@ -294,14 +300,18 @@ class Dice:
     def _ask(self, provider: str, system: str, user: str) -> tuple[str, str, str, dict]:
         chosen = self.gateway.settings(provider, "realtime_low_latency")
         spec = self.gateway.config["providers"][provider]
+        model = self._model(provider)
         done = self.gateway._complete(
-            spec["adapter"], spec["baseUrl"], chosen["model"], chosen.get("effort"),
+            spec["adapter"], spec["baseUrl"], model, chosen.get("effort"),
             min(int(chosen.get("maxTokens", LIVE_MAX_TOKENS)), LIVE_MAX_TOKENS),
             self.gateway._key(provider), system, user, ANSWER_SCHEMA,
             self.deadline_ms / 1000)
         answer = contract.parse_json(done.text)
         speech, proposal = compose(answer)
-        return provider, done.served_model or chosen["model"], speech, proposal
+        return provider, done.served_model or model, speech, proposal
+
+    def _model(self, provider: str) -> str:
+        return self.models.get(provider) or self.gateway.model(provider, "realtime_low_latency")
 
     def _reply(self, turn: dict, started: float, source: str, speech: str, proposal: dict,
                **extra) -> dict:

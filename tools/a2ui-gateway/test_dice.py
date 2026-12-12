@@ -60,7 +60,8 @@ class DiceCase(unittest.TestCase):
     def dice(self, vendor, env=None, offline=False, providers=None, deadline_ms=2000):
         gw = core.Gateway(core.load_config(), {"ANTHROPIC_API_KEY": KEY} if env is None else env,
                           self.cache, offline, complete=vendor, which=lambda command: None)
-        voice = dice.Dice(gw, providers=providers, deadline_ms=deadline_ms)
+        voice = dice.Dice(gw, providers=providers or list(contract.PROVIDERS),
+                          deadline_ms=deadline_ms)
         self.addCleanup(gw.close)
         self.addCleanup(voice.close)
         return voice
@@ -155,6 +156,41 @@ class TurnTest(DiceCase):
         status, again = voice.handle(request("Is there a good coffee stop on the way?"))
         self.assertEqual(again["source"], "cache")
         self.assertEqual(len(vendor.calls), 1)
+
+    def test_live_turns_default_to_the_dice_model_and_switch_by_provider(self):
+        env = {"META_API_KEY": KEY, "GEMINI_API_KEY": KEY}
+        vendor = Vendor()
+        gw = core.Gateway(core.load_config(), env, self.cache, complete=vendor,
+                          which=lambda command: None)
+        self.addCleanup(gw.close)
+        muse = dice.Dice(gw)
+        self.addCleanup(muse.close)
+        self.assertEqual((muse.live_providers(), muse.deadline_ms), (["muse"], 10000))
+        status, body = muse.handle(request("Where can I charge?"))
+        self.assertEqual((status, body["provider"]), (200, "muse"))
+        self.assertEqual([c["model"] for c in vendor.calls], ["muse-spark-1.3-contributor"])
+        gemini = dice.Dice(gw, providers=["gemini"])
+        self.addCleanup(gemini.close)
+        status, body = gemini.handle(request("Where can I charge?"))
+        self.assertEqual((status, body["source"], body["provider"]), (200, "live", "gemini"))
+        self.assertEqual(vendor.calls[-1]["model"],
+                         gw.model("gemini", "realtime_low_latency"))
+
+    def test_primed_answers_replay_offline_without_the_key(self):
+        primed = core.Gateway(core.load_config(), {"META_API_KEY": KEY}, self.cache,
+                              complete=Vendor(), which=lambda command: None)
+        self.addCleanup(primed.close)
+        voice = dice.Dice(primed)
+        self.addCleanup(voice.close)
+        self.assertEqual(voice.handle(request("Where can I charge?"))[1]["source"], "live")
+        offline = core.Gateway(core.load_config(), {}, self.cache, True,
+                               complete=Vendor(), which=lambda command: None)
+        self.addCleanup(offline.close)
+        replay = dice.Dice(offline)
+        self.addCleanup(replay.close)
+        status, body = replay.handle(request("Where can I charge?"))
+        self.assertEqual((status, body["source"], body["model"]),
+                         (200, "cache", "muse-spark-1.3-contributor"))
 
     def test_race_takes_the_first_valid_answer(self):
         vendor = Vendor(delays={"anthropic_messages": 0.5},

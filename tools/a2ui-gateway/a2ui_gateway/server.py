@@ -28,7 +28,8 @@ import ssl
 import sys
 import time
 
-from . import contract, core, dice as dice_voice
+from . import contract, core
+from . import dice as dice_voice
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8787
@@ -158,9 +159,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--offline", action="store_true",
                         help="serve cached outputs only; never call a vendor")
     parser.add_argument("--dice-providers", default="",
-                        help="comma-separated providers raced for live DICE turns "
-                             "(default: every provider with an API key)")
-    parser.add_argument("--dice-deadline-ms", type=int, default=dice_voice.DEFAULT_DEADLINE_MS)
+                        help="comma-separated providers raced for live DICE turns at their "
+                             "realtime models (default: \"live\" in dice-voice.json)")
+    parser.add_argument("--dice-deadline-ms", type=int, default=None,
+                        help="live DICE deadline (default: \"live\" in dice-voice.json)")
     args = parser.parse_args(argv)
 
     cert, key = CERT_DIR / "server.pem", CERT_DIR / "server.key"

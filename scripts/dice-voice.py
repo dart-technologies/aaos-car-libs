@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import concurrent.futures
 import http.client
 import json
 import os
@@ -40,6 +41,8 @@ import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DATA = ROOT / "a2ui-automotive" / "botopia" / "dice-voice.json"
+BRIDGES = ("One moment, I'm putting that together.", "Let me check that for you.",
+           "Okay, give me a second.")
 CLIPS = ROOT / "build" / "dice-voice"
 # Host B's debug trust bundle: the worker CA after `demo-gateway-tunnel.sh ca`, plus this
 # machine's own dev CA. Without a tunnel setup, the local CA alone.
@@ -267,6 +270,7 @@ class Session:
         self.args = args
         self.gateway = Gateway(args.host, args.port, args.token, args.cacert)
         self.history: list[dict] = []
+        self.bridged = 0
         try:
             self.gateway.warm()
         except OSError as error:
@@ -279,10 +283,21 @@ class Session:
         # The request goes out as the clip starts: by the time the driver stops talking, the
         # answer is usually back, so the car can respond the moment the sentence ends.
         audio = play(clip) if clip and not self.args.no_audio else None
-        reply = self.gateway.turn(utterance, self.args.mode, self.args.restrictions, self.history)
-        answered = time.monotonic()
+        answer = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+        pending = answer.submit(self._ask, utterance)
+        answer.shutdown(wait=False)
         if audio:
             audio.wait()
+        try:
+            reply, answered = pending.result(timeout=self.args.bridge_after)
+        except concurrent.futures.TimeoutError:
+            # A live model takes seconds: say so at once (speech only, the screen stays) instead
+            # of leaving the driver in silence. Recorded beats answer long before this fires.
+            if not self.args.dry_run:
+                deliver(utterance, {"speech": BRIDGES[self.bridged % len(BRIDGES)]},
+                        self.args.serial)
+            self.bridged += 1
+            reply, answered = pending.result()
         if not self.args.dry_run:
             deliver(utterance, reply, self.args.serial)
         done = time.monotonic()
@@ -303,6 +318,10 @@ class Session:
         if self.args.json:
             print(json.dumps(reply, indent=2, ensure_ascii=False))
         return reply
+
+    def _ask(self, utterance: str) -> tuple[dict, float]:
+        reply = self.gateway.turn(utterance, self.args.mode, self.args.restrictions, self.history)
+        return reply, time.monotonic()
 
     def beat(self, name: str) -> dict:
         table = beats()
@@ -363,6 +382,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-audio", action="store_true", help="do not play the beat clips")
     parser.add_argument("--json", action="store_true", help="also print the full reply")
     parser.add_argument("--max-seconds", type=float, default=12)
+    parser.add_argument("--bridge-after", type=float, default=0.4,
+                        help="seconds without an answer before the car says a short holding line")
     parser.add_argument("--pause", type=float, default=0.7,
                         help="seconds of silence after speech that end a mic turn")
     parser.add_argument("--mic-device", default="default",
