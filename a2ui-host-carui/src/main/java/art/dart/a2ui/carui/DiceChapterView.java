@@ -41,6 +41,7 @@ final class DiceChapterView {
     @Nullable private ArtworkSlideshow mSlideshow;
     @Nullable private VideoView mVideo;
     @Nullable private View mVideoOverlay;
+    @Nullable private Button mVideoStop;
     @Nullable private DemoMediaController mPlaying;
     private boolean mStops;
     private int mDetour = 10;
@@ -103,6 +104,7 @@ final class DiceChapterView {
         }
         mVideo = null;
         mVideoOverlay = null;
+        mVideoStop = null;
     }
 
     void reset() {
@@ -387,6 +389,15 @@ final class DiceChapterView {
             title.setPadding(dp(12), dp(7), dp(12), dp(7));
             title.setBackgroundColor(0xc0122030);
             overlay.addView(title, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+            Button stop = button("Stop video");
+            mVideoStop = stop;
+            styleButton(stop, GOLD, true);
+            stop.setVisibility(View.GONE);
+            stop.setOnClickListener(view -> stopVideo());
+            FrameLayout.LayoutParams stopParams = new FrameLayout.LayoutParams(
+                    -2, dp(40), Gravity.BOTTOM | Gravity.END);
+            stopParams.setMargins(dp(8), dp(8), dp(8), dp(8));
+            stage.addView(stop, stopParams);
             detail(left, video.getSubtitle(), GOLD);
         }
         A2uiComponent audio = node(root, "audio-coffee", ComponentType.AUDIO_PLAYER);
@@ -410,20 +421,31 @@ final class DiceChapterView {
     }
 
     void play(A2uiComponent component, DemoMediaController media) {
-        if (component.getType() == ComponentType.VIDEO && mVideo != null && mVideoOverlay != null) {
-            mVideo.setVisibility(View.VISIBLE);
-            mVideoOverlay.setVisibility(View.GONE);
+        if (component.getType() == ComponentType.VIDEO && mVideo != null) {
+            showVideo(true);
             media.playVideo(mVideo, R.raw.bbb_passenger);
         } else if (component.getType() == ComponentType.AUDIO_PLAYER) {
-            if (mVideo != null && mVideoOverlay != null) {
-                mVideo.setVisibility(View.INVISIBLE);
-                mVideoOverlay.setVisibility(View.VISIBLE);
-            }
+            showVideo(false);
             media.toggleAudio();
         } else {
             return;
         }
         mPlaying = media;
+    }
+
+    private void stopVideo() {
+        if (mPlaying != null) {
+            mPlaying.stop();
+            mPlaying = null;
+        }
+        showVideo(false);
+    }
+
+    private void showVideo(boolean playing) {
+        if (mVideo == null || mVideoOverlay == null || mVideoStop == null) return;
+        mVideo.setVisibility(playing ? View.VISIBLE : View.INVISIBLE);
+        mVideoOverlay.setVisibility(playing ? View.GONE : View.VISIBLE);
+        mVideoStop.setVisibility(playing ? View.VISIBLE : View.GONE);
     }
 
     private void slider(LinearLayout parent, @Nullable A2uiComponent component, boolean readOnly,

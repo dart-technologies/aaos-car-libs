@@ -805,6 +805,36 @@ public class A2uiPolicyGateTest {
     }
 
     @Test
+    public void inlineChapterVideoStopsFromItsVisibleControlAndOnMotion() throws Exception {
+        AtomicInteger mask = new AtomicInteger();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
+            start(server, DiceChapter.CHARGE.caseId());
+            android.media.session.MediaSession session =
+                    org.mockito.Mockito.mock(android.media.session.MediaSession.class);
+            mActivity.mDemoMedia.release();
+            mActivity.mDemoMedia = new DemoMediaController(mActivity, session);
+            View dashboard = mActivity.findViewById(R.id.dice_dashboard);
+            await(() -> chapterText(dashboard, "Play bundled clip") != null);
+            chapterText(dashboard, "Play bundled clip").performClick();
+            await(() -> chapterText(dashboard, "Stop video") != null);
+            org.mockito.Mockito.verify(session).setActive(true);
+
+            chapterText(dashboard, "Stop video").performClick();
+            org.mockito.Mockito.verify(session).setActive(false);
+            assertThat(chapterText(dashboard, "Play bundled clip")).isNotNull();
+            assertThat(chapterText(dashboard, "Stop video")).isNull();
+
+            chapterText(dashboard, "Play bundled clip").performClick();
+            await(() -> chapterText(dashboard, "Stop video") != null);
+            mask.set(511);
+            drive(mActivity, 511);
+            await(() -> chapterText(dashboard, "Nearby chargers") == null);
+            org.mockito.Mockito.verify(session, org.mockito.Mockito.times(2)).setActive(false);
+            assertThat(chapterText(dashboard, "Stop video")).isNull();
+        }
+    }
+
+    @Test
     public void routeDetourLimitUpdatesDinnerOnBothTabs() throws Exception {
         try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger())) {
             start(server, DiceChapter.ROUTE.caseId());
