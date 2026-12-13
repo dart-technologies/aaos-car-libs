@@ -46,6 +46,12 @@ _HESITATION = re.compile(r"^(?:u+[hm]+|h+m+|e+r+m*|a+h+|o+h+)$")
 DEFAULT_DEADLINE_MS = 6000
 LIVE_MAX_TOKENS = 1200
 _WORD = re.compile(r"\berrand(s)?\b", re.IGNORECASE)
+_QUALIFIER = re.compile(
+    r"\b(?:no|not|never|without|neither|nor|cannot|\w+n['’]t|if|unless|except|only|"
+    r"maybe|might|may|could|uncertain|unconfirmed|unverified|unknown|unable|"
+    r"pending|assuming|apparently|probably|possibly|estimat\w*|preview|sample|"
+    r"subject to|as of|depends on|outdated|stale)\b", re.IGNORECASE)
+_WORD_END = re.compile(r"\S+(?=\s|$)")
 _NORMAL = re.compile(r"[^a-z0-9 ]+")
 
 
@@ -121,7 +127,17 @@ def match_beat(data: dict, utterance: str) -> dict | None:
 
 def _clean(value: str, limit: int) -> str:
     value = " ".join(_WORD.sub(lambda m: "stops" if m.group(1) else "trip", value or "").split())
-    return value[:limit]
+    if len(value) <= limit:
+        return value
+    # A later qualifier can scope an earlier clause, even across punctuation.
+    if _QUALIFIER.search(value):
+        return ""
+    end = 0
+    for word in _WORD_END.finditer(value):
+        if word.end() >= limit:
+            break
+        end = word.end()
+    return value[:end].rstrip(" ,;:") + "…" if end else ""
 
 
 def _preview(subtitle: str) -> str:
@@ -145,9 +161,9 @@ def compose(answer: dict, chapter: str | None = None) -> tuple[str, dict]:
     # Each block is one root child plus the nodes it owns, so trimming never orphans a Row.
     blocks = [[{"id": "route-hero", "component": "Text", "title": title,
                 "subtitle": _preview(_clean(hero["subtitle"], 56))}]]
-    if _clean(answer["next"], 56):
-        blocks.append([{"id": "route-next", "component": "Text",
-                        "title": _clean(answer["next"], 56)}])
+    next_line = _clean(answer["next"], 56)
+    if next_line:
+        blocks.append([{"id": "route-next", "component": "Text", "title": next_line}])
     counts: dict[str, int] = {}
     for tile in answer["tiles"][:MAX_TILES]:
         counts[tile["kind"]] = counts.get(tile["kind"], 0) + 1

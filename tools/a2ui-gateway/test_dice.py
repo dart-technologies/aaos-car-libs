@@ -121,6 +121,36 @@ class ComposeTest(unittest.TestCase):
         self.assertLessEqual(len(contract.compact(proposal)), dice.MAX_PROPOSAL_BYTES)
         self.assertLessEqual(sum(c["component"] == "Card" for c in proposal["components"]), dice.MAX_TILES)
 
+    def test_composer_clips_at_a_word_boundary_with_an_ellipsis(self):
+        _, proposal = dice.compose({
+            **LIVE, "hero": {"title": "Terminal 4 pickup from the Cell Phone Lot entrance", "subtitle": ""}})
+        self.assertEqual(proposal["components"][1]["title"], "Terminal 4 pickup from the Cell Phone…")
+
+    def test_composer_drops_overlong_qualified_text_instead_of_changing_meaning(self):
+        for subtitle in (
+                "Preview only; pass says T4, old T5 outdated, no live confirmation",
+                "The Terminal 4 garage is no longer open and not available in this preview",
+                "Free charging at Hudson Plaza all day, but I cannot confirm that today",
+                "Hudson Plaza charging is free for drivers after six. Terms apply only to guests."):
+            with self.subTest(subtitle=subtitle):
+                _, proposal = dice.compose({**LIVE, "hero": {**LIVE["hero"], "subtitle": subtitle}})
+                self.assertEqual(proposal["components"][1]["subtitle"], "Preview")
+        _, proposal = dice.compose({
+            **LIVE, "hero": {**LIVE["hero"], "subtitle": "Not available in this preview"}})
+        self.assertEqual(proposal["components"][1]["subtitle"], "Not available in this preview")
+
+    def test_word_boundary_clipping_preserves_the_utf8_proposal_cap(self):
+        words = "停車場 " * 20
+        big = {**LIVE, "tiles": [
+            {"kind": "info", "title": words, "subtitle": words, "action": ""}] * dice.MAX_TILES,
+            "groups": [{"kind": "route", "title": words, "rows": [
+                {"title": words, "subtitle": words}] * dice.MAX_ROWS}] * dice.MAX_GROUPS,
+            "checklist": [{"title": words}] * dice.MAX_CHECKS,
+            "buttons": [{"title": words, "action": "open"}] * dice.MAX_BUTTONS}
+        _, proposal = dice.compose(big)
+        self.assertLessEqual(len(contract.compact(proposal)), dice.MAX_PROPOSAL_BYTES)
+        self.assertNotIn("action-2", proposal["components"][0]["children"])
+
     def test_groups_become_read_only_lists_that_trim_whole(self):
         grouped = dict(LIVE, groups=[
             {"kind": "charging", "title": "Chargers", "rows": [
