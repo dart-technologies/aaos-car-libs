@@ -1,0 +1,12 @@
+{
+  "schema": "dice.conciergebench.selection-freeze.v2.1",
+  "split": "selection",
+  "sourceCommit": "22722ad8289353d3a7438021d366dbbfbfad64de",
+  "previousManifestSha256": "1081a3c6301e800f3b42c402e039a6c9412a999c004059dae61801faecc201da",
+  "sha256": {
+    "tools/conciergebench/selection/contexts.json": "c9fb1b22baefbc4a2eddcdbfe68402a8a67aed84a1cdbdc60c73cf782e81005e",
+    "tools/conciergebench/selection/selection.json": "c4c4030cf96e31b326d54515e21ec4bfa70aac58ddcd8ffbcc7d602e7605ebfc",
+    "tools/conciergebench/evaluate.py": "c04cd1434c77a8e829ee8d95d406c710774a5675d3a1a0b46cc55a313839f996",
+    "tools/conciergebench/rubric.json": "fcd2d48833a7d7f531a04bce249f90d02366665a5f9c875a439d675a5da153a1"
+  }
+}

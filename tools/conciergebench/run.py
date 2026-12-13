@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 # Copyright (C) 2026 Dart Technologies
 # Licensed under the Apache License, Version 2.0.
-"""Run the frozen development suite via /v1/dice and a pinned portable a2uid."""
+"""Run frozen development or selection via /v1/dice and a pinned portable a2uid."""
 
 import argparse
 from collections import Counter
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 import datetime as dt
 import hashlib
 import http.client
 import importlib.util
 import json
+import os
 from pathlib import Path
 import secrets
 import subprocess
@@ -28,7 +29,7 @@ sys.path.insert(0, str(ROOT / "tools/a2ui-gateway"))
 
 from a2ui_gateway import adapters, contract, core, dice, server  # noqa: E402
 from evaluate import grade  # noqa: E402
-from report import comparison_row, summarize, write_report  # noqa: E402
+from report import comparison_row, decision_metrics, summarize, write_report  # noqa: E402
 
 MAX_LIVE_CALLS = 150
 MODEL = "muse-spark-1.3-contributor"
@@ -104,6 +105,60 @@ def freeze(mode="baseline", full_candidate=None):
                 or len(case["utterance"]) > dice.MAX_UTTERANCE_CHARS):
             raise ValueError(f"invalid states or utterance: {case['id']}")
     return manifest, corpus, cases, read_json(HERE / "rubric.json")
+
+
+def selection_freeze(development, contexts, cases):
+    name = "selection-manifest.v2.1.json"
+    frozen = committed_manifest(name)
+    source = frozen["sourceCommit"]
+    prefix = "tools/conciergebench/selection/"
+    original = git_file(source, prefix + "manifest.json")
+    if (frozen["split"] != "selection" or
+            hashlib.sha256(original).hexdigest() != frozen["previousManifestSha256"]):
+        raise ValueError("wrong original selection freeze")
+    original = json.loads(original)
+    if original["split"] != "selection" or original["qnxBaseline"] != development["qnxBaseline"]:
+        raise ValueError("selection must use the same daemon")
+    hashes = frozen["sha256"]
+
+    def blob(path):
+        raw = git_file(source, path)
+        if hashlib.sha256(raw).hexdigest() != original["sha256"][path]:
+            raise ValueError(f"frozen selection input has changed: {path}")
+        return json.loads(raw)
+
+    for path in (prefix + "contexts.json", prefix + "selection.json"):
+        if hashes[path] != original["sha256"][path]:
+            raise ValueError("selection corpus must not change")
+    evaluator_path = "tools/conciergebench/evaluate.py"
+    for path in (evaluator_path, "tools/conciergebench/rubric.json"):
+        if hashes[path] != development["sha256"][path] or digest(ROOT / path) != hashes[path]:
+            raise ValueError("selection must use the frozen v2.1 grader")
+    selection_contexts, selection_cases = blob(prefix + "contexts.json"), blob(prefix + "selection.json")
+    if (selection_contexts["categories"] != contexts["categories"]
+            or Counter(case["category"] for case in selection_cases) != dict.fromkeys(contexts["categories"], 3)
+            or len({case["id"] for case in selection_cases}) != 36
+            or {case["context"] for case in selection_cases} != selection_contexts["packs"].keys()
+            or {case["utterance"].casefold() for case in cases}
+            & {case["utterance"].casefold() for case in selection_cases}):
+        raise ValueError("unexpected independent selection coverage")
+    legacy = frozen_module("legacy_selection_evaluator", source, evaluator_path,
+                           original["sha256"][evaluator_path])
+    return selection_contexts, selection_cases, digest(HERE / name), legacy.grade, blob(prefix + "rubric.json")
+
+
+def selection_results(result, legacy_grader, legacy_rubric):
+    attempts = result["attempts"]
+    serialized = json.dumps(attempts, sort_keys=True, separators=(",", ":")).encode("ascii")
+    evidence = {key: value for key, value in result.items()
+                if key not in ("contexts", "cases", "attempts", "rubric")}
+    evidence["attemptEvidenceSha256"] = hashlib.sha256(serialized).hexdigest()
+    evidence["summary"] = decision_metrics(attempts)
+    cases = {case["id"]: case for case in result["cases"]}
+    legacy_attempts = [{**row, "grade": legacy_grader(row, cases[row["caseId"]], legacy_rubric)}
+                       for row in attempts]
+    evidence["legacySummary"] = decision_metrics(legacy_attempts)
+    return evidence
 
 
 def seconds_since(start):
@@ -231,19 +286,20 @@ def sdk_at(qnx_root):
 
 
 @contextmanager
-def policy_daemon(binary, out):
+def policy_daemon(binary, out, *, aggregate_only=False):
     # Unix-domain socket names are length limited; only ephemeral sockets belong here.
     with tempfile.TemporaryDirectory(prefix="dice-policy-") as short_path, (
-            out / "daemon.log").open("w", encoding="utf-8") as log:
+            Path(os.devnull) if aggregate_only else out / "daemon.log").open("w", encoding="utf-8") as log:
         drive, signal = Path(short_path) / "drive", Path(short_path) / "signal"
         args = [str(binary), "--admit-bind-state", "--socket", str(drive), "--signal-dev",
-                str(signal), "--verdict-log", str(out / "verdicts.jsonl")]
+                str(signal), "--verdict-log",
+                str(os.devnull if aggregate_only else out / "verdicts.jsonl")]
         proc = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT)
         try:
             until = time.monotonic() + 5
             while not (drive.exists() and signal.exists()):
                 if proc.poll() is not None or time.monotonic() >= until:
-                    raise RuntimeError("a2uid failed to listen; see daemon.log")
+                    raise RuntimeError("a2uid failed to listen" + ("" if aggregate_only else "; see daemon.log"))
                 time.sleep(0.01)
             yield str(drive), str(signal)
         finally:
@@ -329,6 +385,7 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True, help="new run directory")
     parser.add_argument("--max-live-calls", type=int, default=MAX_LIVE_CALLS)
     parser.add_argument("--plan", action="store_true", help="verify the committed freeze; no calls")
+    parser.add_argument("--split", choices=("development", "selection"), default="development")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--unknown-only", dest="state", action="store_const", const="unknown",
                        help="run only the pinned D2 candidate")
@@ -339,6 +396,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.comparison_baseline and not args.state:
         parser.error("--comparison-baseline requires --unknown-only or --moving-only")
+    if args.split == "selection" and not args.candidate:
+        parser.error("selection requires a named full-run candidate")
     manifest_sha = digest(HERE / "manifest.json")
     candidate = None
     runtime = dice
@@ -350,6 +409,13 @@ def main(argv=None):
         runtime = frozen_module("a2ui_gateway.dice_candidate", candidate["diceRef"], DICE_SOURCE,
                                 candidate["diceSha256"])
     manifest, contexts, cases, rubric = freeze(args.state or "baseline", candidate)
+    if args.split == "selection":
+        contexts, cases, selection_sha, legacy_grade, legacy_rubric = selection_freeze(
+            manifest, contexts, cases)
+        if args.candidate == "historical-baseline":
+            composer = catalog["variants"]["scaffold-control"]
+            runtime.compose = frozen_module("a2ui_gateway.dice_composer", composer["diceRef"],
+                                            DICE_SOURCE, composer["diceSha256"]).compose
     baseline = read_json(args.comparison_baseline) if args.comparison_baseline else None
     valid_labels = {OFFLINE_BASELINE_LABEL}
     if args.state == "moving":
@@ -396,8 +462,17 @@ def main(argv=None):
         result["runLabel"] = args.candidate
         result["candidateManifest"] = candidate
         result["candidateManifestSha256"] = digest(HERE / "hillclimb.json")
-    with http_gateway() as gateway, observe_adapter(), policy_daemon(daemon, out) as sockets, (
-            out / "attempts.jsonl").open("x", encoding="utf-8", errors="backslashreplace") as journal:
+    selection = args.split == "selection"
+    if selection:
+        result["selectionManifestSha256"] = selection_sha
+        result["composerSourceSha256"] = (composer if args.candidate == "historical-baseline"
+                                            else candidate)["diceSha256"]
+    cache_writes = patch.object(runtime.Dice, "_cache_put", lambda *_: None) if selection else nullcontext()
+    with (http_gateway() as gateway, observe_adapter(), cache_writes,
+          (policy_daemon(daemon, out, aggregate_only=True) if selection else
+           policy_daemon(daemon, out)) as sockets,
+          (nullcontext(None) if selection else (out / "attempts.jsonl").open(
+              "x", encoding="utf-8", errors="backslashreplace")) as journal):
         for case in cases:
             context = contexts["packs"][case["context"]]
             trip = bundled["trip"] if case.get("baselineContext") == "bundled" else {
@@ -412,11 +487,16 @@ def main(argv=None):
                 row = evaluate_attempt(gateway, cfg, env, out / "isolated-cache", data, sdk,
                                        sockets, case, state, rubric, fault, runtime)
                 result["attempts"].append(row)
-                journal.write(json.dumps(row, ensure_ascii=False) + "\n")
-                journal.flush()
-                print(case["id"], state, row["kind"], row["gateway"]["status"],
-                      row["grade"]["hardGateFailures"], flush=True)
+                if journal:
+                    journal.write(json.dumps(row, ensure_ascii=False) + "\n")
+                    journal.flush()
+                    print(case["id"], state, row["kind"], row["gateway"]["status"],
+                          row["grade"]["hardGateFailures"], flush=True)
     result["finishedAt"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    if selection:
+        write_json(out / "results.json", selection_results(result, legacy_grade, legacy_rubric))
+        print(f"Aggregate results: {out}", flush=True)
+        return 0
     result["summary"] = summarize(result)
     if baseline:
         result["comparison"] = [*baseline["comparison"],

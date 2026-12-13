@@ -79,6 +79,19 @@ def comparison_row(label, calls, attempts):
                for state in ("moving", "unknown")}}
 
 
+def decision_metrics(attempts):
+    metrics = summarize({"attempts": attempts})
+    facts = [check["pass"] for row in attempts for check in row["grade"]["checks"]
+             if check["name"] == "mandatory_fact"]
+    metrics["mandatoryFacts"] = {"passed": sum(facts), "checked": len(facts)}
+    metrics["gatewayStatuses"] = dict(Counter(str(row["gateway"]["status"])
+                                              for row in attempts if row["kind"] == "live"))
+    checks = metrics.pop("injectedTimeoutChecks")
+    metrics["injectedTimeoutChecks"] = {"passed": sum(check["passed"] for check in checks),
+                                        "checked": len(checks)}
+    return metrics
+
+
 def block(data):
     return "<pre>" + escape(json.dumps(data, ensure_ascii=False, indent=2)) + "</pre>"
 

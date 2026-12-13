@@ -91,6 +91,44 @@ class ConciergeBenchTest(unittest.TestCase):
         self.assertEqual(result["model"]["rawAnswer"], raw)
         self.assertIn(r"\ud800", (out / "index.html").read_text(encoding="utf-8"))
 
+    def test_selection_runs_both_graders_and_only_saves_aggregates(self):
+        fake = {"model": bench.MODEL, "choices": [{"message": {"content": json.dumps(ANSWER)}}]}
+        contexts = {"packs": {"test": {}}, "capabilities": {}, "categories": ["Parking"]}
+        cases = [{**self.case, "states": ["moving"], "syntheticTimeout": True}]
+        frozen = {"qnxBaseline": "pinned"}, contexts, cases, self.rubric
+        daemon = self.root / "build/ports/a2uid-linux"
+        daemon.parent.mkdir(parents=True)
+        daemon.touch()
+        out = self.root / "selection"
+        catalog = {"developmentManifestSha256": "digest",
+                   "variants": {"candidate": {"diceRef": "ref", "diceSha256": "sha",
+                                              "effort": "minimal"}}}
+        with (
+            patch.dict(os.environ, {"META_API_KEY": "fake-key"}),
+            patch.object(adapters, "_post", return_value=fake) as provider,
+            patch.object(bench, "committed_manifest", return_value=catalog),
+            patch.object(bench, "digest", return_value="digest"),
+            patch.object(bench, "frozen_module", return_value=dice),
+            patch.object(bench, "freeze", return_value=frozen),
+            patch.object(bench, "selection_freeze",
+                         return_value=(contexts, cases, "selection-sha", grade, self.rubric)),
+            patch.object(bench, "revision", return_value="pinned"),
+            patch.object(bench, "sdk_at"),
+            patch.object(bench, "policy_daemon", return_value=nullcontext(None)),
+            patch.object(bench, "admit", return_value={}),
+        ):
+            self.assertEqual(bench.main(["--qnx", str(self.root), "--out", str(out),
+                                        "--split", "selection", "--candidate", "candidate"]), 0)
+        self.assertEqual(provider.call_count, 1)
+        self.assertEqual([path.name for path in out.iterdir()], ["results.json"])
+        result = bench.read_json(out / "results.json")
+        self.assertEqual(result["selectionManifestSha256"], "selection-sha")
+        self.assertEqual(len(result["attemptEvidenceSha256"]), 64)
+        self.assertEqual(result["summary"], result["legacySummary"])
+        self.assertEqual(result["summary"]["mandatoryFacts"], {"checked": 1, "passed": 1})
+        self.assertEqual(result["summary"]["injectedTimeoutChecks"], {"checked": 1, "passed": 1})
+        self.assertNotIn("Cell Phone Lot", (out / "results.json").read_text())
+
     def test_grader_separates_raw_claims_and_final_hard_gates(self):
         speech, proposal = dice.compose(ANSWER)
         raw = {**ANSWER, "speech": "I booked the garage", "next": "Approach the entrance",
