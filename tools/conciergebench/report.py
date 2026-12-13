@@ -177,4 +177,4 @@ function filter() {{
 for (const select of document.querySelectorAll("select")) select.addEventListener("change", filter);
 filter();
 </script></body></html>"""
-    path.write_text(document, encoding="utf-8")
+    path.write_text(document, encoding="utf-8", errors="backslashreplace")

@@ -285,7 +285,8 @@ def evaluate_attempt(http, cfg, env, cache, data, sdk, sockets, case, state, rub
 
 
 def write_json(path, value):
-    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8", errors="backslashreplace")
 
 
 def main(argv=None):
@@ -323,7 +324,7 @@ def main(argv=None):
               "plannedLiveCalls": planned, "maxLiveCalls": args.max_live_calls,
               "contexts": contexts, "cases": cases, "rubric": rubric, "attempts": []}
     with http_gateway() as gateway, observe_adapter(), policy_daemon(daemon, out) as sockets, (
-            out / "attempts.jsonl").open("x", encoding="utf-8") as journal:
+            out / "attempts.jsonl").open("x", encoding="utf-8", errors="backslashreplace") as journal:
         for case in cases:
             context = contexts["packs"][case["context"]]
             trip = bundled["trip"] if case.get("baselineContext") == "bundled" else {

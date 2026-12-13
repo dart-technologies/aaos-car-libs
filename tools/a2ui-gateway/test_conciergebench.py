@@ -2,8 +2,10 @@
 # Licensed under the Apache License, Version 2.0.
 """Offline coverage for the ConciergeBench evidence and assertion path."""
 
+from contextlib import nullcontext
 import html.parser
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -61,6 +63,33 @@ class ConciergeBenchTest(unittest.TestCase):
         self.assertEqual(gateway["status"], 504)
         self.assertEqual(gateway["reply"]["error"], "timeout")
         self.assertNotIn("proposal", gateway["reply"])
+
+    def test_rejected_provider_surrogate_is_preserved_in_run_evidence(self):
+        raw = "\ud800"
+        fake = {"model": bench.MODEL,
+                "choices": [{"message": {"content": raw}, "finish_reason": "length"}]}
+        cases = [{**self.case, "states": ["parked"]}]
+        contexts = {"packs": {"test": {}}, "capabilities": {}, "categories": ["Parking"]}
+        frozen = {"qnxBaseline": "pinned"}, contexts, cases, self.rubric
+        daemon = self.root / "build/ports/a2uid-linux"
+        daemon.parent.mkdir(parents=True)
+        daemon.touch()
+        out = self.root / "run"
+        with (
+            patch.dict(os.environ, {"META_API_KEY": "fake-key"}),
+            patch.object(adapters, "_post", return_value=fake),
+            patch.object(bench, "freeze", return_value=frozen),
+            patch.object(bench, "revision", return_value="pinned"),
+            patch.object(bench, "sdk_at"),
+            patch.object(bench, "policy_daemon", return_value=nullcontext()),
+        ):
+            self.assertEqual(bench.main(["--qnx", str(self.root), "--out", str(out)]), 0)
+        journal = bench.read_json(out / "attempts.jsonl")
+        result = bench.read_json(out / "results.json")["attempts"][0]
+        self.assertEqual(journal, result)
+        self.assertEqual(result["gateway"]["status"], 502)
+        self.assertEqual(result["model"]["rawAnswer"], raw)
+        self.assertIn(r"\ud800", (out / "index.html").read_text(encoding="utf-8"))
 
     def test_grader_separates_raw_claims_and_final_hard_gates(self):
         speech, proposal = dice.compose(ANSWER)
