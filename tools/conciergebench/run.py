@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 import time
+from types import ModuleType
 from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
@@ -65,7 +66,16 @@ def committed_manifest(name):
     return json.loads(contents)
 
 
-def freeze(mode="baseline"):
+def frozen_module(name, ref, path, sha):
+    source = git_file(ref, path)
+    if hashlib.sha256(source).hexdigest() != sha:
+        raise ValueError(f"frozen source has changed: {path}")
+    module = ModuleType(name)
+    exec(compile(source, path, "exec"), module.__dict__)
+    return module
+
+
+def freeze(mode="baseline", full_candidate=None):
     manifest = committed_manifest("manifest.json")
     candidate = committed_manifest(CANDIDATES[mode][0]) if mode in CANDIDATES else None
     if candidate and candidate["baselineManifestSha256"] != digest(HERE / "manifest.json"):
@@ -73,7 +83,10 @@ def freeze(mode="baseline"):
     for name, sha in manifest["sha256"].items():
         actual = digest(ROOT / name)
         if name == DICE_SOURCE:
-            if candidate:
+            if full_candidate:
+                actual = hashlib.sha256(git_file(full_candidate["diceRef"], name)).hexdigest()
+                sha = full_candidate["diceSha256"]
+            elif candidate:
                 sha = candidate["diceSha256"]
             elif mode == "regrade":
                 actual = hashlib.sha256(git_file(manifest["aaosBaseline"], name)).hexdigest()
@@ -173,11 +186,11 @@ def http_gateway():
             thread.join()
 
 
-def turn(http, cfg, env, cache, data, case, state, inject_timeout=False):
+def turn(http, cfg, env, cache, data, case, state, inject_timeout=False, runtime=dice):
     model = {}
     gateway = core.Gateway(cfg, env, cache_dir=cache,
                            complete=instrument(model, inject_timeout=inject_timeout))
-    service = dice.Dice(gateway, data=data, deadline_ms=20 if inject_timeout else None)
+    service = runtime.Dice(gateway, data=data, deadline_ms=20 if inject_timeout else None)
     if service.live_providers() != ["muse"] or service._model("muse") != MODEL:
         raise ValueError("DICE must use only the Muse contributor fixture override")
     http.dice = service
@@ -292,8 +305,9 @@ def admit(sdk, sockets, proposal, state, transition=None):
     return result
 
 
-def evaluate_attempt(http, cfg, env, cache, data, sdk, sockets, case, state, rubric, fault=False):
-    gateway, model = turn(http, cfg, env, cache, data, case, state, fault)
+def evaluate_attempt(http, cfg, env, cache, data, sdk, sockets, case, state, rubric, fault=False,
+                     runtime=dice):
+    gateway, model = turn(http, cfg, env, cache, data, case, state, fault, runtime)
     proposal = gateway["reply"].get("proposal")
     transition = case.get("transition") if state == "parked" else None
     row = {"caseId": case["id"], "category": case["category"], "state": state,
@@ -320,12 +334,22 @@ def main(argv=None):
                        help="run only the pinned D2 candidate")
     modes.add_argument("--moving-only", dest="state", action="store_const", const="moving",
                        help="run only the pinned moving-scaffold candidate")
+    modes.add_argument("--candidate", help="full-run candidate ID from committed hillclimb.json")
     parser.add_argument("--comparison-baseline", type=Path, help="v2.1 baseline or D2 regrade results.json")
     args = parser.parse_args(argv)
     if args.comparison_baseline and not args.state:
         parser.error("--comparison-baseline requires --unknown-only or --moving-only")
-    manifest, contexts, cases, rubric = freeze(args.state or "baseline")
     manifest_sha = digest(HERE / "manifest.json")
+    candidate = None
+    runtime = dice
+    if args.candidate:
+        catalog = committed_manifest("hillclimb.json")
+        candidate = catalog["variants"].get(args.candidate)
+        if not candidate or catalog["developmentManifestSha256"] != manifest_sha:
+            parser.error("unknown candidate or mismatched development freeze")
+        runtime = frozen_module("a2ui_gateway.dice_candidate", candidate["diceRef"], DICE_SOURCE,
+                                candidate["diceSha256"])
+    manifest, contexts, cases, rubric = freeze(args.state or "baseline", candidate)
     baseline = read_json(args.comparison_baseline) if args.comparison_baseline else None
     valid_labels = {OFFLINE_BASELINE_LABEL}
     if args.state == "moving":
@@ -350,6 +374,8 @@ def main(argv=None):
     if not daemon.is_file():
         parser.error(f"build the pinned daemon first: {daemon}")
     cfg = core.load_config()
+    if candidate:
+        cfg["providers"]["muse"]["profiles"]["realtime_low_latency"]["effort"] = candidate["effort"]
     env = core.load_env(None, cfg["providers"]["muse"]["keyEnv"])
     if not env:
         parser.error("META_API_KEY must be bound in the process environment")
@@ -366,6 +392,10 @@ def main(argv=None):
         candidate_path = HERE / CANDIDATES[args.state][0]
         result["candidateManifest"] = read_json(candidate_path)
         result["candidateManifestSha256"] = digest(candidate_path)
+    if candidate:
+        result["runLabel"] = args.candidate
+        result["candidateManifest"] = candidate
+        result["candidateManifestSha256"] = digest(HERE / "hillclimb.json")
     with http_gateway() as gateway, observe_adapter(), policy_daemon(daemon, out) as sockets, (
             out / "attempts.jsonl").open("x", encoding="utf-8", errors="backslashreplace") as journal:
         for case in cases:
@@ -380,7 +410,7 @@ def main(argv=None):
                 variants.append((case["states"][0], True))
             for state, fault in variants:
                 row = evaluate_attempt(gateway, cfg, env, out / "isolated-cache", data, sdk,
-                                       sockets, case, state, rubric, fault)
+                                       sockets, case, state, rubric, fault, runtime)
                 result["attempts"].append(row)
                 journal.write(json.dumps(row, ensure_ascii=False) + "\n")
                 journal.flush()

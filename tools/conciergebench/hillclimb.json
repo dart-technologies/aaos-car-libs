@@ -1,0 +1,31 @@
+{
+  "schema": "dice.conciergebench.hillclimb.v1",
+  "developmentManifestSha256": "f1ab28c671f9f811146bfb5898fb0d700abe6a48e47453c988a75b092243cede",
+  "variants": {
+    "historical-baseline": {
+      "diceRef": "8b7d967a615f03605835caf6b77da8d5d55e501b",
+      "diceSha256": "bac06569730e4b67c07215528b1891fac1c6cf4501edbc93741cfe52312ba425",
+      "effort": "minimal"
+    },
+    "scaffold-control": {
+      "diceRef": "53c4e70fad763646e2fc5ab07cf7b5f19f71a717",
+      "diceSha256": "b5da4a46b4cec81b4aa080a52f3cb160cf0ab34c635c4433e1ace86909a114fe",
+      "effort": "minimal"
+    },
+    "grounded-subject": {
+      "diceRef": "054b41b0fea579e79b1e87de937f4fb9dfbcd862",
+      "diceSha256": "e0e70264058107bf2a7ef3a230417b92c661c0d4525ef0a1ea5a3b91bcfebf8d",
+      "effort": "minimal"
+    },
+    "spoken-answer": {
+      "diceRef": "bcd3f001a7fe33ffd8ea5bba5e1a3edc4bb30963",
+      "diceSha256": "9f0d63803df852f58156815f8e9501d5cc3b5e40d9db45afa30b8ec6db781813",
+      "effort": "minimal"
+    },
+    "spoken-answer-low": {
+      "diceRef": "bcd3f001a7fe33ffd8ea5bba5e1a3edc4bb30963",
+      "diceSha256": "9f0d63803df852f58156815f8e9501d5cc3b5e40d9db45afa30b8ec6db781813",
+      "effort": "low"
+    }
+  }
+}
