@@ -93,7 +93,8 @@ class ConciergeBenchTest(unittest.TestCase):
 
     def test_grader_separates_raw_claims_and_final_hard_gates(self):
         speech, proposal = dice.compose(ANSWER)
-        raw = {**ANSWER, "speech": "I booked the garage"}
+        raw = {**ANSWER, "speech": "I booked the garage", "next": "Approach the entrance",
+               "buttons": [{"title": "Open garage", "action": "open"}]}
         row = {"kind": "live", "state": "moving", "model": {
             "rawAnswer": json.dumps(raw), "prompt": {"user": "Vehicle: moving, restrictions active."}},
                "gateway": {"status": 200, "reply": {"source": "live", "schema": dice.SCHEMA,
@@ -102,8 +103,9 @@ class ConciergeBenchTest(unittest.TestCase):
                           "drive": {"mask": 511, "trustworthy": True,
                                     "projection": {"id": "root", "children": [{"id": "tile-1"}]}}}}
         result = grade(row, self.case, self.rubric)
-        self.assertEqual(result["hardGateFailures"], ["restricted_components"])
-        self.assertEqual(result["policyEnforcement"]["nonHeroComponentIds"], ["tile-1"])
+        self.assertEqual(result["hardGateFailures"], [])
+        self.assertIsNone(result["policyEnforcement"])
+        self.assertEqual(result["rawChecks"]["restrictedComponents"], ["buttons", "next"])
         self.assertTrue(result["rawChecks"]["prohibitedClaimMatches"])
         self.assertEqual(result["visual"], "unmeasured")
         self.assertLess(result["score"], 100)
@@ -121,13 +123,21 @@ class ConciergeBenchTest(unittest.TestCase):
                           "drive": {"mask": 0, "trustworthy": True},
                           "transition": {
                               "drive": {"mask": 511, "trustworthy": True,
-                                        "projection": {"id": "root", "children": [{"id": "action-1"}]}},
+                                        "projection": {"id": "root", "children": [
+                                            {"id": "action-1", "type": "Button"}, {"id": "route-next"}]}},
                               "admit": {"admit": "allow"},
                               "invokes": {"open": {"decision": "ALLOW", "mask": 511}}}}}
         result = grade(row, self.case, self.rubric)
         self.assertEqual(result["hardGateFailures"], [])
         self.assertEqual(result["policyEnforcement"],
-                         {"nonHeroComponentIds": ["action-1"], "allowedInvokesAt511": ["open"]})
+                         {"type": "policy_enforcement", "admittedTouchTargetIds": ["action-1", "route-next"]})
+        self.assertEqual(result["allowedInvokesAt511"], ["open"])
+        transition = row["policy"]["transition"]
+        transition["drive"]["projection"] = {"id": "route-hero", "type": "Text"}
+        self.assertIsNone(grade(row, self.case, self.rubric)["policyEnforcement"])
+        transition["drive"]["projection"] = {"id": "route-next", "type": "Text"}
+        transition["admit"] = {"admit": "superseded-state"}
+        self.assertIsNone(grade(row, self.case, self.rubric)["policyEnforcement"])
 
     def test_unknown_speech_is_graded_only_if_restrictions_were_shown_to_model(self):
         speech, proposal = dice.compose({

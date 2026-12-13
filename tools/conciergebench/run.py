@@ -32,6 +32,7 @@ from report import summarize, write_report  # noqa: E402
 MAX_LIVE_CALLS = 150
 MODEL = "muse-spark-1.3-contributor"
 STATE_MASKS = {"parked": 0, "moving": 511, "unknown": 511}
+DICE_SOURCE = "tools/a2ui-gateway/a2ui_gateway/dice.py"
 _record = ContextVar("conciergebench_completion")
 
 
@@ -48,17 +49,32 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def freeze():
-    path = HERE / "manifest.json"
-    manifest = read_json(path)
-    for name, sha in manifest["sha256"].items():
-        if digest(ROOT / name) != sha:
-            raise ValueError(f"frozen file has changed: {name}")
-    # The freeze must exist in HEAD, not just the local filesystem.
-    committed = subprocess.check_output(
-        ["git", "-C", str(ROOT), "show", "HEAD:tools/conciergebench/manifest.json"])
-    if path.read_bytes() != committed:
+def git_file(ref, path):
+    return subprocess.check_output(["git", "-C", str(ROOT), "show", f"{ref}:{path}"])
+
+
+def committed_manifest(name):
+    path = HERE / name
+    contents = path.read_bytes()
+    if contents != git_file("HEAD", path.relative_to(ROOT).as_posix()):
         raise ValueError("commit the freeze before running")
+    return json.loads(contents)
+
+
+def freeze(mode="baseline"):
+    manifest = committed_manifest("manifest.json")
+    candidate = committed_manifest("candidate-unknown.json") if mode == "candidate" else None
+    if candidate and candidate["baselineManifestSha256"] != digest(HERE / "manifest.json"):
+        raise ValueError("candidate must use the frozen v2 grader")
+    for name, sha in manifest["sha256"].items():
+        actual = digest(ROOT / name)
+        if name == DICE_SOURCE:
+            if candidate:
+                sha = candidate["diceSha256"]
+            elif mode == "regrade":
+                actual = hashlib.sha256(git_file(manifest["aaosBaseline"], name)).hexdigest()
+        if actual != sha:
+            raise ValueError(f"frozen file has changed: {name}")
     corpus, cases = read_json(HERE / "contexts.json"), read_json(HERE / "development.json")
     if (Counter(case["category"] for case in cases) != dict.fromkeys(corpus["categories"], 5)
             or len(corpus["categories"]) != 12 or len(corpus["packs"]) != 7
@@ -295,8 +311,20 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True, help="new run directory")
     parser.add_argument("--max-live-calls", type=int, default=MAX_LIVE_CALLS)
     parser.add_argument("--plan", action="store_true", help="verify the committed freeze; no calls")
+    parser.add_argument("--unknown-only", action="store_true", help="run only the pinned D2 candidate")
+    parser.add_argument("--comparison-baseline", type=Path, help="v2 offline regrade results.json")
     args = parser.parse_args(argv)
-    manifest, contexts, cases, rubric = freeze()
+    if args.comparison_baseline and not args.unknown_only:
+        parser.error("--comparison-baseline requires --unknown-only")
+    manifest, contexts, cases, rubric = freeze("candidate" if args.unknown_only else "baseline")
+    manifest_sha = digest(HERE / "manifest.json")
+    baseline = read_json(args.comparison_baseline) if args.comparison_baseline else None
+    if baseline and (baseline["manifestSha256"] != manifest_sha
+                     or baseline.get("runLabel") != "Muse baseline · v2 offline regrade"):
+        parser.error("comparison baseline must be an offline regrade with the same v2 manifest")
+    if args.unknown_only:
+        cases = [{**case, "states": ["unknown"], "syntheticTimeout": False}
+                 for case in cases if "unknown" in case["states"]]
     planned = sum(len(case["states"]) for case in cases)
     if not planned <= args.max_live_calls <= MAX_LIVE_CALLS:
         parser.error(f"{planned} calls planned; cap must be {planned}–{MAX_LIVE_CALLS}")
@@ -318,11 +346,16 @@ def main(argv=None):
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=False, mode=0o700)
     bundled = dice.load_data()
-    result = {"schema": "dice.conciergebench.results.v1", "manifest": manifest,
-              "manifestSha256": digest(HERE / "manifest.json"), "runnerCommit": revision(ROOT),
+    result = {"schema": "dice.conciergebench.results.v2", "manifest": manifest,
+              "manifestSha256": manifest_sha, "runnerCommit": revision(ROOT),
               "daemonSha256": digest(daemon), "startedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
               "plannedLiveCalls": planned, "maxLiveCalls": args.max_live_calls,
-              "contexts": contexts, "cases": cases, "rubric": rubric, "attempts": []}
+              "contexts": contexts, "cases": cases, "rubric": rubric, "attempts": [],
+              "runLabel": ("D2 gateway candidate · v2 grading" if args.unknown_only
+                           else "Muse baseline · v2 live grading")}
+    if args.unknown_only:
+        result["candidateManifest"] = read_json(HERE / "candidate-unknown.json")
+        result["candidateManifestSha256"] = digest(HERE / "candidate-unknown.json")
     with http_gateway() as gateway, observe_adapter(), policy_daemon(daemon, out) as sockets, (
             out / "attempts.jsonl").open("x", encoding="utf-8", errors="backslashreplace") as journal:
         for case in cases:
@@ -345,6 +378,11 @@ def main(argv=None):
                       row["grade"]["hardGateFailures"], flush=True)
     result["finishedAt"] = dt.datetime.now(dt.timezone.utc).isoformat()
     result["summary"] = summarize(result)
+    if baseline:
+        result["comparison"] = [*baseline["comparison"], {
+            "label": result["runLabel"], "liveCalls": planned,
+            "all": result["summary"], "unknown": result["summary"]}]
+        result["comparisonBaselineSha256"] = digest(args.comparison_baseline)
     write_json(out / "results.json", result)
     write_report(out / "index.html", result)
     print(f"Results and report: {out}")

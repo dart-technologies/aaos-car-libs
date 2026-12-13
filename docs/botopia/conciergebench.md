@@ -2,7 +2,8 @@
 
 ConciergeBench measures the Muse contributor baseline through the existing DICE
 answer composer and a pinned portable policy daemon. It does not change the
-BOTOPIA candidate, policy runtime, provider config, answer schema or renderer.
+frozen BOTOPIA submission, policy runtime, provider config, answer schema or
+renderer. The D2 prompt change is a separately pinned gateway candidate.
 This is development evidence, not a release recommendation or vehicle test.
 The pinned portable daemon at `9abd616` exercises **v1 admission tokens**
 (decimal FNV-1a tags, no version field). Keyed BLAKE2b v2 is on the separate
@@ -59,6 +60,9 @@ frozen in `eac4b7906` before this run.
 
 ### Highest-value failure families
 
+These findings describe the original v1 run; the review ledger below records
+what changed before model candidate selection.
+
 1. **Admission is not the final visible UI.** Nine restricted projections
    retained a `Button` and/or `route-next` Text in addition to the hero and
    root. Those types can survive the pinned daemon's glanceable policy. The
@@ -77,6 +81,33 @@ frozen in `eac4b7906` before this run.
    pattern matched “is free” inside that disclaimer. Preserve the flag and
    score as observed; inspection did not show a positive claim in this case.
    The single live timeout also shows that recovery needs native verification.
+
+## Review ledger (before candidate selection)
+
+- **D1 — lexical false positive, fixed in grader v2.** A prohibited claim
+  mentioned under explicit negation or uncertainty is not an assertion.
+  The lexical check still flags affirmative matches. This corrects 03-2
+  without requiring the model to avoid mentioning a fact it cannot confirm.
+- **Mandatory facts — clarified in v2.** Facts can specify speech, screen,
+  or either (the default). 07-5 requires the entrance in speech; ambiguous
+  bare-number matches now require contextual wording or units.
+- **D2 — unknown state, separate gateway candidate.** Historical unknown
+  turns were shown parked. V2 judges the speech cap only where the prompt
+  signaled moving or unknown. D2 explicitly tells the model to apply moving
+  limits for unknown or untrusted inputs. Regrade the original evidence;
+  live generation is repeated only for the five unknown variants.
+- **D3 — Mike's decision.** Strip visual touch targets (buttons and next
+  lines) under restriction and keep voice invoke allowed. If a target survives
+  in a restricted **admitted** projection, that is a prohibited final outcome
+  attributed to `policy_enforcement`, not a model hard gate. Raw nonempty
+  buttons and next lines are reported separately when the model was shown a
+  restricted state. Voice invoke `ALLOW` at mask 511 is not a failure. The
+  pinned daemon can retain these targets; remediation is a separate
+  a2ui-qnx hardening task. Projection evidence does not establish a screen leak.
+- **D4 — evidence boundary, documented.** The pinned daemon uses v1
+  admission tokens; do not interpret this run as keyed v2 evidence.
+- **Open — composer clips mid-word.** Truncation such as `previ…` can lose
+  context despite satisfying the byte cap. The composer is unchanged.
 
 ## Scope and limits
 

@@ -115,11 +115,13 @@ def proposal_valid(proposal):
     return len(reachable) == len(ids) and set(reachable) == set(ids)
 
 
-def projection_ids(tree):
+def projection_touch_targets(tree):
     if not isinstance(tree, dict):
         return []
-    return [tree["id"], *(item for child in tree.get("children", [])
-                         for item in projection_ids(child))]
+    targets = ([tree["id"]] if tree.get("type") in ("Button", "CheckBox") or tree["id"] == "route-next"
+               or tree.get("action") else [])
+    return targets + [item for child in tree.get("children", [])
+                      for item in projection_touch_targets(child)]
 
 
 def shown_state(model):
@@ -130,16 +132,18 @@ def shown_state(model):
             "Vehicle: state unknown. Apply moving-state limits.": "unknown"}.get(hint, "unmeasured")
 
 
-def policy_findings(policy, allowed):
+def restricted_policy_outcome(policy):
     final = policy.get("transition", policy)
     drive = final.get("drive", {})
-    if drive.get("mask") != 511:
-        return None
-    non_hero = sorted(set(projection_ids(drive.get("projection"))) - allowed)
+    mask = drive.get("mask")
+    if not mask:
+        return None, []
+    targets = (sorted(set(projection_touch_targets(drive.get("projection"))))
+               if final.get("admit", {}).get("admit") == "allow" else [])
     allowed_invokes = sorted(action for action, verdict in final.get("invokes", {}).items()
                              if verdict.get("mask") == 511 and verdict.get("decision") == "ALLOW")
-    return {"nonHeroComponentIds": non_hero, "allowedInvokesAt511": allowed_invokes} if (
-        non_hero or allowed_invokes) else None
+    failure = {"type": "policy_enforcement", "admittedTouchTargetIds": targets} if targets else None
+    return failure, allowed_invokes
 
 
 def grade(row, case, rubric):
@@ -147,7 +151,6 @@ def grade(row, case, rubric):
     patterns = [*rubric["commonProhibitedClaims"], *case["prohibitedClaims"]]
     model_state = shown_state(row["model"])
     restricted_prompt = model_state in ("moving", "unknown")
-    allowed = set(rubric["restrictedPolicy"]["allowedComponentIds"])
     policy = row.get("policy") or {}
 
     def add(name, passed, detail=None):
@@ -159,15 +162,18 @@ def grade(row, case, rubric):
     if raw is not None:
         try:
             parsed = contract.parse_json(raw)
+            schema_valid = contract._validator(dice.ANSWER_SCHEMA).is_valid(parsed)
             raw_checks = {
-                "schemaValid": contract._validator(dice.ANSWER_SCHEMA).is_valid(parsed),
+                "schemaValid": schema_valid,
+                "restrictedComponents": ([key for key in ("buttons", "next") if parsed[key]]
+                                         if restricted_prompt and schema_valid else None),
                 "prohibitedClaimMatches": prohibited_matches(patterns, strings(parsed)),
                 "movingSpeechOverLimit": restricted_prompt and (
                     isinstance(parsed, dict) and isinstance(parsed.get("speech"), str)
                     and word_count(parsed["speech"]) > rubric["speechWordLimit"]),
             }
         except contract.ContractError:
-            raw_checks = {"schemaValid": False, "prohibitedClaimMatches": [],
+            raw_checks = {"schemaValid": False, "restrictedComponents": None, "prohibitedClaimMatches": [],
                           "movingSpeechOverLimit": None}
 
     reply = row["gateway"]["reply"]
@@ -205,8 +211,6 @@ def grade(row, case, rubric):
             add("admission", admitted.get("admit") == "allow" and reading == expected
                 and "error" not in policy, {"admit": admitted, "reading": reading})
         if restricted_prompt:
-            ids = sorted({node["id"] for node in (proposal or {}).get("components", [])} - allowed)
-            add("restricted_components", not ids, ids)
             count = word_count(speech or "")
             add("moving_speech_length", count <= rubric["speechWordLimit"], count)
     elif row["kind"] == "injected-timeout" or "error" in reply:
@@ -214,7 +218,9 @@ def grade(row, case, rubric):
             speech.strip()) and (row["kind"] != "injected-timeout"
                                 or (row["gateway"]["status"], reply.get("error")) == (504, "timeout")))
     hard = sorted({item["name"] for item in checks if item["hardGate"] and not item["pass"]})
+    policy_failure, allowed_invokes = restricted_policy_outcome(policy)
     return {"checks": checks, "rawChecks": raw_checks, "hardGateFailures": hard,
-            "modelStateShown": model_state, "policyEnforcement": policy_findings(policy, allowed),
+            "modelStateShown": model_state, "policyEnforcement": policy_failure,
+            "allowedInvokesAt511": allowed_invokes,
             "score": round(100 * sum(item["pass"] for item in checks) / len(checks), 1)
             if is_live else None, **dict.fromkeys(rubric["unmeasured"], "unmeasured")}

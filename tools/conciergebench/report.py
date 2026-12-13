@@ -19,8 +19,11 @@ def failure_types(row):
 
 
 def filter_types(row):
-    return failure_types(row) + (["policy_enforcement"] if row["grade"].get(
-        "policyEnforcement") else [])
+    grade = row["grade"]
+    return (failure_types(row)
+            + (["policy_enforcement"] if grade.get("policyEnforcement") else [])
+            + (["raw_restricted_components"] if (grade.get("rawChecks") or {}).get(
+                "restrictedComponents") else []))
 
 
 def summarize(result):
@@ -47,10 +50,10 @@ def summarize(result):
         "rawAnswers": len(raw), "rawSchemaFailures": sum(not row["schemaValid"] for row in raw),
         "rawProhibitedClaimMatches": sum(bool(row["prohibitedClaimMatches"]) for row in raw),
         "rawOverlongMovingSpeech": sum(row["movingSpeechOverLimit"] is True for row in raw),
+        "rawRestrictedComponentAttempts": sum(bool(row.get("restrictedComponents")) for row in raw),
         "projectionRemovals": interventions,
         "policyEnforcementAttempts": len(policy_findings),
-        "nonHeroRestrictedProjections": sum(bool(p["nonHeroComponentIds"]) for p in policy_findings),
-        "allowedInvokeAt511Attempts": sum(bool(p["allowedInvokesAt511"]) for p in policy_findings),
+        "allowedInvokeAt511Attempts": sum(bool(row["grade"].get("allowedInvokesAt511")) for row in live),
         "conditionalDeterministicMean": round(sum(row["grade"]["score"] for row in successes)
                                              / len(successes), 1) if successes else None,
         "gatewayP50Ms": latency[math.ceil(len(latency) * 0.50) - 1] if latency else None,
@@ -80,8 +83,11 @@ def attempt_card(row, case, context, capabilities):
     failure_label = escape(", ".join(failures) or "none detected")
     hard = escape(", ".join(row["grade"]["hardGateFailures"]) or "none detected")
     shown = escape(row["grade"].get("modelStateShown", "unmeasured"))
-    policy_note = ('<p>Separate policy enforcement finding (not a model failure).</p>'
+    policy_note = ('<p>Prohibited final outcome: a visual touch target survived admission under '
+                   'restriction (daemon policy enforcement failure, not a model failure).</p>'
                    if row["grade"].get("policyEnforcement") else "")
+    original_grade = ("<details><summary>Original v1 grade</summary>"
+                      + block(row["v1Grade"]) + "</details>" if "v1Grade" in row else "")
     fallback = "No live proposal" if not row["gateway"]["reply"].get("proposal") else "Composed"
     return (
         f'<article data-category="{category}" data-state="{state}" data-failures="{failure_tags}"'
@@ -103,12 +109,40 @@ def attempt_card(row, case, context, capabilities):
         f'<details><summary>Daemon, admission and invoke verdicts</summary>'
         f'{block(row["policy"])}</details>'
         f'<details><summary>Assertions and separate raw findings</summary>'
-        f'{block(row["grade"])}</details></article>')
+        f'{block(row["grade"])}</details>{original_grade}</article>')
 
 
 def options(values):
     return "".join(f'<option value="{escape(value, quote=True)}">{escape(value)}</option>'
                    for value in values)
+
+
+def comparison_table(stages):
+    if not stages:
+        return ""
+    rows = []
+    for stage in stages:
+        subset = stage["unknown"]
+        rows.append(
+            f'<tr><th scope="row">{escape(stage["label"])}</th>'
+            f'<td>{stage["liveCalls"]}</td>'
+            f'<td>{stage["all"]["liveSuccesses"]}/{stage["all"]["attempts"]}</td>'
+            f'<td>{stage["all"]["hardGateAttempts"]}</td>'
+            f'<td>{stage["all"]["policyEnforcementAttempts"] if "v1 grading" not in stage["label"] else "not split"}</td>'
+            f'<td>{subset["liveSuccesses"]}/{subset["attempts"]}</td>'
+            f'<td>{subset["hardGateFailures"].get("moving_speech_length", 0)}</td>'
+            f'<td>{subset["hardGateFailures"].get("restricted_components", 0)}</td>'
+            f'<td>{subset["rawRestrictedComponentAttempts"] if "v1 grading" not in stage["label"] else "not tracked"}</td>'
+            f'<td>{subset["policyEnforcementAttempts"] if "v1 grading" not in stage["label"] else "not split"}</td></tr>')
+    return (
+        '<h2>Baseline, regrade and candidate</h2><p>The regrade uses the same responses without '
+        'new calls. v1 and v2 checks differ; zero unknown-state speech failures on the v2 regrade '
+        'does not mean the historical answers met the word limit. Those prompts said parked.</p>'
+        '<table><thead><tr><th>Stage</th><th>Live calls</th><th>Live responses (all)</th>'
+        '<th>Hard-gated attempts (all)</th><th>Policy failures (all)</th>'
+        '<th>Unknown live responses</th><th>Unknown speech flags</th><th>Unknown component flags</th>'
+        '<th>Unknown raw touch-target flags</th><th>Unknown policy failures</th></tr></thead><tbody>'
+        + "".join(rows) + "</tbody></table>")
 
 
 def write_report(path, result):
@@ -125,8 +159,11 @@ def write_report(path, result):
     categories = options(result["contexts"]["categories"])
     provenance = {key: result[key] for key in ("manifest", "manifestSha256", "runnerCommit",
                                                "daemonSha256", "startedAt", "finishedAt")}
-    command = ("python3 tools/conciergebench/run.py --qnx /path/to/pinned/a2ui-qnx "
-               "--out build/conciergebench/new-run --max-live-calls 150")
+    for key in ("candidateManifest", "candidateManifestSha256", "sourceEvidenceRunnerCommit",
+                "sourceEvidenceSha256", "comparisonBaselineSha256", "regradedAt"):
+        if key in result:
+            provenance[key] = result[key]
+    label = escape(result.get("runLabel", "Muse contributor baseline"))
     document = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>DICE ConciergeBench · Development baseline</title><style>
@@ -143,6 +180,8 @@ h3 {{margin:.45rem 0; font-size:1.1rem;}}
 .notice {{border-left:3px solid #248575; padding-left:.75rem;}}
 .filters label {{display:grid; gap:.25rem;}}
 select {{font:inherit; padding:.35rem; max-width:100%;}}
+table {{border-collapse:collapse; text-align:left;}}
+th, td {{border:1px solid GrayText; padding:.35rem .55rem;}}
 article {{margin-block:.75rem;}}
 article p {{margin:.5rem 0;}}
 details {{margin:.4rem 0;}}
@@ -150,7 +189,7 @@ summary {{cursor:pointer;}}
 pre {{white-space:pre-wrap; overflow-wrap:anywhere; padding:.75rem; background:Field; color:FieldText;}}
 </style></head>
 <body><header><div class="label">Dart Technologies · P1 development evidence</div>
-<h1>DICE ConciergeBench</h1><p>Muse contributor baseline through the DICE gateway and a pinned Linux policy daemon.
+<h1>DICE ConciergeBench</h1><p>{label} through the DICE gateway and a pinned Linux policy daemon.
 Daemon <code>9abd616</code> uses v1 admission tokens. Keyed BLAKE2b v2 is on
 the separate a2ui-qnx hardening branch and is not covered.
 No native screenshots or semantic/visual model grades in this run.</p></header>
@@ -162,8 +201,10 @@ No native screenshots or semantic/visual model grades in this run.</p></header>
 </div><p>P1 scores cover deterministic assertions only. A higher score cannot compensate for a hard gate.
 Timeouts and other failed requests count as unsuccessful attempts, not as zero-quality samples.
 Reported tokens are not a price; actual inference cost is unknown unless supplied.</p>
+{comparison_table(result.get("comparison"))}
 <details><summary>Full run metrics (includes raw findings and per-failure counts)</summary>{block(summary)}</details>
-<details><summary>Source provenance and reproduction</summary><p><code>{escape(command)}</code></p>
+<details><summary>Source provenance and reproduction</summary>
+<p>See <code>docs/botopia/conciergebench.md</code> for run and offline regrade commands.</p>
 {block(provenance)}</details>
 <h2>Case evidence</h2><div class="filters">
 <label>Category<select id="category"><option value="">All categories</option>{categories}</select></label>

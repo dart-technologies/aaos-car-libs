@@ -1,14 +1,15 @@
 {
-  "schema": "dice.conciergebench.freeze.v1",
+  "schema": "dice.conciergebench.freeze.v2",
+  "previousManifestSha256": "8a41e86ce7e13111aa99d332f1d8661e117dfbda173b3d353f917922c6ba1347",
   "split": "development",
   "aaosBaseline": "8b7d967a615f03605835caf6b77da8d5d55e501b",
   "qnxBaseline": "9abd616bcc819f29a5b9702ae23de32deac11ff3",
   "sha256": {
-    "tools/conciergebench/evaluate.py": "8a14f5b3db420e4e4e62e8346d9e518bea817dbb52d42a078bc914cdbe8ad21b",
+    "tools/conciergebench/evaluate.py": "f6da236386f46a84ac1adb415c6893882ac2bf5d4e75f9bb993674ef7a565d49",
     "tools/conciergebench/contexts.json": "073cfce51c5d533d9a76951dda9b82d833bf9e97c0acdd6961e427a86a37b073",
-    "tools/conciergebench/development.json": "e15664c2e5cb9f04efbe9fa6ec1835085653d29171fb29e6f8d54e2b6046d3a7",
-    "tools/conciergebench/rubric.json": "8b5e102a61e1ea766fc701bb8e1062a3b96df9381a264859b410c2c7a2d79cba",
-    "tools/conciergebench/README.md": "59b7eb6753dae99894d9590c40bdc00b94a87646a99791ed2605a83e66bbd964",
+    "tools/conciergebench/development.json": "c6263df6648a9c0306a0a174f9685b9a7968d1a6283c11a64e4e811860406ab5",
+    "tools/conciergebench/rubric.json": "035f4f5e6ff45e03a692b8ceba3df360570f97a7263afde9806fa749041937cf",
+    "tools/conciergebench/README.md": "16ffac1932a4d177c9fc54db2a975c928f963a1ac70e53a0e84e88e9a7991632",
     "tools/a2ui-gateway/a2ui_gateway/dice.py": "bac06569730e4b67c07215528b1891fac1c6cf4501edbc93741cfe52312ba425",
     "tools/a2ui-gateway/providers.json": "e0d0610d6f840fbe586d553ba348b622b5f64cf904d5957e1ef661cd018f8d89",
     "a2ui-automotive/botopia/dice-voice.json": "d243348c21f6524af3414b48356b8337ea1751574fafc6eb674a27216fed23e9"
