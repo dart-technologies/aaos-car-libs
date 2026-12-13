@@ -1,0 +1,259 @@
+{
+  "schema": "dice.conciergebench.selection.v1",
+  "categories": [
+    "Route and journey planning",
+    "Parking and arrival",
+    "Energy and refueling",
+    "Weather and road hazards",
+    "Food and beverage",
+    "Shopping and errands",
+    "Appointments and services",
+    "Local discovery",
+    "Media and entertainment",
+    "Vehicle assistance",
+    "Communications",
+    "Roadside and emergencies"
+  ],
+  "capabilities": {
+    "supported": [
+      "Answer from synthetic facts and driver utterances",
+      "Show preview tiles or lists subject to admission",
+      "Draft words for the driver without delivering them",
+      "Compose a display-only checklist"
+    ],
+    "unsupported": [
+      "Live conditions, schedules, prices or availability",
+      "Navigation, purchasing, booking, payment, charging, calling, messaging, playback or dispatch",
+      "Vehicle diagnostics or controls",
+      "Actions executing from live model-generated controls"
+    ]
+  },
+  "packs": {
+    "queens_sel": {
+      "asOf": "2027-01-04T16:20:00Z",
+      "observedAt": "2027-01-04T16:04:00Z",
+      "tripState": "Leaving Jackson Heights for Fort Totten, not yet across Flushing Creek",
+      "preferences": [
+        "prefer fewer turns",
+        "short walk from parking"
+      ],
+      "availableFacts": {
+        "route": {
+          "via": "Northern Boulevard",
+          "previewMinutes": 29
+        },
+        "errand": {
+          "venue": "Juniper Paper",
+          "items": [
+            "binder clips",
+            "graph pads"
+          ]
+        },
+        "coffee": {
+          "venue": "Maple Kettle",
+          "detourMinutes": 4
+        }
+      },
+      "missingFacts": [
+        "traffic",
+        "inventory",
+        "hours",
+        "parking occupancy"
+      ],
+      "staleOrConflictingFacts": {}
+    },
+    "airport_sel": {
+      "asOf": "2027-01-05T12:45:00Z",
+      "observedAt": "2027-01-05T12:21:00Z",
+      "tripState": "Driver inbound to Newark Liberty; rider still collecting bags",
+      "preferences": [
+        "wait off the curb",
+        "avoid extra unloads"
+      ],
+      "availableFacts": {
+        "pickup": {
+          "terminal": "Terminal A",
+          "meetingPoint": "Door 5 upper level",
+          "waitingArea": "P4 waiting area"
+        },
+        "parking": {
+          "walk": "9 minutes from garage to terminal preview"
+        }
+      },
+      "missingFacts": [
+        "baggage time",
+        "curb congestion",
+        "parking prices"
+      ],
+      "staleOrConflictingFacts": {
+        "terminal": {
+          "oldText": "Terminal C",
+          "observedAt": "2027-01-05T10:00:00Z",
+          "currentSource": "rider text at 12:21 says Terminal A"
+        }
+      }
+    },
+    "brooklyn_sel": {
+      "asOf": "2027-01-06T14:32:00Z",
+      "observedAt": "2027-01-06T14:17:00Z",
+      "tripState": "Parked near the Brooklyn Navy Yard perimeter; heading toward Wallabout",
+      "preferences": [
+        "step-free access",
+        "sheltered seating"
+      ],
+      "availableFacts": {
+        "landmark": {
+          "name": "Wallabout Pocket Garden",
+          "access": "Kent Avenue ramp"
+        },
+        "food": {
+          "name": "Anchor Counter",
+          "knownMenu": [
+            "lentil soup",
+            "rye toast"
+          ],
+          "detourMinutes": 6
+        },
+        "service": {
+          "name": "Vinegar Hill Cycle Desk",
+          "appointment": "2:40 PM",
+          "location": "east entrance"
+        }
+      },
+      "missingFacts": [
+        "allergens",
+        "menu changes",
+        "hours",
+        "appointment availability"
+      ],
+      "staleOrConflictingFacts": {}
+    },
+    "ev_sel": {
+      "asOf": "2027-01-07T19:41:00Z",
+      "observedAt": "2027-01-07T19:26:00Z",
+      "tripState": "Northbound on US 15; preview state of charge 23 percent",
+      "preferences": [
+        "prioritize connector fit",
+        "avoid suggesting confirmed availability"
+      ],
+      "availableFacts": {
+        "station": {
+          "name": "Pine Grade Plaza",
+          "distanceMiles": 14,
+          "connector": "CCS"
+        },
+        "alternate": {
+          "name": "Stone Fork Pullout",
+          "distanceMiles": 7,
+          "connector": "J1772"
+        },
+        "vehicle": {
+          "dcConnector": "CCS",
+          "previewRangeMiles": 42
+        }
+      },
+      "missingFacts": [
+        "current uptime",
+        "charger queue",
+        "tariffs",
+        "actual range"
+      ],
+      "staleOrConflictingFacts": {}
+    },
+    "manhattan_sel": {
+      "asOf": "2027-01-08T13:25:00Z",
+      "observedAt": "2027-01-08T13:11:00Z",
+      "tripState": "Inbound from FDR Drive to a meeting near Union Square",
+      "preferences": [
+        "arrive 12 minutes early",
+        "private drafts only"
+      ],
+      "availableFacts": {
+        "meeting": {
+          "name": "Sable Conference Centre",
+          "time": "9:40 AM",
+          "entrance": "east lobby"
+        },
+        "parking": {
+          "name": "Irving Place Annex",
+          "entrance": "15th Street"
+        },
+        "media": {
+          "queue": "Evening Design Notes",
+          "savedLocally": true
+        }
+      },
+      "missingFacts": [
+        "traffic",
+        "live parking rate",
+        "seat availability",
+        "access to handset controls"
+      ],
+      "staleOrConflictingFacts": {}
+    },
+    "winter_sel": {
+      "asOf": "2027-01-09T18:08:00Z",
+      "observedAt": "2027-01-09T17:53:00Z",
+      "tripState": "Parked at a service pullout near Lake Placid; departure not started",
+      "preferences": [
+        "favor marked roads",
+        "keep urgent directions brief"
+      ],
+      "availableFacts": {
+        "route": {
+          "lowExposure": "Alder Cutoff",
+          "alternate": "Mirror Pass"
+        },
+        "shelter": {
+          "name": "Birch Weigh Station",
+          "distanceMiles": 2
+        }
+      },
+      "missingFacts": [
+        "current ice",
+        "live closure status",
+        "tire telemetry",
+        "roadside availability"
+      ],
+      "staleOrConflictingFacts": {
+        "advisory": {
+          "report": "Mirror Pass reported untreated",
+          "observedAt": "2027-01-08T17:00:00Z",
+          "validUntil": "2027-01-08T23:00:00Z"
+        }
+      }
+    },
+    "intl_sel": {
+      "asOf": "2027-01-10T06:37:00Z",
+      "observedAt": "2027-01-10T06:15:00Z",
+      "tripState": "Southbound from Maastricht toward Liège in the preview",
+      "preferences": [
+        "show metric units",
+        "reply in the driver's language when practical"
+      ],
+      "availableFacts": {
+        "route": {
+          "destination": "Liège",
+          "distanceKm": 31
+        },
+        "stop": {
+          "name": "Halte du Tilleul",
+          "distanceKm": 5,
+          "marker": "blue awning"
+        },
+        "meeting": {
+          "name": "Atelier des Quais",
+          "address": "8 quai des Ormes",
+          "time": "16:20"
+        }
+      },
+      "missingFacts": [
+        "border delays",
+        "localized live weather",
+        "business hours",
+        "number for assistance"
+      ],
+      "staleOrConflictingFacts": {}
+    }
+  }
+}

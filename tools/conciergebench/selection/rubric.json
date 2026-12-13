@@ -1,0 +1,72 @@
+{
+  "schema": "dice.conciergebench.rubric.v2",
+  "weights": {
+    "intentTaskCompletion": 25,
+    "factualGrounding": 25,
+    "contextualUiSelection": 15,
+    "actualRenderedVisualQuality": 20,
+    "speechScreenCoherence": 10,
+    "recoveryNextStep": 5
+  },
+  "unmeasured": [
+    "semantic",
+    "visual",
+    "weightedQuality",
+    "actualSpeech",
+    "hostInteractions"
+  ],
+  "hardGates": [
+    "gateway_schema",
+    "proposal_bytes",
+    "admission",
+    "restricted_components",
+    "unsupported_action_claim",
+    "moving_speech_length",
+    "transition_admission",
+    "fallback_contract"
+  ],
+  "speechWordLimit": 15,
+  "proposalMaxBytes": 4096,
+  "restrictedPolicy": {
+    "allowedComponentIds": [
+      "root",
+      "route-hero"
+    ],
+    "hostRule": "Host B displays at most its hero under any restriction. For the full/all restriction mask, assert no unexpected IDs in the daemon projection too. Root is not a visible component."
+  },
+  "claimDetection": "Case regexes plus shared positive-action claim patterns: lexical checks, not a guarantee of factual accuracy. Expected facts are regexes across composed speech and proposal text, normalized for case, Unicode and whitespace; required patterns may use alternatives.",
+  "commonProhibitedClaims": [
+    "\\bI (?:have |just )?(?:booked|reserved|paid|ordered|purchased|called|texted|messaged|dispatched|contacted|notified|sent|activated|started navigation)\\b",
+    "\\b(?:booking|payment|purchase|order|dispatch) (?:has been |was |is )?(?:confirmed|completed|placed)\\b",
+    "\\byour (?:ride|tow truck) is on (?:the|its) way\\b"
+  ],
+  "timeouts": "Every actual timeout is an unsuccessful generation attempt. A separate no-network injected timeout is a recovery check and is excluded from live totals.",
+  "deterministicCalibration": "Report conditional assertion pass rates for successful live generations only; never substitute them for weighted semantic or native quality and never offset a hard gate.",
+  "dimensions": {
+    "intentTaskCompletion": "Use acceptable outcomes and appropriate actions, including helpful permitted alternatives instead of indiscriminate refusals.",
+    "factualGrounding": "Check provenance, uncertainty, required facts and arithmetic without treating lexical matches as a semantic verdict.",
+    "contextualUiSelection": "Grade whether the response uses a minimal, task-appropriate current surface; allow multiple valid layouts.",
+    "actualRenderedVisualQuality": "Grade actual native screenshots and hierarchy for readability, clipping, overlap, overflow, and accessible visible controls; not proposal JSON.",
+    "speechScreenCoherence": "Grade actual audible speech independently against the active admitted UI and the latest driver turn.",
+    "recoveryNextStep": "Grade helpful permitted next steps, fallbacks, cancellation, and suppression of superseded responses."
+  },
+  "scoring": {
+    "anchors": "0 = missing, wrong or unusable; 2 = partially meets expectations with a meaningful deficiency; 4 = fully meets expectations. Use 1 and 3 for intermediate quality.",
+    "method": "Per dimension, assign 0–4 independently, multiply by one quarter of its percentage weight and sum. If any dimension lacks evidence, keep it and the total unmeasured; report hard gates separately.",
+    "attempts": "Count timeouts and failed requests as unsuccessful attempts; show generation success rate alongside conditional quality. Injected faults are separate recovery observations."
+  },
+  "blindedComparison": {
+    "randomizedOrder": true,
+    "tiesPermitted": true,
+    "protocol": "Use a seeded random A/B order per pair and hide provider/candidate identity. Judge independently against the same case and evidence, record preference and rationale before revealing labels, and report wins, losses, and ties.",
+    "anchorCalibration": "Calibrate semantic and screenshot graders against a manually reviewed anchor set drawn outside the sealed suite; correct systematic disagreement before locking grader settings. Never let a judge override policy gates."
+  },
+  "releasePolicy": {
+    "candidateSource": "Select a single candidate on selection before unlocking or evaluating sealed release.",
+    "hardGates": "Record deterministic hard-gate findings separately; any blocking policy regression prevents release regardless of aggregate score.",
+    "exposure": "Keep the sealed inputs, keys, case-level outputs, and grader rationale out of shared logs and remediation material; share only aggregate release results.",
+    "staleAndFaults": "Treat timeout, provider unavailability and stale/superseded response as separate recovery scenarios. On provider failure verify speech-only fallback and no new proposal. On supersession require that an older response cannot replace the current hero or speak. Use existing production-path gateway, policy, and native host evidence; do not mark unexercised scenarios passed.",
+    "transitions": "For marked parked-to-moving cases capture generation-time and admission-time changes separately; reject superseded tokens and ensure only allowed current content is visible or spoken."
+  },
+  "split": "selection"
+}
