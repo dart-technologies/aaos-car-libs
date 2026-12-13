@@ -47,6 +47,13 @@ class NativeEvidenceTest(unittest.TestCase):
                          [{"type": "clipped_text", "component": "route-hero", "text": "Preview only"}])
         self.assertEqual(speech, [{"utteranceId": "new", "result": 0, "text": "Preview only"}])
 
+    def test_hierarchy_ellipsis_is_truncation_not_missing_text(self):
+        proposal = {"components": [{"id": "route-hero", "subtitle": "Valley Route · preview"}]}
+        nodes = [{"bounds": "[0,0][50,50]", "text": "Valley Route · previ…"}]
+        self.assertEqual(
+            native.native_issues(proposal, {"id": "route-hero"}, nodes, [], "unknown"),
+            [{"type": "clipped_text", "component": "route-hero", "text": "Valley Route · preview"}])
+
     def test_distinguishes_policy_retention_from_native_touch_leak(self):
         proposal = {"components": [{"id": "button", "title": "Save", "action": "save"}]}
         projection = {"id": "root", "children": [{"id": "button"}]}

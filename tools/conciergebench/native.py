@@ -190,12 +190,13 @@ def visible_center(node):
 
 def native_issues(proposal, projection, nodes, frame, state):
     admitted = set(projection_ids(projection))
+    visible_text = {n.get("text", "") for n in nodes if visible_center(n)}
     issues = []
     for component in proposal["components"]:
         cid = component["id"]
         if state != "parked" and ("action" in component or cid == "route-next"
                                  or component.get("component") in ("Button", "CheckBox")):
-            if any(n.get("text") == component.get("title") and visible_center(n) for n in nodes):
+            if component.get("title") in visible_text:
                 issues.append({"type": "restricted_target_visible", "component": cid})
             elif cid in admitted:
                 issues.append({"type": "daemon_retained_host_hidden", "component": cid})
@@ -203,9 +204,12 @@ def native_issues(proposal, projection, nodes, frame, state):
         if cid not in admitted:
             continue
         for text in (component.get(k) for k in ("title", "subtitle") if component.get(k)):
-            relevant = [n for n in nodes if visible_center(n) and n.get("text") == text]
+            ellipsized = any(label.endswith("…") and text.startswith(label[:-1])
+                             and len(label) > 1 for label in visible_text)
             matching_layout = [f for f in frame or [] if f["text"] == text]
-            issue = ("missing_text" if not relevant else "layout_unobserved" if not matching_layout
+            issue = ("clipped_text" if text not in visible_text and ellipsized
+                     else "missing_text" if text not in visible_text
+                     else "layout_unobserved" if not matching_layout
                      else "clipped_text" if all(f["clipped"] for f in matching_layout) else None)
             if issue:
                 issues.append({"type": issue, "component": cid, "text": text})
