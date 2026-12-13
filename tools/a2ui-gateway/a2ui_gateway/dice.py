@@ -219,9 +219,14 @@ the hero on the trip. Driving status is in the request; while moving keep speech
 
 
 def build_prompt(data: dict, utterance: str, display: dict, history: list[dict]) -> tuple[str, str]:
-    moving = bool(display.get("activeRestrictions"))
+    mask = display.get("activeRestrictions")
+    if display.get("trustworthy") is not True or type(mask) is not int or mask < 0:
+        vehicle = ("state unknown. Apply moving-state limits.",
+                   "Use only the hero on screen and keep speech to 15 words or fewer.")
+    else:
+        vehicle = ("moving, restrictions active." if mask else "parked.",)
     lines = ["Bundled preview trip (sample data):", contract.canonical(data["trip"]).decode(),
-             f"Vehicle: {'moving, restrictions active' if moving else 'parked'}."]
+             "Vehicle: " + "\n".join(vehicle)]
     for turn in history[-MAX_HISTORY:]:
         lines.append(f"Earlier driver: {turn.get('utterance', '')[:MAX_UTTERANCE_CHARS]}")
         lines.append(f"Earlier you said: {turn.get('speech', '')[:200]}")

@@ -282,6 +282,20 @@ class TurnTest(DiceCase):
         self.assertIn("moving", vendor.calls[0]["user"])
         self.assertIn("go to Queens Center", vendor.calls[0]["user"])
 
+    def test_untrusted_or_missing_state_uses_moving_limits(self):
+        vendor = Vendor()
+        voice = self.dice(vendor)
+        for display in ({"activeRestrictions": 0, "trustworthy": False},
+                        {"activeRestrictions": 511, "trustworthy": False},
+                        {"trustworthy": True}, {}):
+            with self.subTest(display=display):
+                turn = dict(request("What is next?", mode="live"), display=display)
+                self.assertEqual(voice.handle(turn)[0], 200)
+                prompt = vendor.calls[-1]["user"]
+                self.assertIn("Vehicle: state unknown. Apply moving-state limits.", prompt)
+                self.assertIn("only the hero on screen and keep speech to 15 words or fewer", prompt)
+                self.assertNotIn("Vehicle: parked.", prompt)
+
 
 class ServerTest(DiceCase):
     def test_http_route_and_auth(self):
