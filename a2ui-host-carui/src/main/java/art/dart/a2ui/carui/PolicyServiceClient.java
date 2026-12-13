@@ -99,9 +99,9 @@ final class PolicyServiceClient {
             PolicyJson drive = exchange(key, frame, deadline);
             Map<?, ?> reply = drive.read();
             Reading reading = reading(reply);
-            Map<?, ?> token = object(reply.get("token"));
-            String id = unsigned(token, "id");
-            String tag = unsigned(token, "tag");
+            object(reply.get("token"));
+            String token = drive.token();
+            if (token.length() > MAX_REQUEST_BYTES) throw protocolError();
             String projection = drive.projection();
             if (projection == null || projection.length() > MAX_PROJECTION_BYTES
                     || projection.getBytes(StandardCharsets.UTF_8).length > MAX_PROJECTION_BYTES) {
@@ -120,9 +120,9 @@ final class PolicyServiceClient {
             remaining(deadline);
 
             deadline = System.nanoTime() + RPC_NANOS;
-            Map<?, ?> admit = exchange(key, frame(fields("op", "admit",
-                    "token", fields("id", id, "tag", tag), "projection", projection)), deadline)
-                    .read();
+            Map<?, ?> admit = exchange(key, frame("{\"op\":\"admit\",\"token\":" + token
+                    + ",\"projection\":" + PolicyJson.encode(projection, MAX_REQUEST_BYTES)
+                    + "}"), deadline).read();
             if (admit.size() != 1 || !"allow".equals(admit.get("admit"))) {
                 throw protocolError();
             }
@@ -190,7 +190,11 @@ final class PolicyServiceClient {
     }
 
     private static ByteBuffer frame(Map<?, ?> request) throws IOException {
-        String json = PolicyJson.encode(request, MAX_REQUEST_BYTES);
+        return frame(PolicyJson.encode(request, MAX_REQUEST_BYTES));
+    }
+
+    private static ByteBuffer frame(String json) throws IOException {
+        if (json.length() > MAX_REQUEST_BYTES) throw protocolError();
         ByteBuffer body = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(json));
         if (body.remaining() > MAX_REQUEST_BYTES) throw protocolError();
         ByteBuffer frame = ByteBuffer.allocate(4 + body.remaining());
@@ -256,17 +260,6 @@ final class PolicyServiceClient {
             builder.addChild(component(object(child), ids));
         }
         return builder.build();
-    }
-
-    private static String unsigned(Map<?, ?> object, String key) throws IOException {
-        String value = string(object, key);
-        if (!value.matches("[0-9]{1,20}")) throw protocolError();
-        try {
-            Long.parseUnsignedLong(value);
-        } catch (NumberFormatException invalid) {
-            throw protocolError();
-        }
-        return value;
     }
 
     private static Map<?, ?> object(Object value) throws IOException {

@@ -93,7 +93,8 @@ public class A2uiPolicyGateTest {
 
     @Test
     public void missingOrRefusedAdmissionNeverRendersOrFallsBack() throws Exception {
-        for (String admit : new String[]{null, "{\"admit\":\"superseded-state\"}"}) {
+        for (String admit : new String[]{null, "{\"admit\":\"superseded-state\"}",
+                "{\"admit\":\"expired\"}", "{\"admit\":\"unknown-reason\"}"}) {
             CountDownLatch replied = new CountDownLatch(1);
             try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
                 request(in);

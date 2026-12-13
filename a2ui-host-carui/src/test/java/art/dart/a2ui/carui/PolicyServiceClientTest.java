@@ -69,6 +69,43 @@ public class PolicyServiceClientTest {
     }
 
     @Test
+    public void forwardsOpaqueTokenBytesUnchanged() throws Exception {
+        for (String tag : new String[]{"0123456789abcdef0123456789abcdef",
+                "ASNFZ4mrze8BI0VniavN7w=="}) {
+            String token = "{ \"v\" : \"test\\u002dversion\", \"tag\" : \"" + tag
+                    + "\", \"extension\" : [null, 1e+02] }";
+            try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
+                request(in);
+                reply(out, drive(0, PROJECTION, "{}").replace(
+                        "{\"id\":\"18446744073709551615\",\"tag\":\"003\"}", token));
+                PolicyJson admit = new PolicyJson(new String(
+                        LoopbackPolicyServer.requestBytes(in), StandardCharsets.UTF_8));
+                Map<?, ?> wire = admit.read();
+                assertThat(wire.get("op")).isEqualTo("admit");
+                assertThat(wire.get("projection")).isEqualTo(PROJECTION);
+                assertThat(admit.token()).isEqualTo(token);
+                reply(out, "{\"admit\":\"allow\"}");
+            })) {
+                assertThat(server.client().admit(new PolicyServiceClient.Proposal(PROPOSAL))
+                        .mTree.getTitle()).isEqualTo("Hiver ❄ \"x}\" \\ ☃");
+            }
+        }
+    }
+
+    @Test
+    public void oversizedTokenDoesNotSendAnAdmitRequest() throws Exception {
+        try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
+            request(in);
+            reply(out, drive(0, PROJECTION, "{}").replace("\"003\"",
+                    "\"" + "é".repeat(PolicyServiceClient.MAX_REQUEST_BYTES / 2) + "\""));
+            assertThat(in.read()).isEqualTo(-1);
+        })) {
+            assertThrows(IOException.class, () -> server.client().admit(
+                    new PolicyServiceClient.Proposal(PROPOSAL)));
+        }
+    }
+
+    @Test
     public void requestCapUsesBytesAndReplyCapRejectsUnsignedOverflow() throws Exception {
         AtomicInteger requests = new AtomicInteger();
         try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
@@ -90,7 +127,10 @@ public class PolicyServiceClientTest {
     public void rejectsTruncationMalformedJsonWrongDisplayAndNonAllowAdmissions() throws Exception {
         for (String drive : new String[]{null, "{\"projection\":null,\"projection\":null}",
                 drive(0, PROJECTION, "{}").replace("\"driver\"", "\"passenger\""),
-                drive(0, PROJECTION, "{}").replace("\"tag\":\"003\"", "\"tag\":3"),
+                drive(0, PROJECTION, "{}").replace(
+                        "{\"id\":\"18446744073709551615\",\"tag\":\"003\"}", "null"),
+                drive(0, PROJECTION, "{}").replace(
+                        "{\"id\":\"18446744073709551615\",\"tag\":\"003\"}", "[]"),
                 drive(0, PROJECTION, "{}").replace(PROJECTION, "\"" + "x".repeat(4097) + "\"")}) {
             try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
                 request(in);
@@ -107,6 +147,7 @@ public class PolicyServiceClientTest {
             }
         }
         for (String verdict : new String[]{"{}", "{\"admit\":\"superseded-state\"}",
+                "{\"admit\":\"expired\"}", "{\"admit\":\"unknown-reason\"}",
                 "{\"admit\":\"projection-tampered\"}", "{\"admit\":true}",
                 "{\"admit\":\"allow\"} {}", "{\"admit\":\"allow\",\"error\":{}}"}) {
             try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {

@@ -21,6 +21,7 @@ final class PolicyJson {
     private int mOffset;
     private int mNodes;
     private String mProjection;
+    private String mToken;
 
     PolicyJson(String input) {
         mInput = input;
@@ -35,6 +36,10 @@ final class PolicyJson {
 
     String projection() {
         return mProjection;
+    }
+
+    String token() {
+        return mToken;
     }
 
     private Object value(int depth) throws IOException {
@@ -55,6 +60,9 @@ final class PolicyJson {
                 result.put(key, value(depth + 1));
                 if (depth == 1 && "projection".equals(key)) {
                     mProjection = mInput.substring(start, mOffset);
+                }
+                if (depth == 1 && "token".equals(key)) {
+                    mToken = mInput.substring(start, mOffset);
                 }
                 space();
             } while (take(','));
