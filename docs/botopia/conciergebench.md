@@ -6,6 +6,8 @@ frozen BOTOPIA submission, policy runtime, provider config, answer schema or
 renderer. D2 and the explicit moving scaffold are separately pinned gateway
 candidates; the composer fix is a separate change.
 This is development evidence, not a release recommendation or vehicle test.
+See the [hillclimb and selection ledger](conciergebench-hillclimb/README.md)
+for the subsequent candidate-selection work.
 The pinned portable daemon at `9abd616` exercises **v1 admission tokens**
 (decimal FNV-1a tags, no version field). Keyed BLAKE2b v2 is on the separate
 a2ui-qnx hardening branch and is not covered by this evidence.

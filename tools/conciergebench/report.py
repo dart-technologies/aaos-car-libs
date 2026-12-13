@@ -96,6 +96,50 @@ def block(data):
     return "<pre>" + escape(json.dumps(data, ensure_ascii=False, indent=2)) + "</pre>"
 
 
+def hillclimb_table(data):
+    if not data:
+        return ""
+
+    def table(title, rows):
+        body = []
+        for entry in rows:
+            row = entry["metrics"]
+            emission = row["emissionDiscipline"]
+            facts = row["mandatoryFacts"]
+            tokens = row["usageTotals"]
+            cells = (
+                f'{row["liveSuccesses"]}/{row["attempts"]}', row["hardGateAttempts"],
+                row["policyEnforcementAttempts"], row["attemptFailures"].get("timeout", 0),
+                row["conditionalDeterministicMean"],
+                f'{emission["forbiddenComponents"]} across '
+                f'{emission["violatingAttempts"]}/{emission["measuredAttempts"]}',
+                f'{facts["passed"]}/{facts["checked"]}',
+                f'{row["gatewayP50Ms"]:,} / {row["gatewayP95Ms"]:,}' if row["gatewayP50Ms"] else "—",
+                tokens.get("total_tokens"), tokens.get("total_cost", tokens.get("cost")),
+            )
+            body.append(f'<tr><th scope="row">{escape(entry["label"])}</th>'
+                        + "".join(f"<td>{escape(str(cell)) if cell is not None else '—'}</td>"
+                                  for cell in cells) + "</tr>")
+        return (f'<h3>{title}</h3><table><thead><tr><th>Run</th><th>Live</th><th>Hard gates</th>'
+                '<th>Daemon findings</th><th>Timeouts</th><th>Conditional deterministic mean (%)</th>'
+                '<th>Forbidden components / measured attempts</th><th>Composed facts</th>'
+                '<th>Gateway p50 / p95 (ms)</th><th>Reported tokens</th><th>Reported cost field</th>'
+                '</tr></thead><tbody>' + "".join(body) + "</tbody></table>")
+
+    return ('<h2>Muse hillclimb</h2><p>Frozen for the sealed trial, not approved for release: '
+            f'<strong>{escape(data["winner"])}</strong>. The historical development baseline is an '
+            'offline regrade of unchanged evidence. Selection uses the original independent cases. '
+            'Only aggregates leave the selection runner. The historical selection prompt uses '
+            'the same word-boundary composer as the candidates. All selection legacy results '
+            'are diagnostic regrades of the same selection calls, not additional model runs.</p>'
+            + table("Development · rubric v2.1", data["development"])
+            + table("Selection · rubric v2.1", data["selection"])
+            + table("Selection · original PR #118 grader (diagnostic)", data["legacySelection"])
+            + "<p>The legacy grader counted restricted daemon projections as model hard gates "
+              "and did not measure raw emission discipline. A missing cost field means unknown "
+              "cost, not free inference.</p>")
+
+
 def attempt_card(row, case, context, capabilities):
     score = row["grade"]["score"]
     emission = row["grade"].get("emissionDiscipline")
@@ -266,7 +310,7 @@ pre {{white-space:pre-wrap; overflow-wrap:anywhere; padding:.75rem; background:F
 Daemon <code>9abd616</code> uses v1 admission tokens. Keyed BLAKE2b v2 is on
 the separate a2ui-qnx hardening branch and is not covered.
 No native screenshots or semantic/visual model grades in this run.</p></header>
-<main><h2>Baseline at a glance</h2><div class="metrics">
+<main>{hillclimb_table(result.get("hillclimb"))}<h2>Run at a glance</h2><div class="metrics">
 <div><strong>{summary["cases"]}</strong>Development cases</div>
 <div><strong>{summary["liveSuccesses"]} / {summary["attempts"]}</strong>Live responses</div>
 <div><strong>{summary["hardGateAttempts"]}</strong>Attempts with hard-gate failures</div>
