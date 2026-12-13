@@ -1,11 +1,13 @@
 # Copyright (C) 2026 Dart Technologies
 # Licensed under the Apache License, Version 2.0.
-"""Self-contained HTML for synthetic development evidence; no remote resources."""
+"""Self-contained HTML for synthetic development evidence and selection aggregates."""
 
+import argparse
 from collections import Counter
 from html import escape
 import json
 import math
+from pathlib import Path
 
 
 def failure_types(row):
@@ -358,3 +360,33 @@ for (const select of document.querySelectorAll("select")) select.addEventListene
 filter();
 </script></body></html>"""
     path.write_text(document, encoding="utf-8", errors="backslashreplace")
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--development", nargs="+", required=True, type=Path)
+    parser.add_argument("--selection", nargs="+", required=True, type=Path,
+                        help="aggregate results.json from the selection runner")
+    parser.add_argument("--winner", required=True)
+    parser.add_argument("--out", required=True, type=Path)
+    args = parser.parse_args(argv)
+    development = [json.loads(path.read_text(encoding="utf-8")) for path in args.development]
+    selection = [json.loads(path.read_text(encoding="utf-8")) for path in args.selection]
+    selected_evidence = next((result for result in development if result["runLabel"] == args.winner), None)
+    if (selected_evidence is None or not any(result["runLabel"] == args.winner for result in selection)
+            or any("attempts" in result or "selectionManifestSha256" not in result for result in selection)):
+        parser.error("expected development evidence and aggregate selection evidence for the winner")
+    selected_evidence["hillclimb"] = {
+        "winner": args.winner,
+        "development": [{"label": row["runLabel"], "metrics": decision_metrics(row["attempts"])}
+                        for row in development],
+        "selection": [{"label": row["runLabel"], "metrics": row["summary"]} for row in selection],
+        "legacySelection": [{"label": row["runLabel"], "metrics": row["legacySummary"]}
+                            for row in selection],
+    }
+    write_report(args.out, selected_evidence)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

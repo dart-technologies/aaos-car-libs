@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "conciergebench"))
 import run as bench  # noqa: E402
 from a2ui_gateway import adapters, contract, core, dice  # noqa: E402
 from evaluate import grade, prohibited_matches, proposal_valid  # noqa: E402
-from report import write_report  # noqa: E402
+from report import decision_metrics, write_report  # noqa: E402
 
 
 ANSWER = {"hero": {"title": "Try the Cell Phone Lot", "subtitle": "Terminal 4"},
@@ -258,6 +258,9 @@ class ConciergeBenchTest(unittest.TestCase):
                                 "startedAt", "finishedAt"))
         result.update(cases=[case], contexts={"packs": {"test": {}}, "capabilities": {},
                                               "categories": ["Parking"]}, attempts=[row])
+        aggregate = {"label": "a <candidate>", "metrics": decision_metrics([row])}
+        result["hillclimb"] = {"winner": "a <candidate>", "development": [aggregate],
+                              "selection": [aggregate], "legacySelection": [aggregate]}
         write_report(path, result)
         text = path.read_text()
         tags = []
@@ -271,3 +274,5 @@ class ConciergeBenchTest(unittest.TestCase):
         self.assertEqual({attrs["id"] for tag, attrs in tags if tag == "select"},
                          {"category", "state", "failure", "score", "emission"})
         self.assertIn("not captured — needs dart-aaos-m2", text)
+        self.assertIn("Selection · original PR #118 grader (diagnostic)", text)
+        self.assertIn("a &lt;candidate&gt;", text)
