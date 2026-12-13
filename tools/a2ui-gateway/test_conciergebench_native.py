@@ -34,6 +34,28 @@ class NativeEvidenceTest(unittest.TestCase):
             self.assertLess(result.index("01-2"), result.index("01-1"))
             self.assertEqual(result.count("<td>Not captured</td>"), 2)
 
+    def test_frozen_candidate_gallery_discloses_the_shared_and_freeze_daemon_hashes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            baseline, candidate = root / "baseline", root / "candidate"
+            for folder in (baseline, candidate):
+                folder.mkdir()
+                (folder / "native.jsonl").write_text("")
+            local = {"daemonSha256": "local-hash"}
+            (baseline / "provenance.json").write_text(json.dumps(local))
+            frozen = {**local, "mode": "frozen-candidate", "runLabel": "frozen candidate: scaffold-control",
+                      "daemonRevision": "9abd616", "freezeDaemonSha256": "freeze-hash"}
+            (candidate / "provenance.json").write_text(json.dumps(frozen))
+            page = root / "gallery.html"
+            native.gallery(baseline, candidate, page)
+            result = page.read_text()
+            self.assertIn("<th>frozen candidate: scaffold-control</th>", result)
+            self.assertIn("pinned QNX source 9abd616 (SHA-256 local-hash)", result)
+            self.assertIn("built on another host (SHA-256 freeze-hash)", result)
+            (baseline / "provenance.json").write_text(json.dumps({"daemonSha256": "other"}))
+            with self.assertRaisesRegex(ValueError, "same daemon"):
+                native.gallery(baseline, candidate, root / "rejected.html")
+
     def test_tts_and_layout_are_not_inferred_from_hierarchy_text(self):
         value = base64.b64encode(b"Preview only").decode()
         frame, speech = native.parse_probes([

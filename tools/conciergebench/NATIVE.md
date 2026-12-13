@@ -73,9 +73,25 @@ separate, verified candidate capture is supplied.
 
 ## Candidate comparison
 
-After the candidate is frozen, `replay` its recorded results into a separate
-candidate directory and pass `--candidate "$EVIDENCE/candidate"` on `gallery`.
-The columns pair by case ID, drive state and attempt kind; unmatched rows are
-marked missing. Check the frozen candidate manifest and source hashes before
-using candidate evidence. Keep the baseline inputs and captures unchanged.
-Use development evidence for this gallery, not the sealed release suite.
+After the candidate is frozen, use its freeze commit to run the same 72 live
+development attempts through the native capture path. This checks the frozen
+source, composer, manifest and provider settings against the freeze before
+calling Muse. `--plan` performs those checks without inference or ADB.
+The candidate uses an isolated cache independent of the baseline cache.
+
+```sh
+python tools/conciergebench/native.py frozen-candidate --freeze-ref "$FREEZE_COMMIT" \
+  --qnx "$QNX" --baseline "$EVIDENCE/fresh-native-baseline" \
+  --out "$EVIDENCE/frozen-native-candidate" --max-live-calls 72
+python tools/conciergebench/native.py gallery --baseline "$EVIDENCE/fresh-native-baseline" \
+  --candidate "$EVIDENCE/frozen-native-candidate" --out "$EVIDENCE/native-comparison.html"
+(cd "$EVIDENCE" && zip -9 native-comparison.zip native-comparison.html \
+  fresh-native-baseline/[0-9][0-9][0-9].png frozen-native-candidate/[0-9][0-9][0-9].png)
+```
+
+Both sides must use the same daemon binary. If its hash differs from the
+candidate freeze because of the build host, pass `--allow-local-daemon` only
+after approval. The provenance and gallery disclose both hashes. The columns
+pair by case ID, drive state and attempt kind; unmatched rows are marked
+missing. Keep the baseline evidence unchanged and do not open or run the sealed
+release suite to fill the gallery.

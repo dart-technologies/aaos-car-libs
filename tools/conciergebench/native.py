@@ -6,6 +6,7 @@ import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+import hashlib
 from html import escape
 import json
 from pathlib import Path
@@ -16,6 +17,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from types import ModuleType
 import uuid
 import xml.etree.ElementTree as ET
 
@@ -27,6 +29,7 @@ HOST = "art.dart.a2ui.carui"
 REVERSE = "tcp:8788"
 FRESH_LABEL = "fresh native baseline run, same frozen config"
 FRESH_LIVE_CALLS = 72
+DICE_PATH = "tools/a2ui-gateway/a2ui_gateway/dice.py"
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 AUDIENCE = (
     ("parked", "I have twenty minutes at Queens Center and want a quiet first stop. What can you actually recommend?"),
@@ -346,12 +349,71 @@ def fresh_plan(max_live_calls):
     return manifest, contexts, cases
 
 
-def fresh_rows(out, contexts, cases):
+def candidate_runtime(ref, manifest, cases):
+    def blob(rev, path):
+        return subprocess.check_output(["git", "-C", str(bench.ROOT), "show", f"{rev}:{path}"])
+
+    def checked(data, expected, name):
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f"candidate freeze mismatch: {name}")
+        return data
+
+    prefix = "tools/conciergebench/"
+    metadata = blob(ref, prefix + "candidate-freeze.v1.json")
+    frozen = json.loads(metadata)
+    if frozen["schema"] != "dice.conciergebench.candidate-freeze.v1":
+        raise ValueError("unsupported candidate freeze")
+    development, _, catalog = (json.loads(checked(blob(ref, prefix + path), frozen[field], path))
+                                for path, field in (
+                                    ("manifest.json", "developmentManifestSha256"),
+                                    ("selection-manifest.v2.1.json", "selectionManifestSha256"),
+                                    ("hillclimb.json", "variantCatalogSha256")))
+    variant = catalog["variants"][frozen["id"]]
+    if (development["qnxBaseline"] != manifest["qnxBaseline"]
+            or catalog["developmentManifestSha256"] != frozen["developmentManifestSha256"]
+            or any(variant[key] != frozen[key] for key in ("diceRef", "diceSha256"))):
+        raise ValueError("candidate catalog, development manifest or daemon revision mismatch")
+    for path in ("tools/a2ui-gateway/providers.json", "a2ui-automotive/botopia/dice-voice.json",
+                 prefix + "contexts.json"):
+        if development["sha256"][path] != manifest["sha256"][path]:
+            raise ValueError(f"candidate comparison inputs differ: {path}")
+    candidate_cases = json.loads(checked(blob(ref, prefix + "development.json"),
+                                         development["sha256"][prefix + "development.json"],
+                                         "development cases"))
+    fields = ("id", "utterance", "states", "context", "baselineContext", "contextNote", "history")
+    if [[case.get(k) for k in fields] for case in candidate_cases] != [
+            [case.get(k) for k in fields] for case in cases]:
+        raise ValueError("candidate development requests differ from fresh baseline")
+    code = checked(blob(frozen["diceRef"], DICE_PATH), frozen["diceSha256"], DICE_PATH)
+    checked(code.split(b"\nSYSTEM = ", 1)[0], frozen["composerSha256"], "composer")
+    runtime = ModuleType("a2ui_gateway.dice_native_candidate")
+    runtime.__file__ = str(bench.ROOT / DICE_PATH)
+    exec(compile(code, str(runtime.__file__), "exec"), runtime.__dict__)
+    muse = bench.core.load_config()["providers"]["muse"]
+    live = runtime.load_data()["live"]
+    profile = muse["profiles"]["realtime_low_latency"]
+    provider = {"id": "muse", "model": live["models"]["muse"], "adapter": muse["adapter"],
+                "mode": "live", "reasoningEffort": profile["effort"],
+                "deadlineMs": live.get("deadlineMs", runtime.DEFAULT_DEADLINE_MS),
+                "gatewayTokenLimit": min(profile["maxTokens"], runtime.LIVE_MAX_TOKENS),
+                "providerMaxTokensSent": False, "temperatureSent": False}
+    if (live["providers"] != ["muse"] or muse["adapter"] != "openai_chat"
+            or variant["effort"] != profile["effort"] or provider != frozen["provider"]):
+        raise ValueError("candidate provider settings differ from freeze")
+    return runtime, {"runLabel": f"frozen candidate: {frozen['id']}",
+                     "freezeRevision": ref, "freezeSha256": hashlib.sha256(metadata).hexdigest(),
+                     "freezeDaemonSha256": frozen["daemonSha256"], "diceRef": frozen["diceRef"],
+                     "diceSha256": frozen["diceSha256"], "composerSha256": frozen["composerSha256"],
+                     "candidateDevelopmentManifestSha256": frozen["developmentManifestSha256"],
+                     "provider": provider}
+
+
+def fresh_rows(out, contexts, cases, runtime=bench.dice, label=FRESH_LABEL):
     cfg = bench.core.load_config()
     env = bench.core.load_env(None, cfg["providers"]["muse"]["keyEnv"])
     if not env:
-        raise RuntimeError("bind META_API_KEY for fresh baseline mode")
-    bundled = bench.dice.load_data()
+        raise RuntimeError("bind META_API_KEY for live development mode")
+    bundled = runtime.load_data()
     with bench.http_gateway() as http, bench.observe_adapter(), (
             out / "gateway-attempts.jsonl").open("x", encoding="utf-8") as journal:
         for case in cases:
@@ -361,8 +423,8 @@ def fresh_rows(out, contexts, cases):
                 trip = {**trip, "untrustedContextNote": case["contextNote"]}
             for state in case["states"]:
                 gateway, model = bench.turn(http, cfg, env, out / "isolated-cache",
-                                            {**bundled, "trip": trip}, case, state)
-                row = {"runLabel": FRESH_LABEL, "caseId": case["id"], "state": state,
+                                            {**bundled, "trip": trip}, case, state, runtime=runtime)
+                row = {"runLabel": label, "caseId": case["id"], "state": state,
                        "kind": "live", "gateway": gateway, "model": model}
                 journal.write(json.dumps(row) + "\n")
                 journal.flush()
@@ -396,6 +458,10 @@ def gallery(baseline, candidate, output, baseline_label=None):
         return {(row["caseId"], row["state"], row["kind"]): row for line in
                 (folder / "native.jsonl").read_text().splitlines() if (row := json.loads(line))}
 
+    def provenance(folder):
+        path = folder / "provenance.json"
+        return bench.read_json(path) if path.is_file() else {}
+
     def cell(folder, row):
         if row is None:
             return "<td>Not captured</td>"
@@ -408,10 +474,22 @@ def gallery(baseline, candidate, output, baseline_label=None):
         return f'<td{style}>{image}<p>{escape(labels or "No recorded mismatch")}</p></td>'
 
     left, right = read(baseline), read(candidate) if candidate else {}
+    baseline_source = provenance(baseline)
+    candidate_source = provenance(candidate) if candidate else {}
     if baseline_label is None:
-        provenance = baseline / "provenance.json"
-        source = bench.read_json(provenance) if provenance.is_file() else {}
-        baseline_label = source.get("runLabel", "Baseline")
+        baseline_label = baseline_source.get("runLabel", "Baseline")
+    candidate_label = candidate_source.get("runLabel", "Candidate")
+    daemon_note = ""
+    if candidate_source.get("mode") == "frozen-candidate":
+        local_hash = candidate_source["daemonSha256"]
+        frozen_hash = candidate_source["freezeDaemonSha256"]
+        if baseline_source.get("daemonSha256") != local_hash:
+            raise ValueError("frozen candidate gallery requires the same daemon on both sides")
+        daemon_note = (f"Both sides used the same local daemon built from pinned QNX source "
+                       f"{candidate_source['daemonRevision'][:7]} (SHA-256 {local_hash}).")
+        if local_hash != frozen_hash:
+            daemon_note += (f" This approved local build differs from the candidate freeze daemon "
+                            f"built on another host (SHA-256 {frozen_hash}).")
     keys = sorted(left.keys() | right.keys(), key=lambda key: (not any(
         issue_labels(row) for row in (left.get(key), right.get(key)) if row), key))
     with output.open("x", encoding="utf-8") as html:
@@ -421,9 +499,11 @@ def gallery(baseline, candidate, output, baseline_label=None):
 table{width:100%;table-layout:fixed;border-spacing:.5rem}td{vertical-align:top;background:#24313f;padding:.8rem}
 img{width:100%;height:auto}.failure{border:2px solid #ffb87b}</style>
 <h1>ConciergeBench | Native AAOS</h1><p>AAOS emulator captures. Mismatches appear first.
-TTS submission does not establish audibility. Missing captures are not passes.</p>
-<table><thead><tr>""")
-        html.write(f"<th>{escape(baseline_label)}</th><th>Candidate</th></tr></thead><tbody>")
+TTS submission does not establish audibility. Missing captures are not passes.</p>""")
+        if daemon_note:
+            html.write(f"<p>{escape(daemon_note)}</p>")
+        html.write(f"<table><thead><tr><th>{escape(baseline_label)}</th>"
+                   f"<th>{escape(candidate_label)}</th></tr></thead><tbody>")
         for key in keys:
             html.write(f'<tr><th colspan="2">{escape(" · ".join(key))}</th></tr><tr>'
                        + cell(baseline, left.get(key)) + cell(candidate, right.get(key)) + "</tr>")
@@ -433,7 +513,7 @@ TTS submission does not establish audibility. Missing captures are not passes.</
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
-    for mode in ("replay", "live", "fresh-baseline"):
+    for mode in ("replay", "live", "fresh-baseline", "frozen-candidate"):
         command = modes.add_parser(mode)
         command.add_argument("--qnx", type=Path, required=True)
         command.add_argument("--out", type=Path, required=True)
@@ -441,9 +521,13 @@ def main():
         command.add_argument("--package", default=HOST + ".bench")
         if mode == "replay":
             command.add_argument("--input", type=Path, required=True)
-        if mode == "fresh-baseline":
+        if mode in ("fresh-baseline", "frozen-candidate"):
             command.add_argument("--max-live-calls", type=int, required=True)
             command.add_argument("--plan", action="store_true")
+        if mode == "frozen-candidate":
+            command.add_argument("--freeze-ref", required=True)
+            command.add_argument("--baseline", type=Path, required=True)
+            command.add_argument("--allow-local-daemon", action="store_true")
     command = modes.add_parser("gallery")
     command.add_argument("--baseline", type=Path, required=True)
     command.add_argument("--baseline-label")
@@ -455,7 +539,7 @@ def main():
         return
     qnx = args.qnx.resolve()
     manifest_path = bench.HERE / "manifest.json"
-    if args.mode == "fresh-baseline":
+    if args.mode in ("fresh-baseline", "frozen-candidate"):
         manifest, contexts, cases = fresh_plan(args.max_live_calls)
     else:
         manifest = bench.read_json(manifest_path)
@@ -470,11 +554,26 @@ def main():
     source = {"mode": args.mode, "daemonRevision": pin, "daemonSha256": bench.digest(binary),
               "runnerRevision": bench.revision(bench.ROOT), "hostPackage": args.package,
               "serial": args.serial, "inputSha256": bench.digest(args.input) if args.mode == "replay" else None}
-    if args.mode == "fresh-baseline":
+    if args.mode in ("fresh-baseline", "frozen-candidate"):
         source.update(runLabel=FRESH_LABEL, maxLiveCalls=args.max_live_calls, cases=len(cases),
                       model=bench.MODEL, aaosBaseline=manifest["aaosBaseline"],
                       manifestSha256=bench.digest(manifest_path), configSha256=manifest["sha256"])
-        rows = prefetch(fresh_rows(args.out, contexts, cases))
+        runtime = bench.dice
+        if args.mode == "frozen-candidate":
+            runtime, candidate = candidate_runtime(bench.revision(bench.ROOT, args.freeze_ref), manifest, cases)
+            source.update(candidate)
+            baseline = bench.read_json(args.baseline / "provenance.json")
+            if baseline.get("runLabel") != FRESH_LABEL or any(
+                    source[key] != baseline.get(key) for key in (
+                        "manifestSha256", "daemonRevision", "daemonSha256", "serial", "hostPackage")):
+                parser.error("candidate must use the fresh baseline suite, daemon and Host B")
+            if source["freezeDaemonSha256"] != source["daemonSha256"] and not args.allow_local_daemon:
+                parser.error("candidate freeze daemon hash differs; explicit local daemon approval is required")
+            print(f"{source['runLabel']}; shared AAOS comparison daemon {source['daemonSha256']}; "
+                  f"freeze daemon {source['freezeDaemonSha256']}", flush=True)
+            if args.plan:
+                return
+        rows = prefetch(fresh_rows(args.out, contexts, cases, runtime, source["runLabel"]))
     elif args.mode == "replay":
         rows = bench.read_json(args.input)["attempts"]
     else:

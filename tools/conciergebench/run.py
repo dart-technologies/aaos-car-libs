@@ -153,11 +153,11 @@ def http_gateway():
             thread.join()
 
 
-def turn(http, cfg, env, cache, data, case, state, inject_timeout=False):
+def turn(http, cfg, env, cache, data, case, state, inject_timeout=False, runtime=dice):
     model = {}
     gateway = core.Gateway(cfg, env, cache_dir=cache,
                            complete=instrument(model, inject_timeout=inject_timeout))
-    service = dice.Dice(gateway, data=data, deadline_ms=20 if inject_timeout else None)
+    service = runtime.Dice(gateway, data=data, deadline_ms=20 if inject_timeout else None)
     if service.live_providers() != ["muse"] or service._model("muse") != MODEL:
         raise ValueError("DICE must use only the Muse contributor fixture override")
     http.dice = service
