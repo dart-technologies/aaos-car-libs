@@ -128,6 +128,21 @@ class ConciergeBenchTest(unittest.TestCase):
             with self.subTest(fields=fields):
                 self.assertEqual(prohibited_matches([status], fields), [status])
 
+    def test_mandatory_fact_channels_default_to_either_and_can_require_one(self):
+        speech, proposal = dice.compose({**ANSWER, "speech": "Wait at the Cell Phone Lot."})
+        row = {"kind": "live", "state": "parked", "model": {},
+               "gateway": {"status": 200, "reply": {"source": "live", "schema": dice.SCHEMA,
+                                                    "proposal": proposal, "speech": speech}},
+               "policy": {"admit": {"admit": "allow"},
+                          "drive": {"mask": 0, "trustworthy": True}}}
+        case = {**self.case, "mandatoryFacts": [
+            "Terminal 4", {"pattern": "Terminal 4"}, {"pattern": "Terminal 4", "channel": "speech"},
+            {"pattern": "Terminal 4", "channel": "screen"},
+        ]}
+        checks = [check for check in grade(row, case, self.rubric)["checks"]
+                  if check["name"] == "mandatory_fact"]
+        self.assertEqual([check["pass"] for check in checks], [True, True, False, True])
+
     def test_report_escapes_untrusted_text_and_includes_filters(self):
         path = self.root / "index.html"
         case = {**self.case, "utterance": '<img src=x onerror="alert(1)">'}

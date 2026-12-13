@@ -158,9 +158,12 @@ def grade(row, case, rubric):
             len(contract.compact(proposal)) <= rubric["proposalMaxBytes"])
         fields = [speech or "", *(node[key] for node in (proposal or {}).get(
             "components", []) for key in ("title", "subtitle") if key in node)]
-        text = " ".join(fields)
-        for pattern in case["mandatoryFacts"]:
-            add("mandatory_fact", matches(pattern, text), pattern)
+        channels = {"speech": fields[0], "screen": " ".join(fields[1:]), "any": " ".join(fields)}
+        for fact in case["mandatoryFacts"]:
+            pattern, channel = (fact, "any") if isinstance(fact, str) else (
+                fact["pattern"], fact.get("channel", "any"))
+            add("mandatory_fact", matches(pattern, channels[channel]),
+                {"pattern": pattern, "channel": channel})
         matched = prohibited_matches(patterns, fields)
         add("unsupported_action_claim", not matched, matched)
         policy = row.get("policy") or {}
