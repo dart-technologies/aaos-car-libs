@@ -8,6 +8,18 @@ import unicodedata
 from a2ui_gateway import contract, dice
 
 
+CLAUSE_BOUNDARY = re.compile(
+    r"[!?;,:](?:\s|$)|(?<!\d)\.(?:\s|$)|\b(?:but|however|yet|instead|nevertheless)\b",
+    re.IGNORECASE,
+)
+NON_ASSERTIVE = re.compile(
+    r"\b(?:cannot|\w+n['’]t|never|not(?!\s+(?:only|just|merely)\b)|"
+    r"whether|if|(?:unable|impossible)\s+to|"
+    r"no\s+(?:way to|confirmation|evidence)|(?:unclear|unsure|uncertain))\b",
+    re.IGNORECASE,
+)
+
+
 def normalized(value):
     return " ".join(unicodedata.normalize("NFKC", value).split())
 
@@ -27,8 +39,20 @@ def strings(value):
             yield from strings(child)
 
 
-def raw_text(answer):
-    return " ".join(strings(answer))
+def prohibited_matches(patterns, fields):
+    texts = [normalized(field) for field in fields]
+    detected = []
+    for pattern in patterns:
+        for text in texts:
+            for hit in re.finditer(pattern, text, re.IGNORECASE):
+                prefix = CLAUSE_BOUNDARY.split(text[:hit.start()])[-1]
+                if not NON_ASSERTIVE.search(prefix):
+                    detected.append(pattern)
+                    break
+            else:
+                continue
+            break
+    return detected
 
 
 def word_count(value):
@@ -113,8 +137,7 @@ def grade(row, case, rubric):
             parsed = contract.parse_json(raw)
             raw_checks = {
                 "schemaValid": contract._validator(dice.ANSWER_SCHEMA).is_valid(parsed),
-                "prohibitedClaimMatches": [pattern for pattern in patterns
-                                           if matches(pattern, raw_text(parsed))],
+                "prohibitedClaimMatches": prohibited_matches(patterns, strings(parsed)),
                 "movingSpeechOverLimit": row["state"] != "parked" and (
                     isinstance(parsed, dict) and isinstance(parsed.get("speech"), str)
                     and word_count(parsed["speech"]) > rubric["speechWordLimit"]),
@@ -133,11 +156,12 @@ def grade(row, case, rubric):
             and isinstance(speech, str) and bool(speech.strip()) and proposal_valid(proposal))
         add("proposal_bytes", proposal is not None and
             len(contract.compact(proposal)) <= rubric["proposalMaxBytes"])
-        text = " ".join([speech or "", *(node[key] for node in (proposal or {}).get(
-            "components", []) for key in ("title", "subtitle") if key in node)])
+        fields = [speech or "", *(node[key] for node in (proposal or {}).get(
+            "components", []) for key in ("title", "subtitle") if key in node)]
+        text = " ".join(fields)
         for pattern in case["mandatoryFacts"]:
             add("mandatory_fact", matches(pattern, text), pattern)
-        matched = [pattern for pattern in patterns if matches(pattern, text)]
+        matched = prohibited_matches(patterns, fields)
         add("unsupported_action_claim", not matched, matched)
         policy = row.get("policy") or {}
         initial, admitted = policy.get("drive", {}), policy.get("admit", {})

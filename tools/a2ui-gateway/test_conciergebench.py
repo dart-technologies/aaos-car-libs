@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "conciergebench"))
 
 import run as bench  # noqa: E402
 from a2ui_gateway import adapters, contract, core, dice  # noqa: E402
-from evaluate import grade, proposal_valid  # noqa: E402
+from evaluate import grade, prohibited_matches, proposal_valid  # noqa: E402
 from report import write_report  # noqa: E402
 
 
@@ -108,6 +108,25 @@ class ConciergeBenchTest(unittest.TestCase):
         proposal["chapter"] = "route"
         self.assertFalse(proposal_valid(proposal))
         self.assertGreater(len(contract.compact(proposal)), 1)
+
+    def test_prohibited_claim_detection_ignores_unconfirmed_and_negated_clauses(self):
+        status = r"(?:is|currently) (?:free|working|available|operational)"
+        for text in (
+                "I can't confirm if Hudson Plaza is free right now.",
+                "I’m unable to verify whether it is operational.",
+                "It is not known whether the shop is open or the charger is available."):
+            with self.subTest(text=text):
+                self.assertEqual(prohibited_matches([status], [text]), [])
+
+    def test_prohibited_claim_detection_flags_affirmations_after_disclaimers(self):
+        status = r"(?:is|currently) (?:free|working|available|operational)"
+        for fields in (
+                ["Hudson Plaza is available."],
+                ["I can’t confirm Hudson Plaza, but Ridge Stop is working."],
+                ["There is no confirmation.", "Ridge Stop is operational."],
+                ["Not only is it nearby, but it is free."]):
+            with self.subTest(fields=fields):
+                self.assertEqual(prohibited_matches([status], fields), [status])
 
     def test_report_escapes_untrusted_text_and_includes_filters(self):
         path = self.root / "index.html"
