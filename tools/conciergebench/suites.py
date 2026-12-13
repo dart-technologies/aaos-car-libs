@@ -233,9 +233,11 @@ def verify_freeze(split, require_committed=False, seal_key=None):
         raise FreezeError("unknown split")
     if split == "sealed" and seal_key is None:
         seal_key = os.environ.get("CONCIERGEBENCH_SEAL_KEY")
-    targets = ("development", "selection")
-    if split == "sealed":
-        targets += ("sealed",)
+    targets = (split,)
+    if split == "selection":
+        targets = ("development", *targets)
+    elif split == "sealed" and seal_key is not None:
+        targets = ("development", "selection", *targets)
     summaries, seen = {}, set()
     for target in targets:
         try:

@@ -28,6 +28,22 @@ class FreezeTest(unittest.TestCase):
         self.assertEqual(suites.verify_freeze("sealed"),
                          {"sha256": "verified", "cases": 36, "categories": 12})
 
+    def test_development_ignores_tampered_selection_manifest(self):
+        actual = suites._read
+        selection_manifest = suites.HERE / "selection" / "manifest.json"
+
+        def tampered(path):
+            data = actual(path)
+            if path == selection_manifest:
+                data["sha256"]["tools/conciergebench/selection/selection.json"] = "0" * 64
+            return data
+
+        with patch.object(suites, "_read", side_effect=tampered):
+            self.assertEqual(suites.verify_freeze("development"),
+                             {"sha256": "verified", "cases": 60, "categories": 12})
+            with self.assertRaisesRegex(suites.FreezeError, "^frozen file hash mismatch$"):
+                suites.verify_freeze("selection")
+
     def test_keyless_cli_discloses_only_summary(self):
         output = io.StringIO()
         with patch.dict(os.environ, {}, clear=True), redirect_stdout(output):

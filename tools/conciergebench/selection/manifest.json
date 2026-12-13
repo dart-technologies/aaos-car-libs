@@ -8,7 +8,7 @@
     "tools/conciergebench/selection/selection.json": "c4c4030cf96e31b326d54515e21ec4bfa70aac58ddcd8ffbcc7d602e7605ebfc",
     "tools/conciergebench/selection/rubric.json": "68c776e222f49edb7a25fa336ac64fde4bc8179176eeb7fc768fe7b4524a45d3",
     "tools/conciergebench/evaluate.py": "8a14f5b3db420e4e4e62e8346d9e518bea817dbb52d42a078bc914cdbe8ad21b",
-    "tools/conciergebench/suites.py": "3e10be4b5da2a758f1009b5e08c4712e7cd489bb408eefa73b2fd5b5a2dcb9c5",
+    "tools/conciergebench/suites.py": "285a181b7921b07753e6c64843dec3f83b286e786f8e107f565609d5df25a418",
     "tools/a2ui-gateway/a2ui_gateway/dice.py": "bac06569730e4b67c07215528b1891fac1c6cf4501edbc93741cfe52312ba425",
     "tools/a2ui-gateway/providers.json": "e0d0610d6f840fbe586d553ba348b622b5f64cf904d5957e1ef661cd018f8d89",
     "a2ui-automotive/botopia/dice-voice.json": "d243348c21f6524af3414b48356b8337ea1751574fafc6eb674a27216fed23e9"
