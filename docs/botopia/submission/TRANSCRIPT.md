@@ -1,0 +1,14 @@
+# BOTOPIA 60-second video: transcript and audio description
+
+Narration is synthetic (Piper TTS). Captions are burned in and also ship as a subtitle track and [botopia-60s.en.srt](botopia-60s.en.srt).
+
+| Time | On screen | Audio |
+| --- | --- | --- |
+| 0:00 | Title: "A native AI-defined vehicle experience across AAOS and QNX". 55 delegated Devin sessions, 59 merged pull requests, 4 genuine defects fixed autonomously. | Narrator: Devin built a native, AI-defined vehicle experience across Android Automotive and QNX. |
+| 0:07 | Devin delegation: the lead AIDV Product Engineer and seven workstreams (Planning and Outposts, DICE product and voice, Policy runtime, Continuous assurance, Hardening, ConciergeBench, Submission), each with its session count and session titles. | Narrator: One lead agent delegated the work to 55 Devin sessions. 59 pull requests merged. |
+| 0:13 | Outpost execution: log excerpts from the AAOS Outpost (Mac mini, AAOS 15 emulator: offline build, 299 model tests, Host B launch, park/drive transactions) and the QNX Outpost (QNX SDP 8.0 in QEMU on Linode: unit tests, QNX-ITEST PASS, equivalence PASS). | Narrator: They ran on Devin Outposts: an Android Automotive emulator on a Mac mini, and QNX in QEMU on Linode. |
+| 0:21 | Native cockpit rendering: AAOS emulator capture of DICE. A route map from Hudson Yards to Queens Center with a route comparison, then a parked video with nearby EV chargers. | DICE: Queens Center is about 35 minutes. The diner adds eight minutes in this preview. DICE: The nearby charger is 0.4 miles away, with about 25 minutes to 80%. |
+| 0:32 | Independent policy enforcement: the parked route dashboard next to the driving view, which keeps one summary line. A QNX native reply at mask 511 lists the removed Video, AudioPlayer, List, Row and Slider components; a stale token returns `superseded-state`; Linux TCP, QNX channel and `/dev/a2ui` agree on 30/30 cases. | Narrator: An independent policy runtime decides what may render. When the car moves, it strips video, lists and touch targets. |
+| 0:40 | Defect table: four defects, the suite that found each, its fix PR, and its independent verification. | Narrator: Sealed challenges found four genuine defects. Each was fixed by one agent and verified by another. |
+| 0:47 | Continuous Assurance: 2,312 frozen evaluations; 603 sealed assertions with 0 policy fail-opens; 134/134 native QNX evaluations; 1,047 AAOS JVM tests; release gate PASS; 0 manual steps. | Narrator: Continuous Assurance reruns 2,312 frozen evaluations, behind a release gate with zero safety failures. |
+| 0:54 | "For OEMs: generative cockpit UI, governed by an independent policy runtime, with evidence on every change." Disclaimer: all vehicle signals and trip data are simulated; AAOS ran in an emulator and QNX in QEMU; not validated on a real vehicle; no ASIL or safety-certification claim. | Narrator: For automakers: generative cockpit UI, with an independent policy gate. |

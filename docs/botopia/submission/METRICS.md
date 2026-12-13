@@ -1,0 +1,29 @@
+# BOTOPIA submission metrics (reconciled)
+
+Snapshot: 2026-12-13 22:15 UTC. Session and PR counts still move until the engineering freeze (Monday 12:00 ET); re-run the counts then.
+
+| Metric | Value | Definition and source |
+| --- | --- | --- |
+| Delegated Devin sessions | **55** (47 direct, 8 sub-delegated) | Every descendant of the lead AIDV Product Engineer session, from Devin session records. 4 of them exited early (duplicates or superseded tasks); 6 were still running at the snapshot. |
+| Merged pull requests | **59** (45 `botopia`, 14 `hardening`) | Merged since 2026-12-11 in `a2ui-qnx` (35: 23 `botopia`, 12 `hardening`) and `aaos-car-libs` (24: 22 `botopia`, 2 `hardening`). Open and not counted: `a2ui-qnx` #28, `aaos-car-libs` #117, #118, #119. |
+| Genuine defects fixed, found autonomously | **4** | Unbound admit skipped the caller's tag (`a2ui-qnx` #20); AAOS accepted malformed child lists (#113); the parser read a raw NUL as end of input (`a2ui-qnx` #25); touch targets survived while driving (`a2ui-qnx` #40, `hardening` branch, not in the competition candidate). Each fix was verified by a different agent from its author. |
+| Genuine defects fixed, reported by a human reviewer | **1** | Demo flags were live in non-SECPOL hardened builds (`a2ui-qnx` #39, `hardening`). |
+| Not counted as defects | | ConciergeBench grader and fixture corrections (#117); the sealed `default-null-v1` expectation error; the stale mutation floor (#119, a process fix, still open). |
+| Human interventions | **18** owner messages to the lead | 8 direction or new missions; 7 forwarding 6 external code or benchmark reviews; 3 hands-on (Outpost setup, an Outpost restart, one guest-client commit written outside Devin and merged through #114). PR approvals are not counted here. |
+| Manual steps in assurance runs | **0** | From the `a2ui-qnx` assurance report (`assurance/ASSURANCE_REPORT.md` on `botopia`). |
+| Devin usage | Not published here | Usage is reported to Dart privately from Devin's own records; the authoritative total is the account's consumption page. |
+
+## Assurance figures shown in the video
+
+| Figure | Source |
+| --- | --- |
+| 2,312 frozen evaluations (140 + 30 held-out scenarios) | `a2ui-qnx` assurance report |
+| 603 sealed assertions, 0 policy fail-opens | T3 sealed challenge verdict (`a2ui-qnx` #24, #25) |
+| 134/134 DICE policy evaluations on QNX SDP 8.0 in QEMU | `a2ui-qnx` assurance report, native QNX evidence |
+| Linux TCP = QNX channel = `/dev/a2ui`, 30/30 cases | `a2ui-qnx` DICE chapter equivalence record |
+| 1,047 AAOS JVM tests, 0 failures | Final verification run (`a2ui-qnx` #28, open) |
+| Release gate PASS, 0 safety failures | Release gate on committed evidence (`a2ui-qnx` #22, #26, #28) |
+
+ConciergeBench baseline-versus-candidate gallery: **not included**. It had not been independently verified at the snapshot.
+
+All evidence is simulated or emulated: JVM, portable Linux, an AAOS emulator and QNX in QEMU. It is not real-vehicle validation and makes no ASIL or certification claim.

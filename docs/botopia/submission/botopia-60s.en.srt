@@ -1,0 +1,72 @@
+1
+00:00:00,350 --> 00:00:02,874
+Devin built a native, AI-defined vehicle
+
+2
+00:00:02,874 --> 00:00:05,714
+experience across Android Automotive and QNX.
+
+3
+00:00:07,326 --> 00:00:10,761
+One lead agent delegated the work to 55 Devin sessions.
+
+4
+00:00:10,761 --> 00:00:12,260
+59 pull requests merged.
+
+5
+00:00:13,873 --> 00:00:16,958
+They ran on Devin Outposts: an Android Automotive
+
+6
+00:00:16,958 --> 00:00:20,107
+emulator on a Mac mini, and QNX in QEMU on Linode.
+
+7
+00:00:21,669 --> 00:00:24,022
+DICE: Queens Center is about 35 minutes.
+
+8
+00:00:24,022 --> 00:00:26,669
+The diner adds eight minutes in this preview.
+
+9
+00:00:26,669 --> 00:00:29,417
+DICE: The nearby charger is 0.4 miles away,
+
+10
+00:00:29,417 --> 00:00:31,269
+with about 25 minutes to 80%.
+
+11
+00:00:32,632 --> 00:00:35,532
+An independent policy runtime decides what may render.
+
+12
+00:00:35,532 --> 00:00:38,808
+When the car moves, it strips video, lists and touch targets.
+
+13
+00:00:40,420 --> 00:00:42,796
+Sealed challenges found four genuine defects.
+
+14
+00:00:42,796 --> 00:00:45,540
+Each was fixed by one agent and verified by another.
+
+15
+00:00:47,153 --> 00:00:50,174
+Continuous Assurance reruns 2,312 frozen evaluations,
+
+16
+00:00:50,174 --> 00:00:52,911
+behind a release gate with zero safety failures.
+
+17
+00:00:54,523 --> 00:00:56,811
+For automakers: generative cockpit UI,
+
+18
+00:00:56,811 --> 00:00:58,738
+with an independent policy gate.
+
