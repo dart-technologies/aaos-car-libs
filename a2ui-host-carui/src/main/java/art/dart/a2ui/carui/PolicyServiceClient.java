@@ -4,6 +4,9 @@
  */
 package art.dart.a2ui.carui;
 
+import android.net.LocalSocket;
+import android.net.LocalSocketAddress;
+
 import art.dart.a2ui.model.A2uiComponent;
 import art.dart.a2ui.model.ComponentType;
 import art.dart.a2ui.policy.A2uiActionClass;
@@ -11,6 +14,7 @@ import art.dart.a2ui.policy.A2uiActionPolicy.Decision;
 
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.math.BigDecimal;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -30,20 +34,40 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 final class PolicyServiceClient {
     static final int DEFAULT_PORT = 8788;
+    static final String LAB_SOCKET = "a2ui-policy";
     static final int MAX_REQUEST_BYTES = 64 * 1024;
     static final int MAX_REPLY_BYTES = 256 * 1024;
     private static final int MAX_PROJECTION_BYTES = 4096;
     private static final long RPC_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
     private static final String DISPLAY = "driver";
+    private static final BigDecimal TOKEN_VERSION = BigDecimal.valueOf(2);
 
     private final InetSocketAddress mAddress;
+    private final Supplier<LocalSocket> mLocalSocket;
 
     PolicyServiceClient(int port) {
         mAddress = new InetSocketAddress(InetAddress.getLoopbackAddress(), port);
+        mLocalSocket = null;
+    }
+
+    private PolicyServiceClient(Supplier<LocalSocket> localSocket) {
+        mAddress = null;
+        mLocalSocket = localSocket;
+    }
+
+    static PolicyServiceClient forHost(boolean debuggable, boolean labRequested) {
+        return debuggable && labRequested ? forLab(LocalSocket::new)
+                : new PolicyServiceClient(DEFAULT_PORT);
+    }
+
+    static PolicyServiceClient forLab(Supplier<LocalSocket> localSocket) {
+        return new PolicyServiceClient(localSocket);
     }
 
     static final class Proposal {
@@ -93,15 +117,16 @@ final class PolicyServiceClient {
 
     Admission admit(Proposal proposal) throws IOException {
         ByteBuffer frame = frame(proposal.mRequest);
-        try (SocketChannel channel = SocketChannel.open(); Selector selector = Selector.open()) {
+        try (Connection connection = open()) {
             long deadline = System.nanoTime() + RPC_NANOS;
-            SelectionKey key = connect(channel, selector, deadline);
-            PolicyJson drive = exchange(key, frame, deadline);
+            PolicyJson drive = connection.exchange(frame, deadline);
             Map<?, ?> reply = drive.read();
             Reading reading = reading(reply);
-            Map<?, ?> token = object(reply.get("token"));
-            String id = unsigned(token, "id");
-            String tag = unsigned(token, "tag");
+            if (!TOKEN_VERSION.equals(object(reply.get("token")).get("v"))) {
+                throw protocolError();
+            }
+            String token = drive.token();
+            if (token.length() > MAX_REQUEST_BYTES) throw protocolError();
             String projection = drive.projection();
             if (projection == null || projection.length() > MAX_PROJECTION_BYTES
                     || projection.getBytes(StandardCharsets.UTF_8).length > MAX_PROJECTION_BYTES) {
@@ -120,9 +145,9 @@ final class PolicyServiceClient {
             remaining(deadline);
 
             deadline = System.nanoTime() + RPC_NANOS;
-            Map<?, ?> admit = exchange(key, frame(fields("op", "admit",
-                    "token", fields("id", id, "tag", tag), "projection", projection)), deadline)
-                    .read();
+            Map<?, ?> admit = connection.exchange(frame("{\"op\":\"admit\",\"token\":" + token
+                    + ",\"projection\":" + PolicyJson.encode(projection, MAX_REQUEST_BYTES)
+                    + "}"), deadline).read();
             if (admit.size() != 1 || !"allow".equals(admit.get("admit"))) {
                 throw protocolError();
             }
@@ -135,10 +160,9 @@ final class PolicyServiceClient {
 
     Verdict invoke(String action) throws IOException {
         ByteBuffer frame = frame(fields("op", "invoke", "display", DISPLAY, "action", action));
-        try (SocketChannel channel = SocketChannel.open(); Selector selector = Selector.open()) {
+        try (Connection connection = open()) {
             long deadline = System.nanoTime() + RPC_NANOS;
-            SelectionKey key = connect(channel, selector, deadline);
-            Map<?, ?> reply = exchange(key, frame, deadline).read();
+            Map<?, ?> reply = connection.exchange(frame, deadline).read();
             Reading reading = reading(reply);
             if (!action.equals(reply.get("action"))) throw protocolError();
             actionClass(reply.get("class"));
@@ -148,11 +172,118 @@ final class PolicyServiceClient {
         }
     }
 
-    private SelectionKey connect(SocketChannel channel, Selector selector, long deadline)
+    private interface Connection extends java.io.Closeable {
+        PolicyJson exchange(ByteBuffer frame, long deadline) throws IOException;
+    }
+
+    private Connection open() throws IOException {
+        if (mLocalSocket != null) return new LocalConnection(mLocalSocket.get());
+        return new TcpConnection(mAddress);
+    }
+
+    private static final class TcpConnection implements Connection {
+        private final InetSocketAddress mAddress;
+        private final SocketChannel mChannel;
+        private final Selector mSelector;
+        private SelectionKey mKey;
+
+        TcpConnection(InetSocketAddress address) throws IOException {
+            mAddress = address;
+            mChannel = SocketChannel.open();
+            try {
+                mSelector = Selector.open();
+            } catch (IOException error) {
+                mChannel.close();
+                throw error;
+            }
+        }
+
+        @Override
+        public PolicyJson exchange(ByteBuffer frame, long deadline) throws IOException {
+            if (mKey == null) mKey = connect(mChannel, mSelector, mAddress, deadline);
+            return exchangeTcp(mKey, frame, deadline);
+        }
+
+        @Override
+        public void close() throws IOException {
+            try {
+                mSelector.close();
+            } finally {
+                mChannel.close();
+            }
+        }
+    }
+
+    private static final class LocalConnection implements Connection {
+        private static final LocalSocketAddress ADDRESS =
+                new LocalSocketAddress(LAB_SOCKET, LocalSocketAddress.Namespace.ABSTRACT);
+        private static final ScheduledThreadPoolExecutor DEADLINES =
+                new ScheduledThreadPoolExecutor(1, task -> {
+                    Thread thread = new Thread(task, "policy-local-deadline");
+                    thread.setDaemon(true);
+                    return thread;
+                });
+        static {
+            DEADLINES.setRemoveOnCancelPolicy(true);
+        }
+
+        private final LocalSocket mSocket;
+        private boolean mConnected;
+
+        LocalConnection(LocalSocket socket) {
+            mSocket = socket;
+        }
+
+        @Override
+        public PolicyJson exchange(ByteBuffer frame, long deadline) throws IOException {
+            var timeout = DEADLINES.schedule(() -> {
+                try {
+                    close();
+                } catch (IOException ignored) {
+                    // The RPC still rejects any result received after its deadline.
+                }
+            }, remaining(deadline), TimeUnit.NANOSECONDS);
+            try {
+                if (!mConnected) {
+                    mSocket.connect(ADDRESS);
+                    mConnected = true;
+                }
+                mSocket.setSoTimeout((int) (1 + TimeUnit.NANOSECONDS.toMillis(remaining(deadline))));
+                mSocket.getOutputStream().write(frame.array(), frame.position(), frame.remaining());
+                InputStream input = mSocket.getInputStream();
+                byte[] prefix = new byte[Integer.BYTES];
+                readLocal(input, prefix, deadline);
+                byte[] body = new byte[replyLength(ByteBuffer.wrap(prefix))];
+                readLocal(input, body, deadline);
+                return decodeReply(ByteBuffer.wrap(body), deadline);
+            } finally {
+                timeout.cancel(false);
+            }
+        }
+
+        private static void readLocal(InputStream input, byte[] buffer, long deadline)
+                throws IOException {
+            int offset = 0;
+            while (offset < buffer.length) {
+                remaining(deadline);
+                int count = input.read(buffer, offset, buffer.length - offset);
+                if (count < 0) throw new EOFException("Truncated policy frame");
+                offset += count;
+            }
+        }
+
+        @Override
+        public void close() throws IOException {
+            mSocket.close();
+        }
+    }
+
+    private static SelectionKey connect(SocketChannel channel, Selector selector,
+            InetSocketAddress address, long deadline)
             throws IOException {
         channel.configureBlocking(false);
         SelectionKey key = channel.register(selector, 0);
-        if (!channel.connect(mAddress)) {
+        if (!channel.connect(address)) {
             do {
                 await(key, SelectionKey.OP_CONNECT, deadline);
             } while (!channel.finishConnect());
@@ -160,7 +291,7 @@ final class PolicyServiceClient {
         return key;
     }
 
-    private static PolicyJson exchange(SelectionKey key, ByteBuffer frame, long deadline)
+    private static PolicyJson exchangeTcp(SelectionKey key, ByteBuffer frame, long deadline)
             throws IOException {
         SocketChannel channel = (SocketChannel) key.channel();
         while (frame.hasRemaining()) {
@@ -170,12 +301,20 @@ final class PolicyServiceClient {
         ByteBuffer prefix = ByteBuffer.allocate(4);
         read(key, prefix, deadline);
         prefix.flip();
+        ByteBuffer body = ByteBuffer.allocate(replyLength(prefix));
+        read(key, body, deadline);
+        body.flip();
+        return decodeReply(body, deadline);
+    }
+
+    private static int replyLength(ByteBuffer prefix) throws IOException {
         int length = prefix.getInt();
         if (length <= 0 || length > MAX_REPLY_BYTES) throw protocolError();
-        ByteBuffer body = ByteBuffer.allocate(length);
-        read(key, body, deadline);
+        return length;
+    }
+
+    private static PolicyJson decodeReply(ByteBuffer body, long deadline) throws IOException {
         remaining(deadline);
-        body.flip();
         return new PolicyJson(StandardCharsets.UTF_8.newDecoder().decode(body).toString());
     }
 
@@ -190,7 +329,11 @@ final class PolicyServiceClient {
     }
 
     private static ByteBuffer frame(Map<?, ?> request) throws IOException {
-        String json = PolicyJson.encode(request, MAX_REQUEST_BYTES);
+        return frame(PolicyJson.encode(request, MAX_REQUEST_BYTES));
+    }
+
+    private static ByteBuffer frame(String json) throws IOException {
+        if (json.length() > MAX_REQUEST_BYTES) throw protocolError();
         ByteBuffer body = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(json));
         if (body.remaining() > MAX_REQUEST_BYTES) throw protocolError();
         ByteBuffer frame = ByteBuffer.allocate(4 + body.remaining());
@@ -256,17 +399,6 @@ final class PolicyServiceClient {
             builder.addChild(component(object(child), ids));
         }
         return builder.build();
-    }
-
-    private static String unsigned(Map<?, ?> object, String key) throws IOException {
-        String value = string(object, key);
-        if (!value.matches("[0-9]{1,20}")) throw protocolError();
-        try {
-            Long.parseUnsignedLong(value);
-        } catch (NumberFormatException invalid) {
-            throw protocolError();
-        }
-        return value;
     }
 
     private static Map<?, ?> object(Object value) throws IOException {

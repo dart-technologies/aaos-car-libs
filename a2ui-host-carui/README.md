@@ -59,3 +59,6 @@ The extra opens the same gated case as the debug console's Winter Commute entry.
 demo; normal launches are unchanged. AAOS UXR still applies a local veto, and the APK does not
 send safety state. Apply is simulated and requires a fresh daemon verdict on tap and confirmation.
 The loopback development link is not a server authentication mechanism.
+
+For isolated lab testing over an Android local socket, see the
+[Host B endpoint and peer-identity proposal](../docs/HOSTB-ENDPOINT-CONTRACT.md).

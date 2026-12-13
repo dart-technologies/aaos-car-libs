@@ -7,7 +7,7 @@
 #                                    so the counts are NOT reproducible from that commit alone)
 a2ui-guest-client	13	2026-12-12	18f63baf6-dirty
 a2ui-host-carapp	252	2026-12-12	18f63baf6-dirty
-a2ui-host-carui	207	2026-12-12	18f63baf6-dirty
+a2ui-host-carui	212	2026-12-13	c3f52fd8e
 a2ui-model	306	2026-12-12	18f63baf6-dirty
 car-apps-common	24	2026-12-12	18f63baf6-dirty
 car-assist-lib	9	2026-12-12	18f63baf6-dirty

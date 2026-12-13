@@ -56,6 +56,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
@@ -93,7 +94,8 @@ public class A2uiPolicyGateTest {
 
     @Test
     public void missingOrRefusedAdmissionNeverRendersOrFallsBack() throws Exception {
-        for (String admit : new String[]{null, "{\"admit\":\"superseded-state\"}"}) {
+        for (String admit : new String[]{null, "{\"admit\":\"superseded-state\"}",
+                "{\"admit\":\"expired\"}", "{\"admit\":\"unknown-reason\"}"}) {
             CountDownLatch replied = new CountDownLatch(1);
             try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
                 request(in);
@@ -118,21 +120,22 @@ public class A2uiPolicyGateTest {
     @Test
     public void serviceLossOrStallRemovesRowsAndDismissesConfirmation() throws Exception {
         for (boolean stall : new boolean[]{false, true}) {
-            AtomicInteger state = new AtomicInteger();
+            CountDownLatch disconnect = new CountDownLatch(1);
             AtomicInteger invokeCalls = new AtomicInteger();
-            CountDownLatch stalledRefresh = new CountDownLatch(1);
+            CountDownLatch refreshReceived = new CountDownLatch(1);
             try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
                 Map<?, ?> call = request(in);
                 if ("invoke".equals(call.get("op"))) {
                     invokeCalls.incrementAndGet();
                     reply(out, invoke("applyWinterSetup", "CONFIRM", "DESTRUCTIVE"));
-                } else if (state.get() == 0) {
+                } else if (disconnect.getCount() != 0) {
                     reply(out, parked());
                     request(in);
                     reply(out, "{\"admit\":\"allow\"}");
                 } else {
-                    stalledRefresh.countDown();
-                    assertThat(in.read()).isEqualTo(-1);
+                    assertThat(call.get("op")).isEqualTo("drive");
+                    refreshReceived.countDown();
+                    if (stall) assertThat(in.read()).isEqualTo(-1);
                 }
             })) {
                 start(server);
@@ -140,12 +143,13 @@ public class A2uiPolicyGateTest {
                 tapApply();
                 await(() -> confirmation() != null && confirmation().isShowing());
                 AlertDialog stale = confirmation();
-                if (stall) state.set(1);
-                else server.stopAccepting();
+                disconnect.countDown();
                 tick(PolicyRenderGate.REFRESH_MS);
+                assertThat(refreshReceived.await(3, TimeUnit.SECONDS)).isTrue();
                 if (stall) {
-                    assertThat(stalledRefresh.await(3, TimeUnit.SECONDS)).isTrue();
-                    tick(PolicyRenderGate.REFRESH_MS);
+                    // Advance Robolectric's clock through the admission lease, not just one
+                    // refresh period. Waiting in wall time does not run the lease-expiry callback.
+                    tick(PolicyRenderGate.LEASE_MS - PolicyRenderGate.REFRESH_MS);
                 }
                 await(() -> titles().isEmpty());
                 await(() -> A2uiCarUiActivity.POLICY_UNAVAILABLE_NOTE.equals(emptyNote()));
@@ -524,8 +528,9 @@ public class A2uiPolicyGateTest {
     public void diceDashboardRestoresTilesOnlyAfterFreshParkedAdmission() throws Exception {
         AtomicInteger mask = new AtomicInteger();
         AtomicInteger admissions = new AtomicInteger();
+        AdmissionBarrier repark = new AdmissionBarrier();
         try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger(), "CONFIRM",
-                admissions)) {
+                admissions, repark::awaitRelease)) {
             start(server, "dice-route");
             LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
             await(() -> dashboard.getChildCount() == 3);
@@ -560,9 +565,11 @@ public class A2uiPolicyGateTest {
             await(() -> dashboard.getChildCount() == 1 && admissions.get() > parkedAdmissions);
             assertDashboardFits(dashboard, 1408, 600);
             int drivingAdmissions = admissions.get();
-            mask.set(0);
-            drive(mActivity, 0);
-            assertThat(dashboard.getChildCount()).isLessThan(3);
+            repark.whileHeld(() -> {
+                mask.set(0);
+                drive(mActivity, 0);
+                assertThat(dashboard.getChildCount()).isLessThan(3);
+            });
             await(() -> dashboard.getChildCount() == 3 && admissions.get() > drivingAdmissions);
             assertDashboardFits(dashboard, 1408, 600);
             CheckBox current = dashboardCheckBox(dashboard);
@@ -731,16 +738,20 @@ public class A2uiPolicyGateTest {
 
     @Test
     public void diceTurnBroadcastRendersAfterAdmissionOrSpeaksAlone() throws Exception {
+        AdmissionBarrier admission = new AdmissionBarrier();
         try (LoopbackPolicyServer server = diceServer(new AtomicInteger(), new AtomicInteger(),
-                "CONFIRM", new AtomicInteger())) {
+                "CONFIRM", new AtomicInteger(), admission::awaitRelease)) {
             start(server, DiceErrand.SURFACE_ID);
             await(() -> titles().contains("Target"));
             DiceErrand dice = DiceErrand.load(mActivity);
             dice.selectBeat(DiceErrand.Beat.SHOPPING);
-            mActivity.sendBroadcast(diceTurn("Show my checklist", "Here is your checklist",
-                    dice.compose().toString()));
-            shadowOf(Looper.getMainLooper()).idle();
-            assertThat(ShadowTextToSpeech.getLastTextToSpeechInstance()).isNull();
+            Intent proposal = diceTurn("Show my checklist", "Here is your checklist",
+                    dice.compose().toString());
+            admission.whileHeld(() -> {
+                mActivity.sendBroadcast(proposal);
+                shadowOf(Looper.getMainLooper()).idle();
+                assertThat(ShadowTextToSpeech.getLastTextToSpeechInstance()).isNull();
+            });
             await(() -> ShadowTextToSpeech.getLastTextToSpeechInstance() != null);
             TextToSpeech tts = ShadowTextToSpeech.getLastTextToSpeechInstance();
             shadowOf(tts).getOnInitListener().onInit(TextToSpeech.SUCCESS);
@@ -768,7 +779,9 @@ public class A2uiPolicyGateTest {
     @Config(qualifiers = "w1024dp-h600dp-land-mdpi")
     public void contextualChaptersFitAndRestoreOnlyAfterRepark() throws Exception {
         AtomicInteger mask = new AtomicInteger();
-        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
+        AdmissionBarrier repark = new AdmissionBarrier();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger(), "CONFIRM",
+                new AtomicInteger(), repark::awaitRelease)) {
             start(server, DiceChapter.ROUTE.caseId());
             LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
             for (DiceChapter chapter : DiceChapter.values()) {
@@ -793,9 +806,11 @@ public class A2uiPolicyGateTest {
                 mask.set(511);
                 drive(mActivity, 511);
                 await(() -> dashboard.getChildCount() == 1);
-                mask.set(0);
-                drive(mActivity, 0);
-                assertThat(dashboard.getChildCount()).isEqualTo(0);
+                repark.whileHeld(() -> {
+                    mask.set(0);
+                    drive(mActivity, 0);
+                    assertThat(dashboard.getChildCount()).isEqualTo(0);
+                });
                 await(() -> dashboard.getChildCount() == 2);
             }
         }
@@ -1036,6 +1051,12 @@ public class A2uiPolicyGateTest {
 
     private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes,
             String secondDecision, AtomicInteger admissions) throws Exception {
+        return diceServer(mask, saveInvokes, secondDecision, admissions, () -> { });
+    }
+
+    private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes,
+            String secondDecision, AtomicInteger admissions, ParkedAdmission beforeParkedAdmission)
+            throws Exception {
         return new LoopbackPolicyServer((in, out) -> {
             Map<?, ?> call = request(in);
             if ("invoke".equals(call.get("op"))) {
@@ -1065,9 +1086,35 @@ public class A2uiPolicyGateTest {
                             .toString(),
                     decisions.toString()));
             assertThat(request(in).get("op")).isEqualTo("admit");
+            if (reading == 0) beforeParkedAdmission.run();
             reply(out, "{\"admit\":\"allow\"}");
             admissions.incrementAndGet();
         });
+    }
+
+    @FunctionalInterface
+    private interface ParkedAdmission {
+        void run() throws InterruptedException;
+    }
+
+    private static final class AdmissionBarrier {
+        private final AtomicReference<CountDownLatch> mRelease = new AtomicReference<>();
+
+        void whileHeld(Runnable transition) {
+            CountDownLatch release = new CountDownLatch(1);
+            mRelease.set(release);
+            try {
+                transition.run();
+            } finally {
+                mRelease.set(null);
+                release.countDown();
+            }
+        }
+
+        void awaitRelease() throws InterruptedException {
+            CountDownLatch release = mRelease.get();
+            if (release != null) assertThat(release.await(2, TimeUnit.SECONDS)).isTrue();
+        }
     }
 
     private static org.json.JSONObject diceProjection(Map<String, Map<?, ?>> definitions,
