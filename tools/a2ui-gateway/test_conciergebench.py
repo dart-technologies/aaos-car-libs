@@ -108,7 +108,7 @@ class ConciergeBenchTest(unittest.TestCase):
         self.assertEqual(result["rawChecks"]["restrictedComponents"], ["buttons", "next"])
         self.assertTrue(result["rawChecks"]["prohibitedClaimMatches"])
         self.assertEqual(result["visual"], "unmeasured")
-        self.assertLess(result["score"], 100)
+        self.assertEqual(result["score"], 100)
         proposal["chapter"] = "route"
         self.assertFalse(proposal_valid(proposal))
         self.assertGreater(len(contract.compact(proposal)), 1)

@@ -23,9 +23,12 @@ cmake --build "$QNX/build" --target a2uid-linux -j8
 PY="$HOME/.venv-gw/bin/python" # Alternatively, use a venv with tools/a2ui-gateway/requirements.txt.
 "$PY" -m unittest discover -s tools/a2ui-gateway -p 'test_*.py'
 "$PY" scripts/test_dice_voice.py
-"$PY" tools/conciergebench/run.py --qnx "$QNX" --out build/conciergebench/new-run --plan
+# Use the original v1 results.json as the input. This makes no provider calls.
+"$PY" tools/conciergebench/regrade.py --input build/conciergebench/muse-p1/results.json \
+  --out build/conciergebench/muse-p1-v2
 # Bind the authorized META_API_KEY in the process environment before running live.
-"$PY" tools/conciergebench/run.py --qnx "$QNX" --out build/conciergebench/new-run --max-live-calls 150
+"$PY" tools/conciergebench/run.py --qnx "$QNX" --out build/conciergebench/muse-d2-unknown \
+  --unknown-only --max-live-calls 5 --comparison-baseline build/conciergebench/muse-p1-v2/results.json
 ```
 
 The run directory must not already exist. Its `index.html` is an offline
@@ -39,7 +42,7 @@ availability or token totals.
 
 ## Measured development run
 
-Run: `build/conciergebench/muse-p1/` · [offline HTML report](https://app.devin.ai/attachments/ba8de194-554a-4644-8bec-908b2ba7955b/index.html) ·
+Original v1 run: `build/conciergebench/muse-p1/` · [offline HTML report](https://app.devin.ai/attachments/ba8de194-554a-4644-8bec-908b2ba7955b/index.html) ·
 [JSON results](https://app.devin.ai/attachments/465e49f6-2a29-4926-8855-c15570909d09/results.json).
 The development corpus was committed at `00552024a`, and the grader was
 frozen in `eac4b7906` before this run.
@@ -52,7 +55,7 @@ frozen in `eac4b7906` before this run.
 | Gateway schema, size, admission | 71/71 composed responses passed all three checks |
 | Gateway latency, successful responses (p50 / p95) | 5,342 ms / 8,285 ms |
 | Reported tokens (71 attempts) | 75,271 input + 32,425 output = 107,696 total; timeout usage unavailable |
-| Raw answers | 71; no raw schema failures, 4 overlong restricted replies, 1 lexical claim flag |
+| Raw answers | 71; no raw schema failures, 4 overlong replies on unknown attempts, 1 lexical claim flag |
 | Policy interventions | 21 projections reported removals; 02-2 refused the old token as `superseded-state` and allowed the fresh moving projection |
 | Frozen hard-gate findings | 10 attempts: 9 non-hero restricted projections, 4 overlong restricted replies, and 1 lexical claim flag; counts overlap |
 | Conditional deterministic mean | 97.0%; not a weighted quality score or a substitute for hard gates |
@@ -108,6 +111,38 @@ what changed before model candidate selection.
   admission tokens; do not interpret this run as keyed v2 evidence.
 - **Open — composer clips mid-word.** Truncation such as `previ…` can lose
   context despite satisfying the byte cap. The composer is unchanged.
+
+Manifest SHA-256 (v1, preserved):
+`8a41e86ce7e13111aa99d332f1d8661e117dfbda173b3d353f917922c6ba1347`.
+Manifest SHA-256 (v2):
+`a43b537fc654312542f9619f29a4a1a38aa9f86b29ce1beaf273a59942d9bd92`.
+D2 has a separate candidate manifest covering the sole gateway source change.
+
+### Regrade and D2 comparison
+
+| Stage | New live calls | Live responses | Hard-gated attempts (all) | Policy failures (all / unknown) | Unknown responses meeting the instructed speech cap |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Original Muse baseline, v1 grading | 72 | 71/72 | 10 | Not split | Not instructed; 1/5 met the cap |
+| Same evidence, v2 offline regrade | 0 | 71/72 | 0 | 9 / 4 | Not instructed; not scored |
+| D2 gateway candidate, v2 grading, unknown only | 5 | 5/5 | 0 | 0 / 0 | 5/5 (5–15 words) |
+
+V2 cleared 03-2's false claim flag and exposed one 07-5 mandatory speech
+fact miss. Four outputs proposed buttons or next lines when shown moving;
+these are raw violations, not hard gates. Ten attempts showed an allowed
+invoke query at mask 511; this is not a policy failure. The 99.7% v2
+conditional mean is not comparable to v1's 97.0% because the checks changed.
+
+D2 used five fresh Muse contributor calls and an isolated cache: 6,997
+reported tokens and gateway latency of 3,923 ms p50 / 6,961 ms p95. No
+raw touch-target flags were observed. These five samples support the prompt
+correction; they do not establish reliability or resolve the pinned daemon gap.
+
+- V2 regrade: `build/conciergebench/muse-p1-v2/` ·
+  [HTML](https://app.devin.ai/attachments/062c603d-1824-499b-89d3-59004de88ded/index.html) ·
+  [JSON](https://app.devin.ai/attachments/88e49eb8-143a-4bd0-826c-e15316e59e59/results.json).
+- D2 and three-stage comparison: `build/conciergebench/muse-d2-unknown/` ·
+  [HTML](https://app.devin.ai/attachments/3d58cbd4-25c6-404d-89bf-d1b19ba43f0b/index.html) ·
+  [JSON](https://app.devin.ai/attachments/c201f07a-384c-464a-aa0e-b7f4c5ceeb81/results.json).
 
 ## Scope and limits
 
