@@ -7,3 +7,7 @@ This is the P1 development split: 60 prompts, five per primary category. Seconda
 - Sealed release (P2 slot, intentionally empty): independently authored held-out cases and assertions; do not expose them to remediation and do not run them before selection.
 
 `rubric.json` preserves the full brief's weights. The P1 deterministic score is an audit of executed assertions, not a semantic or visual quality score; hard gates are separate. Model grading, screen captures, actual speech and interaction evidence are unmeasured in P1.
+
+The pinned portable daemon at `9abd616` uses **v1 admission tokens** (decimal
+FNV-1a tags). Keyed BLAKE2b v2 is on the separate a2ui-qnx hardening branch;
+the P1 evidence does not cover v2 admission.

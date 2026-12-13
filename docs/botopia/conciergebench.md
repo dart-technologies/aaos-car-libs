@@ -4,6 +4,9 @@ ConciergeBench measures the Muse contributor baseline through the existing DICE
 answer composer and a pinned portable policy daemon. It does not change the
 BOTOPIA candidate, policy runtime, provider config, answer schema or renderer.
 This is development evidence, not a release recommendation or vehicle test.
+The pinned portable daemon at `9abd616` exercises **v1 admission tokens**
+(decimal FNV-1a tags, no version field). Keyed BLAKE2b v2 is on the separate
+a2ui-qnx hardening branch and is not covered by this evidence.
 
 ## Reproduce
 

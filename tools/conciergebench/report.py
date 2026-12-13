@@ -151,7 +151,9 @@ pre {{white-space:pre-wrap; overflow-wrap:anywhere; padding:.75rem; background:F
 </style></head>
 <body><header><div class="label">Dart Technologies · P1 development evidence</div>
 <h1>DICE ConciergeBench</h1><p>Muse contributor baseline through the DICE gateway and a pinned Linux policy daemon.
-No native screenshots or candidate/model grades in this run.</p></header>
+Daemon <code>9abd616</code> uses v1 admission tokens. Keyed BLAKE2b v2 is on
+the separate a2ui-qnx hardening branch and is not covered.
+No native screenshots or semantic/visual model grades in this run.</p></header>
 <main><h2>Baseline at a glance</h2><div class="metrics">
 <div><strong>{summary["cases"]}</strong>Development cases</div>
 <div><strong>{summary["liveSuccesses"]} / {summary["attempts"]}</strong>Live responses</div>
