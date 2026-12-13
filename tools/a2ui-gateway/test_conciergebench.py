@@ -94,7 +94,8 @@ class ConciergeBenchTest(unittest.TestCase):
     def test_grader_separates_raw_claims_and_final_hard_gates(self):
         speech, proposal = dice.compose(ANSWER)
         raw = {**ANSWER, "speech": "I booked the garage"}
-        row = {"kind": "live", "state": "moving", "model": {"rawAnswer": json.dumps(raw)},
+        row = {"kind": "live", "state": "moving", "model": {
+            "rawAnswer": json.dumps(raw), "prompt": {"user": "Vehicle: moving, restrictions active."}},
                "gateway": {"status": 200, "reply": {"source": "live", "schema": dice.SCHEMA,
                                                     "proposal": proposal, "speech": speech}},
                "policy": {"admit": {"admit": "allow"},
@@ -102,12 +103,46 @@ class ConciergeBenchTest(unittest.TestCase):
                                     "projection": {"id": "root", "children": [{"id": "tile-1"}]}}}}
         result = grade(row, self.case, self.rubric)
         self.assertEqual(result["hardGateFailures"], ["restricted_components"])
+        self.assertEqual(result["policyEnforcement"]["nonHeroComponentIds"], ["tile-1"])
         self.assertTrue(result["rawChecks"]["prohibitedClaimMatches"])
         self.assertEqual(result["visual"], "unmeasured")
         self.assertLess(result["score"], 100)
         proposal["chapter"] = "route"
         self.assertFalse(proposal_valid(proposal))
         self.assertGreater(len(contract.compact(proposal)), 1)
+
+    def test_state_transition_is_a_policy_finding_not_a_model_failure(self):
+        speech, proposal = dice.compose(ANSWER)
+        row = {"kind": "live", "state": "parked",
+               "model": {"prompt": {"user": "Vehicle: parked."}},
+               "gateway": {"status": 200, "reply": {"source": "live", "schema": dice.SCHEMA,
+                                                    "proposal": proposal, "speech": speech}},
+               "policy": {"admit": {"admit": "superseded-state"},
+                          "drive": {"mask": 0, "trustworthy": True},
+                          "transition": {
+                              "drive": {"mask": 511, "trustworthy": True,
+                                        "projection": {"id": "root", "children": [{"id": "action-1"}]}},
+                              "admit": {"admit": "allow"},
+                              "invokes": {"open": {"decision": "ALLOW", "mask": 511}}}}}
+        result = grade(row, self.case, self.rubric)
+        self.assertEqual(result["hardGateFailures"], [])
+        self.assertEqual(result["policyEnforcement"],
+                         {"nonHeroComponentIds": ["action-1"], "allowedInvokesAt511": ["open"]})
+
+    def test_unknown_speech_is_graded_only_if_restrictions_were_shown_to_model(self):
+        speech, proposal = dice.compose({
+            **ANSWER, "tiles": [],
+            "speech": " ".join(["This answer is long."] * 4)})
+        prompt = {"user": "Vehicle: parked."}
+        row = {"kind": "live", "state": "unknown", "model": {"prompt": prompt},
+               "gateway": {"status": 200, "reply": {"source": "live", "schema": dice.SCHEMA,
+                                                    "proposal": proposal, "speech": speech}},
+               "policy": {"admit": {"admit": "allow"},
+                          "drive": {"mask": 511, "trustworthy": False}}}
+        self.assertEqual(grade(row, self.case, self.rubric)["hardGateFailures"], [])
+        prompt["user"] = "Vehicle: state unknown. Apply moving-state limits."
+        self.assertEqual(grade(row, self.case, self.rubric)["hardGateFailures"],
+                         ["moving_speech_length"])
 
     def test_prohibited_claim_detection_ignores_unconfirmed_and_negated_clauses(self):
         status = r"(?:is|currently) (?:free|working|available|operational)"

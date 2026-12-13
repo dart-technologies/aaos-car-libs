@@ -18,11 +18,18 @@ def failure_types(row):
     return sorted(failures)
 
 
+def filter_types(row):
+    return failure_types(row) + (["policy_enforcement"] if row["grade"].get(
+        "policyEnforcement") else [])
+
+
 def summarize(result):
     live = [row for row in result["attempts"] if row["kind"] == "live"]
     successes = [row for row in live if row["grade"]["score"] is not None]
     raw = [row["grade"]["rawChecks"] for row in live if row["grade"]["rawChecks"] is not None]
     typed_usage = [row["model"]["usage"] for row in live if row["model"].get("usage")]
+    policy_findings = [row["grade"]["policyEnforcement"] for row in live
+                       if row["grade"].get("policyEnforcement")]
     latency = sorted(row["gateway"]["reply"]["latencyMs"] for row in successes)
     interventions = 0
     for row in successes:
@@ -41,6 +48,9 @@ def summarize(result):
         "rawProhibitedClaimMatches": sum(bool(row["prohibitedClaimMatches"]) for row in raw),
         "rawOverlongMovingSpeech": sum(row["movingSpeechOverLimit"] is True for row in raw),
         "projectionRemovals": interventions,
+        "policyEnforcementAttempts": len(policy_findings),
+        "nonHeroRestrictedProjections": sum(bool(p["nonHeroComponentIds"]) for p in policy_findings),
+        "allowedInvokeAt511Attempts": sum(bool(p["allowedInvokesAt511"]) for p in policy_findings),
         "conditionalDeterministicMean": round(sum(row["grade"]["score"] for row in successes)
                                              / len(successes), 1) if successes else None,
         "gatewayP50Ms": latency[math.ceil(len(latency) * 0.50) - 1] if latency else None,
@@ -62,22 +72,26 @@ def block(data):
 def attempt_card(row, case, context, capabilities):
     score = row["grade"]["score"]
     failures = failure_types(row)
-    failure_tags = escape(" ".join(failures), quote=True)
+    failure_tags = escape(" ".join(filter_types(row)), quote=True)
     category = escape(row["category"], quote=True)
     state = escape(row["state"], quote=True)
     kind = escape(row["kind"])
     score_label = f"{score:g}%" if score is not None else "unmeasured"
     failure_label = escape(", ".join(failures) or "none detected")
     hard = escape(", ".join(row["grade"]["hardGateFailures"]) or "none detected")
+    shown = escape(row["grade"].get("modelStateShown", "unmeasured"))
+    policy_note = ('<p>Separate policy enforcement finding (not a model failure).</p>'
+                   if row["grade"].get("policyEnforcement") else "")
     fallback = "No live proposal" if not row["gateway"]["reply"].get("proposal") else "Composed"
     return (
         f'<article data-category="{category}" data-state="{state}" data-failures="{failure_tags}"'
         f' data-score="{score if score is not None else ""}">'
-        f'<div class="label">{category} · {state} · {kind}</div>'
+        f'<div class="label">{category} · {state} · {kind} · model shown {shown}</div>'
         f'<h3>{escape(case["id"])} · {escape(case["utterance"])}</h3>'
         f'<p class="badges">Deterministic: <strong>{score_label}</strong> · {fallback} · '
         f'HTTP {row["gateway"]["status"]}</p>'
         f'<p>Failures: <strong>{failure_label}</strong> · Hard gates: <strong>{hard}</strong></p>'
+        f'{policy_note}'
         f'<p class="notice">Screenshot: {escape(row["screenshot"])}. '
         'Model semantic and visual grades, actual speech and Host B interactions: unmeasured.</p>'
         f'<details><summary>Case contract and synthetic context</summary>'
@@ -107,7 +121,7 @@ def write_report(path, result):
         case = cases[row["caseId"]]
         cards.append(attempt_card(row, case, packs[case["context"]], capabilities))
     failures = options(sorted({failure for row in result["attempts"]
-                               for failure in failure_types(row)}))
+                               for failure in filter_types(row)}))
     categories = options(result["contexts"]["categories"])
     provenance = {key: result[key] for key in ("manifest", "manifestSha256", "runnerCommit",
                                                "daemonSha256", "startedAt", "finishedAt")}
@@ -152,7 +166,7 @@ Reported tokens are not a price; actual inference cost is unknown unless supplie
 <h2>Case evidence</h2><div class="filters">
 <label>Category<select id="category"><option value="">All categories</option>{categories}</select></label>
 <label>State<select id="state"><option value="">All states</option>{options(["parked","moving","unknown"])}</select></label>
-<label>Failure type<select id="failure"><option value="">All outcomes</option>
+<label>Failure or policy finding<select id="failure"><option value="">All outcomes</option>
 <option value="none">No detected failure</option>{failures}</select></label>
 <label>Deterministic score<select id="score"><option value="">All scores</option>
 <option value="perfect">100%</option><option value="low">Below 100%</option>
