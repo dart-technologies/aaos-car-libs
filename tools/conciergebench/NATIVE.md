@@ -18,7 +18,7 @@ python tools/conciergebench/native.py gallery --baseline "$EVIDENCE/baseline" \
   --out "$EVIDENCE/gallery.html"
 ```
 
-Use the gateway Python environment; bind `META_API_KEY` for `live` only.
+Use the gateway Python environment; bind `META_API_KEY` only for live modes.
 Use new output paths. The debug package is installed alongside, not over,
 the original demo. The run briefly remaps the device's policy port and
 emulates drive state: use an idle emulator. It restores the reverse mapping
@@ -43,8 +43,39 @@ present and checks for no invoke and no state change. A missing target is
 recorded separately, not as a passing tap. An admitted-but-hidden target
 under restriction is distinguished from a target exposed on screen.
 
+## fresh native baseline run, same frozen config
+
+From the native worktree, use the unmodified development manifest and its
+baseline `dice.py` from `8b7d967a6`. `--plan` verifies the manifest and QNX
+revision without accessing the emulator or making provider calls. The actual
+run makes 72 Muse contributor calls across 60 development cases, covering all
+their state variants. The frozen runner's separate synthetic timeout control
+is not a live call and is not part of this native run.
+
+```sh
+EVIDENCE="$HOME/conciergebench-native-evidence"
+mkdir -p "$EVIDENCE"
+python tools/conciergebench/native.py fresh-baseline --qnx "$QNX" \
+  --out "$EVIDENCE/fresh-native-baseline" --max-live-calls 72
+python tools/conciergebench/native.py gallery --baseline "$EVIDENCE/fresh-native-baseline" \
+  --out "$EVIDENCE/fresh-native-baseline-gallery.html"
+(cd "$EVIDENCE" && zip -9 fresh-native-baseline-gallery.zip \
+  fresh-native-baseline-gallery.html fresh-native-baseline/*.png)
+```
+
+`gateway-attempts.jsonl` preserves the replies and model metrics independently
+of native capture. `native.jsonl` associates those metrics with the PNG, XML,
+daemon verdicts, layout observations, TTS and parked tap. This is new live
+inference and evidence, not a regrade or the historical 71/72 result. Do not
+combine the runs. The standalone gallery uses the provenance label, puts
+observed failures first and leaves the candidate column unpopulated unless a
+separate, verified candidate capture is supplied.
+
+## Candidate comparison
+
 After the candidate is frozen, `replay` its recorded results into a separate
 candidate directory and pass `--candidate "$EVIDENCE/candidate"` on `gallery`.
 The columns pair by case ID, drive state and attempt kind; unmatched rows are
-marked missing. Keep the baseline inputs and captures unchanged. Do not run
-the sealed suite to fill the gallery before the candidate is frozen.
+marked missing. Check the frozen candidate manifest and source hashes before
+using candidate evidence. Keep the baseline inputs and captures unchanged.
+Use development evidence for this gallery, not the sealed release suite.

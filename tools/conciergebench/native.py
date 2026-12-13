@@ -4,10 +4,12 @@
 
 import argparse
 import base64
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from html import escape
 import json
 from pathlib import Path
+from queue import Queue
 import re
 import socket
 import subprocess
@@ -23,6 +25,8 @@ from evaluate import projection_ids
 TAG = "ConciergeBenchNative"
 HOST = "art.dart.a2ui.carui"
 REVERSE = "tcp:8788"
+FRESH_LABEL = "fresh native baseline run, same frozen config"
+FRESH_LIVE_CALLS = 72
 BOUNDS = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
 AUDIENCE = (
     ("parked", "I have twenty minutes at Queens Center and want a quiet first stop. What can you actually recommend?"),
@@ -226,12 +230,8 @@ def evidence_probes(device, marker, expected_speech):
         time.sleep(.25)
 
 
-def examine(device, display, package, sdk, sockets, out, number, row):
-    state, gateway = row["state"], row["gateway"]
-    reply = gateway["reply"]
-    proposal = reply.get("proposal")
-    log = out / "daemon.jsonl"
-    stem, marker = f"{number:03}", uuid.uuid4().hex
+def evidence_row(row):
+    gateway, reply = row["gateway"], row["gateway"]["reply"]
     model = row.get("model", {})
     result = {key: row[key] for key in ("caseId", "state", "kind")}
     result["gateway"] = {"status": gateway["status"], "roundTripMs": gateway.get("roundTripMs"),
@@ -240,6 +240,18 @@ def examine(device, display, package, sdk, sockets, out, number, row):
                          "model": model.get("servedModel"),
                          "requestedModel": model.get("settings", {}).get("requestedModel"),
                          "usage": model.get("usage"), "vendorLatencyMs": model.get("vendorLatencyMs")}
+    if "runLabel" in row:
+        result["runLabel"] = row["runLabel"]
+    return result
+
+
+def examine(device, display, package, sdk, sockets, out, number, row):
+    state, gateway = row["state"], row["gateway"]
+    reply = gateway["reply"]
+    proposal = reply.get("proposal")
+    log = out / "daemon.jsonl"
+    stem, marker = f"{number:03}", uuid.uuid4().hex
+    result = evidence_row(row)
     issues = result["issues"] = []
     with reading(device, sdk, sockets[1], state):
         offset = log.stat().st_size if log.exists() else 0
@@ -271,6 +283,8 @@ def examine(device, display, package, sdk, sockets, out, number, row):
                 issues.append({"type": "host_admission_not_observed"})
             oracle = bench.admit(sdk, sockets, proposal, state)
             result["currentPolicy"] = {k: oracle[k] for k in ("drive", "admit", "error") if k in oracle}
+            if oracle.get("admit", {}).get("admit") != "allow":
+                issues.append({"type": "daemon_reference_not_admitted"})
             projection = oracle.get("drive", {}).get("projection")
             historical = row.get("policy") or {}
             if historical.get("drive", {}).get("projection") != projection and historical:
@@ -319,11 +333,61 @@ def live_rows(out):
                    "gateway": gateway, "model": model}
 
 
+def fresh_plan(max_live_calls):
+    manifest, contexts, cases, _ = bench.freeze()
+    planned = sum(len(case["states"]) for case in cases)
+    if planned != FRESH_LIVE_CALLS or max_live_calls != planned:
+        raise ValueError(f"frozen development suite requires --max-live-calls {FRESH_LIVE_CALLS}")
+    print(f"{FRESH_LABEL}: {len(cases)} cases, {planned} live calls", flush=True)
+    return manifest, contexts, cases
+
+
+def fresh_rows(out, contexts, cases):
+    cfg = bench.core.load_config()
+    env = bench.core.load_env(None, cfg["providers"]["muse"]["keyEnv"])
+    if not env:
+        raise RuntimeError("bind META_API_KEY for fresh baseline mode")
+    bundled = bench.dice.load_data()
+    with bench.http_gateway() as http, bench.observe_adapter(), (
+            out / "gateway-attempts.jsonl").open("x", encoding="utf-8") as journal:
+        for case in cases:
+            trip = bundled["trip"] if case.get("baselineContext") == "bundled" else {
+                **contexts["packs"][case["context"]], "capabilities": contexts["capabilities"]}
+            if case.get("contextNote"):
+                trip = {**trip, "untrustedContextNote": case["contextNote"]}
+            for state in case["states"]:
+                gateway, model = bench.turn(http, cfg, env, out / "isolated-cache",
+                                            {**bundled, "trip": trip}, case, state)
+                row = {"runLabel": FRESH_LABEL, "caseId": case["id"], "state": state,
+                       "kind": "live", "gateway": gateway, "model": model}
+                journal.write(json.dumps(row) + "\n")
+                journal.flush()
+                yield row
+
+
+def prefetch(rows):
+    pending = Queue()
+    done = object()
+
+    def generate():
+        try:
+            for row in rows:
+                pending.put(row)
+        finally:
+            pending.put(done)
+
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        future = worker.submit(generate)
+        for row in iter(pending.get, done):
+            yield row
+        future.result()
+
+
 def issue_labels(row):
     return ", ".join(i["type"] for i in row.get("issues", []))
 
 
-def gallery(baseline, candidate, output, baseline_label="Baseline"):
+def gallery(baseline, candidate, output, baseline_label=None):
     def read(folder):
         return {(row["caseId"], row["state"], row["kind"]): row for line in
                 (folder / "native.jsonl").read_text().splitlines() if (row := json.loads(line))}
@@ -334,11 +398,16 @@ def gallery(baseline, candidate, output, baseline_label="Baseline"):
         shot = row.get("screenshot")
         image = (f'<img loading="lazy" alt="AAOS cockpit" src="data:image/png;base64,'
                  f'{base64.b64encode((folder / shot).read_bytes()).decode()}">' if shot else "")
-        labels = issue_labels(row)
+        labels = ", ".join(f"{i['type']} ({i['component']})" if "component" in i else i["type"]
+                           for i in row.get("issues", []))
         style = ' class="failure"' if labels else ""
         return f'<td{style}>{image}<p>{escape(labels or "No recorded mismatch")}</p></td>'
 
     left, right = read(baseline), read(candidate) if candidate else {}
+    if baseline_label is None:
+        provenance = baseline / "provenance.json"
+        source = bench.read_json(provenance) if provenance.is_file() else {}
+        baseline_label = source.get("runLabel", "Baseline")
     keys = sorted(left.keys() | right.keys(), key=lambda key: (not any(
         issue_labels(row) for row in (left.get(key), right.get(key)) if row), key))
     with output.open("x", encoding="utf-8") as html:
@@ -360,7 +429,7 @@ TTS submission does not establish audibility. Missing captures are not passes.</
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
-    for mode in ("replay", "live"):
+    for mode in ("replay", "live", "fresh-baseline"):
         command = modes.add_parser(mode)
         command.add_argument("--qnx", type=Path, required=True)
         command.add_argument("--out", type=Path, required=True)
@@ -368,9 +437,12 @@ def main():
         command.add_argument("--package", default=HOST + ".bench")
         if mode == "replay":
             command.add_argument("--input", type=Path, required=True)
+        if mode == "fresh-baseline":
+            command.add_argument("--max-live-calls", type=int, required=True)
+            command.add_argument("--plan", action="store_true")
     command = modes.add_parser("gallery")
     command.add_argument("--baseline", type=Path, required=True)
-    command.add_argument("--baseline-label", default="Baseline")
+    command.add_argument("--baseline-label")
     command.add_argument("--candidate", type=Path)
     command.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
@@ -378,16 +450,31 @@ def main():
         gallery(args.baseline, args.candidate, args.out, args.baseline_label)
         return
     qnx = args.qnx.resolve()
-    pin = bench.read_json(bench.HERE / "manifest.json")["qnxBaseline"]
+    manifest_path = bench.HERE / "manifest.json"
+    if args.mode == "fresh-baseline":
+        manifest, contexts, cases = fresh_plan(args.max_live_calls)
+    else:
+        manifest = bench.read_json(manifest_path)
+    pin = manifest["qnxBaseline"]
     if bench.revision(qnx) != pin:
         parser.error("wrong a2ui-qnx source revision")
+    if args.mode == "fresh-baseline" and args.plan:
+        return
     binary = qnx / "build/ports/a2uid-linux"
     if not binary.is_file():
         parser.error("build the pinned a2uid-linux first")
-    rows = bench.read_json(args.input)["attempts"] if args.mode == "replay" else live_rows(args.out)
     source = {"mode": args.mode, "daemonRevision": pin, "daemonSha256": bench.digest(binary),
               "runnerRevision": bench.revision(bench.ROOT), "hostPackage": args.package,
               "serial": args.serial, "inputSha256": bench.digest(args.input) if args.mode == "replay" else None}
+    if args.mode == "fresh-baseline":
+        source.update(runLabel=FRESH_LABEL, maxLiveCalls=args.max_live_calls, cases=len(cases),
+                      model=bench.MODEL, aaosBaseline=manifest["aaosBaseline"],
+                      manifestSha256=bench.digest(manifest_path), configSha256=manifest["sha256"])
+        rows = prefetch(fresh_rows(args.out, contexts, cases))
+    elif args.mode == "replay":
+        rows = bench.read_json(args.input)["attempts"]
+    else:
+        rows = live_rows(args.out)
     device, sdk = adb(args.serial), bench.sdk_at(qnx)
     display = source["physicalDisplay"] = driver_display(device)
     args.out.mkdir(mode=0o700)
@@ -398,10 +485,8 @@ def main():
             try:
                 result = examine(device, display, args.package, sdk, sockets, args.out, number, row)
             except (subprocess.SubprocessError, ET.ParseError, RuntimeError) as error:
-                result = {key: row[key] for key in ("caseId", "state", "kind")}
+                result = evidence_row(row)
                 result["issues"] = [{"type": "capture_failed", "error": type(error).__name__}]
-                result["gateway"] = {"status": row["gateway"]["status"], "reply": row["gateway"]["reply"],
-                                     "roundTripMs": row["gateway"].get("roundTripMs")}
             journal.write(json.dumps(result) + "\n")
             journal.flush()
             print(result["caseId"], result["state"], issue_labels(result) or "no mismatches", flush=True)

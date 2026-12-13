@@ -5,12 +5,35 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "conciergebench"))
 import native
 
 
 class NativeEvidenceTest(unittest.TestCase):
+    def test_fresh_plan_checks_exact_live_budget_without_counting_synthetic_timeout(self):
+        cases = [{"states": ["parked", "moving"]}] * 36
+        cases[-1] = {**cases[-1], "syntheticTimeout": True}
+        with patch.object(native.bench, "freeze", return_value=({}, {}, cases, {})), patch("builtins.print"):
+            self.assertEqual(native.fresh_plan(72), ({}, {}, cases))
+            with self.assertRaisesRegex(ValueError, "--max-live-calls 72"):
+                native.fresh_plan(73)
+
+    def test_fresh_gallery_labels_baseline_and_lists_failures_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            passing = {"caseId": "01-1", "state": "parked", "kind": "live"}
+            failing = {**passing, "caseId": "01-2", "issues": [{"type": "clipped_text"}]}
+            (root / "provenance.json").write_text(json.dumps({"runLabel": native.FRESH_LABEL}))
+            (root / "native.jsonl").write_text("".join(json.dumps(r) + "\n" for r in (passing, failing)))
+            page = root / "index.html"
+            native.gallery(root, None, page)
+            result = page.read_text()
+            self.assertIn(f"<th>{native.FRESH_LABEL}</th><th>Candidate</th>", result)
+            self.assertLess(result.index("01-2"), result.index("01-1"))
+            self.assertEqual(result.count("<td>Not captured</td>"), 2)
+
     def test_tts_and_layout_are_not_inferred_from_hierarchy_text(self):
         value = base64.b64encode(b"Preview only").decode()
         frame, speech = native.parse_probes([
