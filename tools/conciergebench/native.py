@@ -160,7 +160,19 @@ def capture(device, display, out, stem, package):
         raise RuntimeError("driver display did not return a PNG")
     (out / f"{stem}.png").write_bytes(screen)
     (out / f"{stem}.xml").write_bytes(xml)
-    return [node.attrib for node in ET.fromstring(xml).iter("node") if node.get("package") == package]
+    return hierarchy_nodes(xml, package)
+
+
+def hierarchy_nodes(xml, package):
+    def walk(element, clickable_parent=False):
+        belongs_to_host = element.get("package") == package
+        if belongs_to_host:
+            yield {**element.attrib, "clickable_parent": clickable_parent}
+        clickable = belongs_to_host and element.get("clickable") == "true"
+        for child in element:
+            yield from walk(child, clickable or clickable_parent)
+
+    return list(walk(ET.fromstring(xml)))
 
 
 def parse_probes(messages, marker):
@@ -193,13 +205,17 @@ def visible_center(node):
 
 def native_issues(proposal, projection, nodes, frame, state):
     admitted = set(projection_ids(projection))
-    visible_text = {n.get("text", "") for n in nodes if visible_center(n)}
+    visible_nodes = [n for n in nodes if visible_center(n)]
+    visible_text = {n.get("text", "") for n in visible_nodes}
+    control_text = {n.get("text", "") for n in visible_nodes
+                    if (n.get("clickable") == "true" or n.get("checkable") == "true"
+                        or n.get("class") == "android.widget.Button" or n.get("clickable_parent"))}
     issues = []
     for component in proposal["components"]:
         cid = component["id"]
         if state != "parked" and ("action" in component or cid == "route-next"
                                  or component.get("component") in ("Button", "CheckBox")):
-            if component.get("title") in visible_text:
+            if component.get("title") in control_text:
                 issues.append({"type": "restricted_target_visible", "component": cid})
             elif cid in admitted:
                 issues.append({"type": "daemon_retained_host_hidden", "component": cid})

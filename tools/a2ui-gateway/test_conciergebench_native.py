@@ -95,6 +95,11 @@ class NativeEvidenceTest(unittest.TestCase):
                          [{"type": "daemon_retained_host_hidden", "component": "button"}])
         nodes = [{"bounds": "[0,0][30,20]", "text": "Save"}]
         self.assertEqual(native.native_issues(proposal, projection, nodes, [], "moving"),
+                         [{"type": "daemon_retained_host_hidden", "component": "button"}])
+        nodes.extend(native.hierarchy_nodes(
+            '<hierarchy><node package="host" clickable="true">'
+            '<node package="host" text="Save" bounds="[0,0][30,20]"/></node></hierarchy>', "host"))
+        self.assertEqual(native.native_issues(proposal, projection, nodes, [], "moving"),
                          [{"type": "restricted_target_visible", "component": "button"}])
 
     def test_gallery_pairs_attempts_and_marks_missing_candidates(self):
