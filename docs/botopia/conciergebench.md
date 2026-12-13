@@ -3,7 +3,8 @@
 ConciergeBench measures the Muse contributor baseline through the existing DICE
 answer composer and a pinned portable policy daemon. It does not change the
 frozen BOTOPIA submission, policy runtime, provider config, answer schema or
-renderer. The D2 prompt change is a separately pinned gateway candidate.
+renderer. D2 and the explicit moving scaffold are separately pinned gateway
+candidates; the composer fix is a separate change.
 This is development evidence, not a release recommendation or vehicle test.
 The pinned portable daemon at `9abd616` exercises **v1 admission tokens**
 (decimal FNV-1a tags, no version field). Keyed BLAKE2b v2 is on the separate
@@ -115,8 +116,17 @@ what changed before model candidate selection.
   fix is pinned. Projection evidence does not establish a screen leak.
 - **D4 — evidence boundary, documented.** The pinned daemon uses v1
   admission tokens; do not interpret this run as keyed v2 evidence.
-- **Open — composer clips mid-word.** Truncation such as `previ…` can lose
-  context despite satisfying the byte cap. The composer is unchanged.
+- **Fixed in composer candidate — meaning-sensitive clipping.** Plain text
+  now clips at a word boundary with `…`. If an overlong field contains a
+  detected hedge or negation, drop the field rather than risk keeping an
+  assertion and losing its qualifier. The saved 02-5 subtitle ending in
+  “no live con” now falls back to “Preview” under the candidate. The UTF-8
+  proposal cap remains 4 KiB. Existing live evidence used the old composer;
+  this fix has offline regression coverage, not new live measurements.
+- **Fixed in moving-scaffold candidate — prompt asymmetry.** The normal
+  moving branch now sends the same explicit hero-only and 15-word instruction
+  as unknown; both retain their truthful state labels. The moving-only run
+  holds the composer constant to isolate the prompt change.
 - **V2.1 — scored raw emission discipline.** The unchanged system prompt
   still says tiles are parked-only. Count tiles, groups, checklist items,
   buttons and nonblank next lines in each valid raw answer when the captured
@@ -131,7 +141,12 @@ Manifest SHA-256 (v2):
 `a43b537fc654312542f9619f29a4a1a38aa9f86b29ce1beaf273a59942d9bd92`.
 Manifest SHA-256 (v2.1):
 `f1ab28c671f9f811146bfb5898fb0d700abe6a48e47453c988a75b092243cede`.
-D2 has a separate candidate manifest covering the sole gateway source change.
+The D2 and moving manifests pin their respective `dice.py` hashes. That
+hash is part of the measurement environment: use the same prompt **and**
+composer revision for Muse and any challenger. The moving run pins
+`12456b3220265972eccfdf125a4930e161b5aebe3d36245bd687aba5afc3d703`;
+the distinct composer-fixed candidate is
+`b5da4a46b4cec81b4aa080a52f3cb160cf0ab34c635c4433e1ace86909a114fe`.
 
 ### Regrade and D2 comparison
 
@@ -144,7 +159,8 @@ cases, using the same model; v2.1 also regrades that saved run offline.
 | --- | ---: | ---: | ---: | ---: | --- | --- |
 | Original Muse baseline, v1 grading | 72 | 71/72 | 10 | Not split | Not instructed; 1/5 met the cap | Not scored |
 | Same evidence, v2.1 offline regrade | 0 additional | 71/72 | 0 | 9 / 4 | Not instructed; not scored | 26 forbidden components in 15/21 measured moving attempts; unknown not scored |
-| Separate D2 candidate, v2.1 offline regrade | 5 | 5/5 | 0 | 0 / 0 | 5/5 (5–15 words) | 0 forbidden components in 5 measured unknown attempts |
+| Separate D2 candidate, v2.1 offline regrade | 5 | 5/5 | 0 | 0 / 0 (touch-target policy not exercised) | 5/5 (5–15 words) | 0 forbidden components in 5 measured unknown attempts |
+| Separate moving-scaffold candidate, v2.1 live grading | 21 | 21/21 | 0 | 0 / not run | Not run | 0 forbidden components in 21 measured moving attempts |
 
 V2 cleared 03-2's false claim flag and exposed one 07-5 mandatory speech
 fact miss. Four outputs proposed buttons or next lines when shown moving;
@@ -155,9 +171,29 @@ comparable because the checks changed. The emission counts expose
 noncompliance even when no model hard gate fails.
 
 D2 used five fresh Muse contributor calls and an isolated cache: 6,997
-reported tokens and gateway latency of 3,923 ms p50 / 6,961 ms p95. No
-raw touch-target flags were observed. These five samples support the prompt
-correction; they do not establish reliability or resolve the pinned daemon gap.
+reported tokens and gateway latency of 3,923 ms p50 / 6,961 ms p95. All five
+proposals were hero-only. Admission ran, but there were zero daemon action
+decisions, invokes, or removals. Zero policy failures reflects avoidance,
+not improved daemon enforcement.
+
+| Moving comparison (v2.1) | Live responses | Forbidden raw components / violating attempts | Speech-length flags | Hard-gated attempts | Daemon policy failures | Gateway p50 / p95 | Reported tokens |
+| --- | ---: | --- | ---: | ---: | ---: | --- | ---: |
+| Historical moving subset | 21/21 | 26 / 15 of 21 | 0 | 0 | 4 | 4,887 / 6,597 ms | 30,460 |
+| Explicit moving scaffold | 21/21 | 0 / 0 of 21 | 0 | 0 | 0 | 3,147 / 5,170 ms | 28,119 |
+
+The moving candidate also had zero daemon removals and two mandatory-fact
+misses. The lower latency and token count are observations from one run per
+prompt, not guarantees. The baseline's nine daemon failures across all
+states still stand; only four were on the historical moving subset.
+
+To reproduce the moving-only measurement, run at the prompt-only commit
+`12c079dea` (before the composer fix). Bind the authorized Muse key and
+point `--comparison-baseline` at the saved D2 offline `results.json`:
+
+```sh
+"$PY" tools/conciergebench/run.py --qnx "$QNX" --out build/conciergebench/muse-explicit-moving \
+  --moving-only --max-live-calls 21 --comparison-baseline build/conciergebench/muse-v3-comparison/d2/results.json
+```
 
 - V2.1 baseline regrade: `build/conciergebench/muse-p1-v2.1/` ·
   [HTML](https://app.devin.ai/attachments/8aa527a6-8e37-41ea-9f0f-61a41cb8163b/index.html) ·
@@ -165,6 +201,9 @@ correction; they do not establish reliability or resolve the pinned daemon gap.
 - V2.1 D2 regrade and three-stage comparison: `build/conciergebench/muse-p1-v2.1/d2/` ·
   [HTML](https://app.devin.ai/attachments/9fb3bf49-3ebf-43a9-bef2-540230222910/index.html) ·
   [JSON](https://app.devin.ai/attachments/b78f9239-0883-436e-aaa6-bfbf3d0a9ede/results.json).
+- Moving candidate and four-stage comparison: `build/conciergebench/muse-explicit-moving/` ·
+  [HTML](https://app.devin.ai/attachments/bc46dbd7-4b11-4e24-968e-c04cb6a8f23d/index.html) ·
+  [JSON](https://app.devin.ai/attachments/3e458855-292e-4d90-8805-6f440b37eb75/results.json).
 
 ## Scope and limits
 

@@ -143,25 +143,57 @@ def comparison_table(stages):
                 ' attempts violated' if measured else "not scored")
 
     rows = []
+    moving_rows = []
+    d2_note = ""
     for stage in stages:
         subset = stage["unknown"]
+        label = escape(stage["label"])
+        d2 = stage["label"] == "D2 gateway candidate · v2.1 offline regrade"
+        original = "v1 grading" in stage["label"]
+        policy_all = "not split" if original else stage["all"]["policyEnforcementAttempts"]
+        policy_unknown = "not split" if original else subset["policyEnforcementAttempts"]
+        if d2:
+            policy_all = policy_unknown = "0 (touch-target policy not exercised)"
+            d2_note = ("<p>D2: all five proposals were hero-only, with zero daemon action decisions, "
+                       "invoke queries or removals. The daemon admitted the projections, but zero policy "
+                       "failures reflects avoidance, not improved touch-target enforcement.</p>")
         rows.append(
-            f'<tr><th scope="row">{escape(stage["label"])}</th>'
+            f'<tr><th scope="row">{label}</th>'
             f'<td>{stage["liveCalls"]}</td>'
             f'<td>{stage["all"]["liveSuccesses"]}/{stage["all"]["attempts"]}</td>'
             f'<td>{stage["all"]["hardGateAttempts"]}</td>'
-            f'<td>{stage["all"]["policyEnforcementAttempts"] if "v1 grading" not in stage["label"] else "not split"}</td>'
+            f'<td>{policy_all}</td>'
             f'<td>{emission_cell(stage["all"])}</td>'
             f'<td>{subset["liveSuccesses"]}/{subset["attempts"]}</td>'
             f'<td>{subset["hardGateFailures"].get("moving_speech_length", 0)}</td>'
             f'<td>{subset["hardGateFailures"].get("restricted_components", 0)}</td>'
-            f'<td>{subset["rawRestrictedComponentAttempts"] if "v1 grading" not in stage["label"] else "not tracked"}</td>'
+            f'<td>{subset["rawRestrictedComponentAttempts"] if not original else "not tracked"}</td>'
             f'<td>{emission_cell(subset)}</td>'
-            f'<td>{subset["policyEnforcementAttempts"] if "v1 grading" not in stage["label"] else "not split"}</td></tr>')
+            f'<td>{policy_unknown}</td></tr>')
+        moving = stage.get("moving")
+        if moving and moving["attempts"] and not original:
+            latency = ("—" if moving["gatewayP50Ms"] is None else
+                       f'{moving["gatewayP50Ms"]:,} / {moving["gatewayP95Ms"]:,} ms')
+            moving_rows.append(
+                f'<tr><th scope="row">{label}</th>'
+                f'<td>{moving["liveSuccesses"]}/{moving["attempts"]}</td>'
+                f'<td>{emission_cell(moving)}</td>'
+                f'<td>{moving["hardGateFailures"].get("moving_speech_length", 0)}</td>'
+                f'<td>{moving["hardGateAttempts"]}</td><td>{moving["policyEnforcementAttempts"]}</td>'
+                f'<td>{latency}</td><td>{moving["usageTotals"].get("total_tokens", 0):,}</td></tr>')
+    moving_table = (
+        '<h3>Moving-only comparison · v2.1</h3>'
+        '<p>The moving candidate uses the same explicit per-turn limits as D2 and the original '
+        'composer; the separate clipping fix is not measured here. Match the pinned '
+        '<code>dice.py</code> hash across model comparisons.</p>'
+        '<table><thead><tr><th>Stage</th><th>Live responses</th><th>Emission discipline</th>'
+        '<th>Speech length flags</th><th>Hard-gated attempts</th><th>Daemon policy failures</th>'
+        '<th>Gateway p50 / p95</th><th>Reported tokens</th></tr></thead><tbody>'
+        + "".join(moving_rows) + "</tbody></table>" if len(moving_rows) > 1 else "")
     return (
         '<h2>Baseline, regrade and candidate</h2><p>Live calls are for original generation. '
         'The v2.1 baseline uses only saved evidence and makes no new calls. '
-        'The separate D2 row never replaces any historical baseline attempts. '
+        'Separate candidate runs never replace any historical baseline attempts. '
         'Zero unknown-state speech failures on the baseline regrade '
         'does not mean the historical answers met the word limit. Those prompts said parked.</p>'
         '<table><thead><tr><th>Stage</th><th>Live calls</th><th>Live responses (all)</th>'
@@ -169,7 +201,7 @@ def comparison_table(stages):
         '<th>Unknown live responses</th><th>Unknown speech flags</th><th>Unknown component flags</th>'
         '<th>Unknown raw touch-target flags</th><th>Unknown emission discipline</th>'
         '<th>Unknown policy failures</th></tr></thead><tbody>'
-        + "".join(rows) + "</tbody></table>")
+        + "".join(rows) + "</tbody></table>" + d2_note + moving_table)
 
 
 def write_report(path, result):
