@@ -12,6 +12,18 @@ import native
 
 
 class NativeEvidenceTest(unittest.TestCase):
+    def test_prefetch_stops_after_consumer_exits(self):
+        calls = []
+
+        def expensive_rows():
+            for i in range(10):
+                calls.append(i)
+                yield i
+
+        with native.prefetch(expensive_rows()) as rows:
+            self.assertEqual(next(rows), 0)
+        self.assertIn(len(calls), (1, 2))
+
     def test_fresh_plan_checks_exact_live_budget_without_counting_synthetic_timeout(self):
         cases = [{"states": ["parked", "moving"]}] * 36
         cases[-1] = {**cases[-1], "syntheticTimeout": True}

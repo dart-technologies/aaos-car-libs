@@ -5,7 +5,7 @@
 import argparse
 import base64
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
+from contextlib import closing, contextmanager, nullcontext
 import hashlib
 from html import escape
 import json
@@ -431,22 +431,40 @@ def fresh_rows(out, contexts, cases, runtime=bench.dice, label=FRESH_LABEL):
                 yield row
 
 
+@contextmanager
 def prefetch(rows):
     pending = Queue()
     done = object()
+    capacity = threading.Semaphore(1)
+    cancelled = threading.Event()
 
     def generate():
         try:
-            for row in rows:
-                pending.put(row)
+            with closing(rows):
+                while True:
+                    capacity.acquire()
+                    if cancelled.is_set():
+                        return
+                    row = next(rows, done)
+                    if row is done:
+                        return
+                    pending.put(row)
         finally:
             pending.put(done)
 
-    with ThreadPoolExecutor(max_workers=1) as worker:
-        future = worker.submit(generate)
+    def consume(future):
         for row in iter(pending.get, done):
+            capacity.release()
             yield row
         future.result()
+
+    with ThreadPoolExecutor(max_workers=1) as worker:
+        future = worker.submit(generate)
+        try:
+            yield consume(future)
+        finally:
+            cancelled.set()
+            capacity.release()
 
 
 def issue_labels(row):
@@ -575,16 +593,16 @@ def main():
                 return
         rows = prefetch(fresh_rows(args.out, contexts, cases, runtime, source["runLabel"]))
     elif args.mode == "replay":
-        rows = bench.read_json(args.input)["attempts"]
+        rows = nullcontext(bench.read_json(args.input)["attempts"])
     else:
-        rows = live_rows(args.out)
+        rows = closing(live_rows(args.out))
     device, sdk = adb(args.serial), bench.sdk_at(qnx)
     display = source["physicalDisplay"] = driver_display(device)
     args.out.mkdir(mode=0o700)
     (args.out / "provenance.json").write_text(json.dumps(source, indent=2) + "\n")
     with daemon(binary, args.out) as (port, *sockets), connect(device, port, args.package), (
-            args.out / "native.jsonl").open("x", encoding="utf-8") as journal:
-        for number, row in enumerate(rows, 1):
+            args.out / "native.jsonl").open("x", encoding="utf-8") as journal, rows as turns:
+        for number, row in enumerate(turns, 1):
             try:
                 result = examine(device, display, args.package, sdk, sockets, args.out, number, row)
             except (subprocess.SubprocessError, ET.ParseError, RuntimeError) as error:
