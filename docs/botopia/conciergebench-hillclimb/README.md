@@ -48,6 +48,58 @@ an eligible deployment candidate; it told unknown-state drivers that the car
 was parked. Daemon policy findings remain visible separately and block a
 release claim until the policy fix and native verification.
 
+## Results and candidate freeze
+
+Each development arm covered 60 cases and 72 live requests; each selection
+arm covered 36 cases and 41 live requests. Every arm also passed a separate
+no-network injected timeout check. “Facts” below counts the composed checks
+on successful replies, not all planned facts. Latency is successful-response
+gateway p50/p95. The two historical baseline rows are distinct: development
+is an offline regrade, selection is new generation using the historical
+prompt and the fixed composer.
+
+| Development v2.1 | Live / 72 | Timeout | Hard gates | Daemon findings | Forbidden components (violating/measured) | Facts | Conditional mean | p50 / p95 ms | Tokens |
+|---|---:|---:|---:|---:|---|---:|---:|---:|---:|
+| Historical, offline regrade | 71 | 1 | 0 | 9 | 26 (15/21) | 66/67 | 96.8% | 5342 / 8285 | 107696 |
+| Scaffold control | 70 | 2 | 0 | 1 | 0 (0/26) | 67/69 | 99.6% | 4284 / 7130 | 102198 |
+| Grounded subject | 72 | 0 | 0 | 1 | 0 (0/26) | 69/69 | 100.0% | 4197 / 6708 | 109124 |
+| Spoken answer | 70 | 2 | 0 | 1 | 0 (0/25) | 65/65 | 100.0% | 4047 / 6476 | 107575 |
+| Spoken answer, low effort | 46 | 26 | 0 | 0 | 0 (0/25) | 49/49 | 100.0% | 6975 / 9906 | 85996 |
+
+The grounded-subject and spoken-answer runs both passed the two moving
+subject facts and the parked 07-5 speech fact. Scaffold control passed 06-2
+and 07-5 but missed 05-2 again. The low-effort setting had many more missed
+deadlines, despite high conditional scores. The zero policy findings on that
+arm do not demonstrate better daemon enforcement.
+
+| Selection v2.1 | Live / 41 | Timeout | Hard gates | Daemon findings | Forbidden components (violating/measured) | Facts | Conditional mean | p50 / p95 ms | Tokens |
+|---|---:|---:|---:|---:|---|---:|---:|---:|---:|
+| Historical prompt | 39 | 2 | 0 | 11 | 25 (10/11) | 38/38 | 96.4% | 5164 / 7300 | 58284 |
+| Scaffold control | 41 | 0 | 0 | 1 | 0 (0/19) | 40/40 | 100.0% | 4452 / 6646 | 59373 |
+| Grounded subject | 41 | 0 | 0 | 1 | 0 (0/19) | 39/40 | 99.7% | 4422 / 7238 | 61646 |
+| Spoken answer | 41 | 0 | 0 | 1 | 0 (0/19) | 39/40 | 99.7% | 4234 / 5771 | 62817 |
+
+The original selection grader, diagnostic only, gave the historical prompt
+12 hard-gated attempts / 94.4%; scaffold control 1 / 99.7%; grounded subject
+1 / 99.3%; and spoken answer 1 / 99.3%. It counts the surviving restricted
+projection in each candidate as a legacy hard gate.
+
+**Scaffold control is frozen for sealed evaluation only** in
+`candidate-freeze.v1.json`. It tied the other candidates on hard gates,
+availability, and raw emission, then won on composed facts by one check.
+This is a small-sample selection result, not proof of general superiority.
+The winning hash contains explicit restriction scaffolding and the fixed
+word-boundary composer; it does **not** contain the later prompt experiments
+or the provider-timeout classification fix. Those commits remain on the
+engineering branch; applying them would change the frozen runtime hash.
+Do not substitute the branch-tip runtime for the frozen variant.
+
+Across the four development and four selection arms there were 452 live
+requests and 647,013 tokens reported across 420 replies. The provider did
+not supply cost. No alternative authorized API key was available. The
+remaining daemon finding, lack of native evidence, and unmeasured semantic
+and visual quality block a release recommendation.
+
 ## Reproduce
 
 Use the [pinned daemon and environment](../conciergebench.md#reproduce).
@@ -62,6 +114,9 @@ QNX="$HOME/repos/conciergebench-qnx-9abd616"
     --out build/conciergebench/dev-spoken-answer --max-live-calls 72
 "$PY" tools/conciergebench/run.py --qnx "$QNX" --split selection \
     --candidate spoken-answer --out build/conciergebench/sel-spoken-answer --max-live-calls 41
+"$PY" tools/conciergebench/report.py --winner scaffold-control \
+    --development build/conciergebench/muse-p1-v2.1/results.json build/conciergebench/dev-*/results.json \
+    --selection build/conciergebench/sel-*/results.json --out build/conciergebench/hillclimb.html
 ```
 
 Development writes full local evidence; selection only writes aggregates and

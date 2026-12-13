@@ -1,0 +1,32 @@
+{
+  "schema": "dice.conciergebench.candidate-freeze.v1",
+  "status": "frozen-for-sealed-evaluation-only",
+  "id": "scaffold-control",
+  "diceRef": "53c4e70fad763646e2fc5ab07cf7b5f19f71a717",
+  "diceSha256": "b5da4a46b4cec81b4aa080a52f3cb160cf0ab34c635c4433e1ace86909a114fe",
+  "composerSha256": "ac8450eadc231a9df5cd826b380a46cafc087a840999c02b9cd19fb67c45bf66",
+  "composerHashScope": "dice.py bytes before the SYSTEM assignment, including the answer schema, limits and clipping helpers",
+  "provider": {
+    "id": "muse",
+    "model": "muse-spark-1.3-contributor",
+    "adapter": "openai_chat",
+    "mode": "live",
+    "reasoningEffort": "minimal",
+    "deadlineMs": 10000,
+    "gatewayTokenLimit": 1200,
+    "providerMaxTokensSent": false,
+    "temperatureSent": false
+  },
+  "developmentManifestSha256": "f1ab28c671f9f811146bfb5898fb0d700abe6a48e47453c988a75b092243cede",
+  "selectionManifestSha256": "80b6f517581c37987c7c9ba0e3fface1c3afe0f7b03c4e487ef68386f694adff",
+  "variantCatalogSha256": "5fb22415f46cfb637eb6fb8fd3f54aa1a594c505670221c1de5aacfe13c65b6e",
+  "daemonSha256": "af83ee47453f209b8c201be8f0655230ccc3e96ccb54419adc4975db62077f2b",
+  "evidence": {
+    "developmentResultsSha256": "945839e662cf1962bb61413be1408a9c3c4bc1f598ef27c7300839fcc37acf53",
+    "developmentJournalSha256": "699077bb85f3fef1e2905643820c7f2fb14715b8c28db153f6728dd87c796ecf",
+    "selectionAggregateSha256": "27256ba29eb26cc3fde4d0dbbac49a8c9789a33e3d131f57f61db77e36e2780e",
+    "selectionAttemptEvidenceSha256": "5585c5558baa6bdb270abdb94a88be7f68918ab11f5291a98d6b4411db1f4629",
+    "historicalDevelopmentRegradeSha256": "284ce6af6ec8ccb7752e7c3efb17bc2a0eb07907092f36c91f99516479139b8f",
+    "historicalSelectionAggregateSha256": "330c56e1299e687eb1edbf009899d048b6b798a95b37c6c6e2e74f119b4181ed"
+  }
+}
