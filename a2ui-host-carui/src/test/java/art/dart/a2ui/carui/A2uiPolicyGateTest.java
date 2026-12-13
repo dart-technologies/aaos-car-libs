@@ -56,6 +56,7 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 
@@ -769,7 +770,12 @@ public class A2uiPolicyGateTest {
     @Config(qualifiers = "w1024dp-h600dp-land-mdpi")
     public void contextualChaptersFitAndRestoreOnlyAfterRepark() throws Exception {
         AtomicInteger mask = new AtomicInteger();
-        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger())) {
+        AtomicReference<CountDownLatch> repark = new AtomicReference<>();
+        try (LoopbackPolicyServer server = diceServer(mask, new AtomicInteger(), "CONFIRM",
+                new AtomicInteger(), () -> {
+                    CountDownLatch release = repark.get();
+                    if (release != null) assertThat(release.await(2, TimeUnit.SECONDS)).isTrue();
+                })) {
             start(server, DiceChapter.ROUTE.caseId());
             LinearLayout dashboard = mActivity.findViewById(R.id.dice_dashboard);
             for (DiceChapter chapter : DiceChapter.values()) {
@@ -794,9 +800,15 @@ public class A2uiPolicyGateTest {
                 mask.set(511);
                 drive(mActivity, 511);
                 await(() -> dashboard.getChildCount() == 1);
-                mask.set(0);
-                drive(mActivity, 0);
-                assertThat(dashboard.getChildCount()).isEqualTo(0);
+                CountDownLatch release = new CountDownLatch(1);
+                repark.set(release);
+                try {
+                    mask.set(0);
+                    drive(mActivity, 0);
+                    assertThat(dashboard.getChildCount()).isEqualTo(0);
+                } finally {
+                    release.countDown();
+                }
                 await(() -> dashboard.getChildCount() == 2);
             }
         }
@@ -1037,6 +1049,12 @@ public class A2uiPolicyGateTest {
 
     private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes,
             String secondDecision, AtomicInteger admissions) throws Exception {
+        return diceServer(mask, saveInvokes, secondDecision, admissions, () -> { });
+    }
+
+    private static LoopbackPolicyServer diceServer(AtomicInteger mask, AtomicInteger saveInvokes,
+            String secondDecision, AtomicInteger admissions, ParkedAdmission beforeParkedAdmission)
+            throws Exception {
         return new LoopbackPolicyServer((in, out) -> {
             Map<?, ?> call = request(in);
             if ("invoke".equals(call.get("op"))) {
@@ -1066,9 +1084,15 @@ public class A2uiPolicyGateTest {
                             .toString(),
                     decisions.toString()));
             assertThat(request(in).get("op")).isEqualTo("admit");
+            if (reading == 0) beforeParkedAdmission.run();
             reply(out, "{\"admit\":\"allow\"}");
             admissions.incrementAndGet();
         });
+    }
+
+    @FunctionalInterface
+    private interface ParkedAdmission {
+        void run() throws InterruptedException;
     }
 
     private static org.json.JSONObject diceProjection(Map<String, Map<?, ?>> definitions,
