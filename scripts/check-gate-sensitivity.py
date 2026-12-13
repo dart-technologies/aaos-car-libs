@@ -40,6 +40,30 @@ MUTATIONS = [
         'a2ui-guest-client',
     ),
     (
+        'guest client extracts a scalar projection',
+        'a2ui-guest-client/src/main/java/art/dart/a2ui/guest/A2uiGuestClient.java',
+        "                    if (projection != null || (value != '{' && value != '[')) {",
+        '                    if (projection != null) {',
+        ':a2ui-guest-client:testDebugUnitTest',
+        'a2ui-guest-client',
+    ),
+    (
+        'guest client accepts duplicate projection members',
+        'a2ui-guest-client/src/main/java/art/dart/a2ui/guest/A2uiGuestClient.java',
+        "                    if (projection != null || (value != '{' && value != '[')) {",
+        "                    if (value != '{' && value != '[') {",
+        ':a2ui-guest-client:testDebugUnitTest',
+        'a2ui-guest-client',
+    ),
+    (
+        'guest client ignores trailing data after the reply object',
+        'a2ui-guest-client/src/main/java/art/dart/a2ui/guest/A2uiGuestClient.java',
+        '            return mPosition == mText.length() ? projection : null;',
+        '            return projection;',
+        ':a2ui-guest-client:testDebugUnitTest',
+        'a2ui-guest-client',
+    ),
+    (
         # Detected by the existing stop_unregistersFromTheUtil.
         'content limiter stop() registers instead of unregistering',
         'car-uxr-client-lib/src/com/android/car/uxr/UxrContentLimiterImpl.java',
@@ -1595,6 +1619,12 @@ BASELINE_EXECUTED = {}
 EXPECTED_DETECTOR = {
     'guest client accepts a reply one byte over the cap':
         'A2uiGuestClientTest.oversizeReplyRefusesBeforeReadingPayload',
+    'guest client extracts a scalar projection':
+        'A2uiGuestClientTest.extractProjectionRejectsMalformedOrAmbiguousReplies',
+    'guest client accepts duplicate projection members':
+        'A2uiGuestClientTest.extractProjectionRejectsMalformedOrAmbiguousReplies',
+    'guest client ignores trailing data after the reply object':
+        'A2uiGuestClientTest.extractProjectionRejectsMalformedOrAmbiguousReplies',
     # The voice gate, both hosts.
     'host B opens the mic when transcription is forbidden': 'A2uiVoiceWiringTest',
     'host B accepts a transcript the vehicle forbids': 'A2uiVoiceWiringTest',

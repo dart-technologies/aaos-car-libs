@@ -38,7 +38,10 @@ public final class A2uiGuestClient implements Closeable {
         mOutput = new DataOutputStream(mSocket.getOutputStream());
     }
 
-    /** Sends one request, returns the RAW reply bytes (needed for admission). */
+    /**
+     * Sends one request, returns the RAW reply bytes (needed for admission).
+     * A framing error leaves the stream out of sync; close the client and reconnect.
+     */
     @NonNull
     public byte[] transactRaw(@NonNull JSONObject request) throws IOException {
         mOutput.write(A2uiFrame.encode(request.toString().getBytes(StandardCharsets.UTF_8)));

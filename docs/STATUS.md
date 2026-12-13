@@ -96,7 +96,9 @@ Open at HEAD, one line each. Investigations and evidence live in git history and
 - The gate ignores `dump-failing-set.py`'s exit status, and its glob is not recursive.
 - A deleted baselined test is reported as "baseline failure passed", not as an error.
 - Stale `overlayable-baseline.txt` entries are not reported.
-- Ledger rows recorded from a `-dirty` tree are accepted.
+- Ledger rows recorded from a `-dirty` tree are accepted. For example, the
+  [guest-client row in the JVM ledger](gate-counts.tsv) is stamped `18f63baf6-dirty`
+  and passed gate metadata validation even though its stamp does not identify a clean tree.
 - `check-gate-metadata.py` runs in CI, not the gate; nothing asserts `api-lint-baseline.txt` stays empty.
 - `car-uxr-flutter`'s JVM (`CarUxrPluginTest`) and Dart (`flutter test`) suites are in no ledger and not in CI.
 - Surface baselines come from local debug AARs, not published release artifacts.
