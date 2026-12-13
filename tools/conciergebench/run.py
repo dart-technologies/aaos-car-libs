@@ -467,8 +467,9 @@ def main(argv=None):
         result["selectionManifestSha256"] = selection_sha
         result["composerSourceSha256"] = (composer if args.candidate == "historical-baseline"
                                             else candidate)["diceSha256"]
-    cache_writes = patch.object(runtime.Dice, "_cache_put", lambda *_: None) if selection else nullcontext()
-    with (http_gateway() as gateway, observe_adapter(), cache_writes,
+    with (http_gateway() as gateway, observe_adapter(),
+          (patch.object(runtime.Dice, "_cache_put", lambda *_: None) if selection else nullcontext()),
+          (patch.object(server, "log", lambda **_: None) if selection else nullcontext()),
           (policy_daemon(daemon, out, aggregate_only=True) if selection else
            policy_daemon(daemon, out)) as sockets,
           (nullcontext(None) if selection else (out / "attempts.jsonl").open(
