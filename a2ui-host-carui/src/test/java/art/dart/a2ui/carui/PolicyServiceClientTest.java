@@ -8,12 +8,22 @@ import static art.dart.a2ui.carui.LoopbackPolicyServer.reply;
 import static art.dart.a2ui.carui.LoopbackPolicyServer.request;
 import static com.google.common.truth.Truth.assertThat;
 import static org.junit.Assert.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import android.net.LocalSocket;
+import android.net.LocalSocketAddress;
 
 import art.dart.a2ui.policy.A2uiActionPolicy.Decision;
 
 import org.junit.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -65,6 +75,52 @@ public class PolicyServiceClientTest {
         })) {
             assertThat(server.client().admit(new PolicyServiceClient.Proposal(PROPOSAL))
                     .mTree.getTitle()).isEqualTo("Hiver ❄ \"x}\" \\ ☃");
+        }
+    }
+
+    @Test
+    public void labSocketUsesAbstractEndpointAndSharesAdmissionFraming() throws Exception {
+        LocalSocket socket = mock(LocalSocket.class);
+        ByteArrayOutputStream sent = new ByteArrayOutputStream();
+        ByteArrayOutputStream replies = new ByteArrayOutputStream();
+        String token = "{ \"tag\":\"ASNFZ4mrze8BI0VniavN7w==\", \"v\":2 }";
+        DataOutputStream wire = new DataOutputStream(replies);
+        reply(wire, drive(0, PROJECTION, "{}").replace(
+                "{\"id\":\"18446744073709551615\",\"tag\":\"003\"}", token));
+        reply(wire, "{\"admit\":\"allow\"}");
+        when(socket.getInputStream()).thenReturn(new ByteArrayInputStream(replies.toByteArray()));
+        when(socket.getOutputStream()).thenReturn(sent);
+        PolicyServiceClient client = PolicyServiceClient.forLab(() -> socket);
+        assertThat(client.admit(new PolicyServiceClient.Proposal(PROPOSAL)).mProjection)
+                .isEqualTo(PROJECTION);
+        verify(socket).connect(any(LocalSocketAddress.class));
+        DataInputStream requests = new DataInputStream(new ByteArrayInputStream(sent.toByteArray()));
+        assertThat(request(requests).get("op")).isEqualTo("drive");
+        PolicyJson admit = new PolicyJson(new String(
+                LoopbackPolicyServer.requestBytes(requests), StandardCharsets.UTF_8));
+        assertThat(admit.read().get("projection")).isEqualTo(PROJECTION);
+        assertThat(admit.token()).isEqualTo(token);
+        verify(socket).close();
+    }
+
+    @Test
+    public void labSocketClosesOnConnectFailureAndBadFrames() throws Exception {
+        LocalSocket unavailable = mock(LocalSocket.class);
+        doThrow(new IOException("unavailable")).when(unavailable).connect(any());
+        assertThrows(IOException.class, () -> PolicyServiceClient.forLab(() -> unavailable)
+                .admit(new PolicyServiceClient.Proposal(PROPOSAL)));
+        verify(unavailable).close();
+
+        for (int length : new int[]{1, 8, PolicyServiceClient.MAX_REPLY_BYTES + 1}) {
+            LocalSocket socket = mock(LocalSocket.class);
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            new DataOutputStream(bytes).writeInt(length);
+            if (length == 1) bytes.write('{');
+            when(socket.getInputStream()).thenReturn(new ByteArrayInputStream(bytes.toByteArray()));
+            when(socket.getOutputStream()).thenReturn(new ByteArrayOutputStream());
+            assertThrows(IOException.class, () -> PolicyServiceClient.forLab(() -> socket)
+                    .invoke("applyWinterSetup"));
+            verify(socket).close();
         }
     }
 

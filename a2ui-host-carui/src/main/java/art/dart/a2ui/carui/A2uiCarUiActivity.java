@@ -752,13 +752,13 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
 
     static final String EXTRA_WINTER_COMMUTE = "art.dart.a2ui.carui.extra.WINTER_COMMUTE";
     static final String EXTRA_DICE_ERRAND = "art.dart.a2ui.carui.extra.DICE_ERRAND";
+    static final String EXTRA_LAB_POLICY_SOCKET = "art.dart.a2ui.carui.extra.LAB_POLICY_SOCKET";
     private static final String STATE_DICE_ERRAND = "diceErrand";
     private static final String WINTER_OPTION_ACTION = "select";
     private PolicyRenderGate mPolicyGate;
     @Nullable private PolicyLocalReading mPolicyLocalReading;
     private AlertDialog mPolicyConfirmation;
-    private PolicyServiceClient mPolicyClient = new PolicyServiceClient(
-            PolicyServiceClient.DEFAULT_PORT);
+    private PolicyServiceClient mPolicyClient;
     private Runnable mWinterAppliedListener = () -> { };
 
     private record PolicyLocalReading(CarUxRestrictionsUtil.RestrictionsSource source, int mask,
@@ -809,6 +809,9 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
     @SuppressWarnings("ProtectedMember")
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        mPolicyClient = PolicyServiceClient.forHost(
+                (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0,
+                getIntent().getBooleanExtra(EXTRA_LAB_POLICY_SOCKET, false));
         // Debuggable builds log telemetry to logcat; release stays silent until Firebase lands.
         // Same rule as Host A's service; the activity is this host's entry point.
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
