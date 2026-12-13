@@ -26,11 +26,15 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class PolicyServiceClientTest {
+    private static final String V2_TAG =
+            "a8bd5ad2b4151514c86289cb48bfa4910c7c51093061569a10aa42086fa43da0";
+    static final String V2_TOKEN = "{\"v\":2,\"id\":\"1\",\"tag\":\"" + V2_TAG + "\"}";
     static final String PROPOSAL = """
             {"op":"drive","surfaceId":"winter","version":"1.0","catalogId":"automotive",
              "display":"driver","root":"root","components":[{"id":"root","component":"Text",
@@ -45,7 +49,7 @@ public class PolicyServiceClientTest {
         return "{\"display\":\"driver\",\"mask\":" + mask + ",\"trustworthy\":true,"
                 + "\"source\":\"delivered\",\"projection\":" + projection
                 + ",\"decisions\":" + decisions + ",\"classes\":{},\"removed\":[],"
-                + "\"token\":{\"id\":\"18446744073709551615\",\"tag\":\"003\"}}";
+                + "\"token\":" + V2_TOKEN + "}";
     }
 
     @Test
@@ -70,7 +74,7 @@ public class PolicyServiceClientTest {
             Map<?, ?> admit = request(in);
             assertThat(admit.get("projection")).isEqualTo(PROJECTION);
             assertThat(admit.get("token"))
-                    .isEqualTo(Map.of("id", "18446744073709551615", "tag", "003"));
+                    .isEqualTo(Map.of("v", BigDecimal.valueOf(2), "id", "1", "tag", V2_TAG));
             reply(out, "{\"admit\":\"allow\"}");
         })) {
             assertThat(server.client().admit(new PolicyServiceClient.Proposal(PROPOSAL))
@@ -83,10 +87,10 @@ public class PolicyServiceClientTest {
         LocalSocket socket = mock(LocalSocket.class);
         ByteArrayOutputStream sent = new ByteArrayOutputStream();
         ByteArrayOutputStream replies = new ByteArrayOutputStream();
-        String token = "{ \"tag\":\"ASNFZ4mrze8BI0VniavN7w==\", \"v\":2 }";
+        String token = "{ \"tag\":\"" + V2_TAG + "\", \"v\":2, \"id\":\"1\" }";
         DataOutputStream wire = new DataOutputStream(replies);
         reply(wire, drive(0, PROJECTION, "{}").replace(
-                "{\"id\":\"18446744073709551615\",\"tag\":\"003\"}", token));
+                V2_TOKEN, token));
         reply(wire, "{\"admit\":\"allow\"}");
         when(socket.getInputStream()).thenReturn(new ByteArrayInputStream(replies.toByteArray()));
         when(socket.getOutputStream()).thenReturn(sent);
@@ -128,12 +132,12 @@ public class PolicyServiceClientTest {
     public void forwardsOpaqueTokenBytesUnchanged() throws Exception {
         for (String tag : new String[]{"0123456789abcdef0123456789abcdef",
                 "ASNFZ4mrze8BI0VniavN7w=="}) {
-            String token = "{ \"v\" : \"test\\u002dversion\", \"tag\" : \"" + tag
+            String token = "{ \"\\u0076\" : 2, \"tag\" : \"" + tag
                     + "\", \"extension\" : [null, 1e+02] }";
             try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
                 request(in);
                 reply(out, drive(0, PROJECTION, "{}").replace(
-                        "{\"id\":\"18446744073709551615\",\"tag\":\"003\"}", token));
+                        V2_TOKEN, token));
                 PolicyJson admit = new PolicyJson(new String(
                         LoopbackPolicyServer.requestBytes(in), StandardCharsets.UTF_8));
                 Map<?, ?> wire = admit.read();
@@ -152,7 +156,7 @@ public class PolicyServiceClientTest {
     public void oversizedTokenDoesNotSendAnAdmitRequest() throws Exception {
         try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
             request(in);
-            reply(out, drive(0, PROJECTION, "{}").replace("\"003\"",
+            reply(out, drive(0, PROJECTION, "{}").replace("\"" + V2_TAG + "\"",
                     "\"" + "é".repeat(PolicyServiceClient.MAX_REQUEST_BYTES / 2) + "\""));
             assertThat(in.read()).isEqualTo(-1);
         })) {
@@ -184,9 +188,9 @@ public class PolicyServiceClientTest {
         for (String drive : new String[]{null, "{\"projection\":null,\"projection\":null}",
                 drive(0, PROJECTION, "{}").replace("\"driver\"", "\"passenger\""),
                 drive(0, PROJECTION, "{}").replace(
-                        "{\"id\":\"18446744073709551615\",\"tag\":\"003\"}", "null"),
+                        V2_TOKEN, "null"),
                 drive(0, PROJECTION, "{}").replace(
-                        "{\"id\":\"18446744073709551615\",\"tag\":\"003\"}", "[]"),
+                        V2_TOKEN, "[]"),
                 drive(0, PROJECTION, "{}").replace(PROJECTION, "\"" + "x".repeat(4097) + "\"")}) {
             try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
                 request(in);
@@ -203,6 +207,7 @@ public class PolicyServiceClientTest {
             }
         }
         for (String verdict : new String[]{"{}", "{\"admit\":\"superseded-state\"}",
+                "{\"admit\":\"unsigned-projection\"}", "{\"error\":{\"category\":\"malformed\"}}",
                 "{\"admit\":\"expired\"}", "{\"admit\":\"unknown-reason\"}",
                 "{\"admit\":\"projection-tampered\"}", "{\"admit\":true}",
                 "{\"admit\":\"allow\"} {}", "{\"admit\":\"allow\",\"error\":{}}"}) {
@@ -211,9 +216,32 @@ public class PolicyServiceClientTest {
                 reply(out, drive(0, PROJECTION, "{}"));
                 assertThat(request(in).get("op")).isEqualTo("admit");
                 reply(out, verdict);
+                assertThat(in.read()).isEqualTo(-1);
             })) {
                 assertThrows(IOException.class, () -> server.client().admit(
                         new PolicyServiceClient.Proposal(PROPOSAL)));
+            }
+        }
+    }
+
+    @Test
+    public void unsupportedOrMissingTokenVersionSendsNoAdmission() throws Exception {
+        for (String token : new String[]{
+                V2_TOKEN.replace("\"v\":2", "\"v\":3"),
+                V2_TOKEN.replace("\"v\":2", "\"v\":1"),
+                V2_TOKEN.replace("\"v\":2", "\"v\":\"2\""),
+                V2_TOKEN.replace("\"v\":2,", ""),
+                "{\"id\":\"1\",\"tag\":\"42\"}"}) {
+            AtomicInteger drives = new AtomicInteger();
+            try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
+                assertThat(request(in).get("op")).isEqualTo("drive");
+                drives.incrementAndGet();
+                reply(out, drive(0, PROJECTION, "{}").replace(V2_TOKEN, token));
+                assertThat(in.read()).isEqualTo(-1);
+            })) {
+                assertThrows(IOException.class,
+                        () -> server.client().admit(new PolicyServiceClient.Proposal(PROPOSAL)));
+                assertThat(drives.get()).isEqualTo(1);
             }
         }
     }

@@ -35,7 +35,9 @@ transport or use it to claim peer authentication.
 
 - Agree on the production cross-VM endpoint and verify identity binding,
   unauthorized-peer denial, and service impersonation refusal on the target.
-- When W1 publishes the versioned token, run shared v2, version-mismatch,
-  no-downgrade, and exact UTF-8 projection-bound vectors against commit-aligned
-  Host B, Linux and QNX artifacts. This lab uses the current bound protocol,
-  not W1's versioned daemon.
+- Host B requires W1's v2 projection token and forwards it and the exact
+  projection bytes to the daemon, without a v1 retry. Verify these vectors
+  on native QNX and the production cross-VM transport before deployment.
+- Host B's simulated demo actions do not implement W1's single-use
+  `execute` contract. A consequential executor must consume a v2 action
+  token and require `execute: "allow"` before performing a real effect.

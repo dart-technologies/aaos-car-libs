@@ -46,6 +46,7 @@ final class PolicyServiceClient {
     private static final int MAX_PROJECTION_BYTES = 4096;
     private static final long RPC_NANOS = TimeUnit.MILLISECONDS.toNanos(250);
     private static final String DISPLAY = "driver";
+    private static final BigDecimal TOKEN_VERSION = BigDecimal.valueOf(2);
 
     private final InetSocketAddress mAddress;
     private final Supplier<LocalSocket> mLocalSocket;
@@ -121,7 +122,9 @@ final class PolicyServiceClient {
             PolicyJson drive = connection.exchange(frame, deadline);
             Map<?, ?> reply = drive.read();
             Reading reading = reading(reply);
-            object(reply.get("token"));
+            if (!TOKEN_VERSION.equals(object(reply.get("token")).get("v"))) {
+                throw protocolError();
+            }
             String token = drive.token();
             if (token.length() > MAX_REQUEST_BYTES) throw protocolError();
             String projection = drive.projection();
