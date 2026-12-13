@@ -44,7 +44,7 @@ class Vendor:
     def __call__(self, adapter, base_url, model, effort, max_tokens, key, system, user, schema,
                  timeout_s, vendor_fallback=False):
         self.calls.append({"adapter": adapter, "model": model, "max_tokens": max_tokens,
-                           "user": user, "schema": schema})
+                           "system": system, "user": user, "schema": schema})
         time.sleep(self.delays.get(adapter, 0))
         if adapter in self.errors:
             raise self.errors[adapter]
@@ -200,6 +200,17 @@ class ComposeTest(unittest.TestCase):
 
 
 class TurnTest(DiceCase):
+    def test_muse_prompt_keeps_the_requested_subject_when_facts_are_missing(self):
+        vendor = Vendor()
+        voice = self.dice(vendor, env={"META_API_KEY": KEY})
+        status, _ = voice.handle(request("Does Maple Corner have a nut-free menu?", mode="live",
+                                         restrictions=511))
+        self.assertEqual(status, 200)
+        prompt = vendor.calls[0]
+        self.assertIn("put the subject and the limitation in the hero", prompt["system"])
+        self.assertIn("fact is unknown", prompt["system"])
+        self.assertIn("Maple Corner", prompt["user"])
+
     def test_recorded_beats_answer_without_a_model_even_with_stt_drift(self):
         vendor = Vendor()
         voice = self.dice(vendor, env={})
