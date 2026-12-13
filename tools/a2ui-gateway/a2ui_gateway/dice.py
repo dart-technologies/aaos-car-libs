@@ -344,13 +344,15 @@ class Dice:
                 try:
                     return future.result()
                 except Exception as error:  # noqa: BLE001 - any loser just loses the race
-                    failures.append(f"{futures[future]}:{getattr(error, 'code', type(error).__name__)}")
+                    failures.append((futures[future], getattr(error, "code", type(error).__name__)))
         except concurrent.futures.TimeoutError:
             raise DiceError("timeout", "deadline") from None
         finally:
             for future in futures:
                 future.cancel()
-        raise DiceError("upstream", ",".join(failures)[:200])
+        if failures and all(code == "timeout" for _, code in failures):
+            raise DiceError("timeout", "provider_timeout")
+        raise DiceError("upstream", ",".join(f"{provider}:{code}" for provider, code in failures)[:200])
 
     def _ask(self, provider: str, system: str, user: str) -> tuple[str, str, str, dict]:
         chosen = self.gateway.settings(provider, "realtime_low_latency")

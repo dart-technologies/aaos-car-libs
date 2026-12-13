@@ -280,6 +280,15 @@ class TurnTest(DiceCase):
         self.assertEqual((status, body["provider"]), (200, "gemini"))
         self.assertLess(body["latencyMs"], 450)
 
+    def test_provider_timeout_uses_the_timeout_fallback(self):
+        vendor = Vendor(errors={"anthropic_messages": adapters.AdapterError("timeout")})
+        voice = self.dice(vendor)
+        status, body = voice.handle(request("Anything nearby?", mode="live"))
+        self.assertEqual((status, body["error"], body["detail"]),
+                         (504, "timeout", "provider_timeout"))
+        self.assertIn("too long", body["speech"])
+        self.assertNotIn("proposal", body)
+
     def test_deadline_and_failures_answer_with_speech_not_a_screen(self):
         voice = self.dice(Vendor(delays={"anthropic_messages": 1}), deadline_ms=100)
         status, body = voice.handle(request("Anything fun near Queens Center?"))
