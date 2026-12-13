@@ -131,6 +131,10 @@ word-boundary composer; it does **not** contain the later prompt experiments
 or the provider-timeout classification fix. Those commits remain on the
 engineering branch; applying them would change the frozen runtime hash.
 Do not substitute the branch-tip runtime for the frozen variant.
+The v1 composer scope is the source-byte prefix before the exact delimiter
+`b"\nSYSTEM = "`; the newline immediately preceding the assignment begins
+that delimiter and is excluded. The verifier rejects unknown scope
+descriptions and recomputes the runtime and scoped composer digests.
 
 Across the four development and four selection arms there were 452 live
 requests and 647,013 tokens reported across 420 replies. The provider did

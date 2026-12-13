@@ -8,7 +8,8 @@ from fractions import Fraction
 import json
 from pathlib import Path
 
-from run import HERE, ROOT, committed_manifest, digest, read_json, write_json
+from candidate_source import verify_candidate_source
+from run import DICE_SOURCE, HERE, ROOT, committed_manifest, digest, git_file, read_json, write_json
 from evaluate_v22 import grade, summarize_facts
 from report import decision_metrics
 
@@ -80,6 +81,7 @@ def main(argv=None):
     cases, rubric = read_json(HERE / "development.json"), read_json(HERE / "rubric.json")
     version = read_json(HERE / "rubric.v2.2.json")
     freeze = committed_manifest("candidate-freeze.v1.json")
+    verify_candidate_source(freeze, git_file(freeze["diceRef"], DICE_SOURCE))
     selection = selection_comparison([read_json(path) for path in args.selection], freeze,
                                      digest(HERE / "selection-manifest.v2.1.json"))
     audit = {"rubric": version, "manifestSha256": digest(HERE / "manifest.v2.2.json"),

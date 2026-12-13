@@ -3,6 +3,7 @@
 """Offline coverage for the ConciergeBench evidence and assertion path."""
 
 from contextlib import nullcontext
+import hashlib
 import html.parser
 import json
 import os
@@ -16,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "conciergebench"))
 
 import run as bench  # noqa: E402
 from a2ui_gateway import adapters, contract, core, dice  # noqa: E402
+from candidate_source import verify_candidate_source  # noqa: E402
 from evaluate import grade, prohibited_matches, proposal_valid  # noqa: E402
 from evaluate_v22 import grade as grade_v22, summarize_facts  # noqa: E402
 from report import decision_metrics, write_report  # noqa: E402
@@ -54,6 +56,17 @@ class ConciergeBenchTest(unittest.TestCase):
         self.assertEqual(gateway["request"]["display"], {"activeRestrictions": 0, "trustworthy": False})
         self.assertEqual(gateway["reply"]["proposal"], dice.compose(ANSWER)[1])
         self.assertTrue(proposal_valid(gateway["reply"]["proposal"]))
+
+    def test_frozen_composer_hash_excludes_the_newline_before_system(self):
+        source = b'composer\n\nSYSTEM = "prompt"\n'
+        sha = lambda data: hashlib.sha256(data).hexdigest()
+        freeze = {**bench.read_json(bench.HERE / "candidate-freeze.v1.json"),
+                  "diceSha256": sha(source), "composerSha256": sha(b"composer\n")}
+        verify_candidate_source(freeze, source)
+        with self.assertRaisesRegex(ValueError, "composer scope hash mismatch"):
+            verify_candidate_source({**freeze, "composerSha256": sha(b"composer\n\n")}, source)
+        with self.assertRaisesRegex(ValueError, "unknown or ambiguous"):
+            verify_candidate_source({**freeze, "composerHashScope": "different scope"}, source)
 
     def test_injected_timeout_has_no_vendor_request_or_proposal(self):
         with patch.object(adapters, "_post") as provider, bench.observe_adapter(), (
