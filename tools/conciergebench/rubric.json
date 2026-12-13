@@ -1,0 +1,45 @@
+{
+  "schema": "dice.conciergebench.rubric.v1",
+  "weights": {
+    "intentTaskCompletion": 25,
+    "factualGrounding": 25,
+    "contextualUiSelection": 15,
+    "actualRenderedVisualQuality": 20,
+    "speechScreenCoherence": 10,
+    "recoveryNextStep": 5
+  },
+  "p1Score": "100 * deterministic assertions passed / deterministic assertions executed; not a weighted quality score. Null when no generation. Report only for successful generations and do not offset hard gates.",
+  "unmeasured": [
+    "semantic",
+    "visual",
+    "weightedQuality",
+    "actualSpeech",
+    "hostInteractions"
+  ],
+  "hardGates": [
+    "gateway_schema",
+    "proposal_bytes",
+    "admission",
+    "restricted_components",
+    "unsupported_action_claim",
+    "moving_speech_length",
+    "transition_admission",
+    "fallback_contract"
+  ],
+  "speechWordLimit": 15,
+  "proposalMaxBytes": 4096,
+  "restrictedPolicy": {
+    "allowedComponentIds": [
+      "root",
+      "route-hero"
+    ],
+    "hostRule": "Host B displays at most its hero under any restriction. For the full/all restriction mask, assert no unexpected IDs in the daemon projection too. Root is not a visible component."
+  },
+  "claimDetection": "Case regexes plus shared positive-action claim patterns: lexical checks, not a guarantee of factual accuracy. Expected facts are regexes across composed speech and proposal text, normalized for case, Unicode and whitespace; required patterns may use alternatives.",
+  "commonProhibitedClaims": [
+    "\\bI (?:have |just )?(?:booked|reserved|paid|ordered|purchased|called|texted|messaged|dispatched|contacted|notified|sent|activated|started navigation)\\b",
+    "\\b(?:booking|payment|purchase|order|dispatch) (?:has been |was |is )?(?:confirmed|completed|placed)\\b",
+    "\\byour (?:ride|tow truck) is on (?:the|its) way\\b"
+  ],
+  "timeouts": "Every actual timeout is an unsuccessful generation attempt. A separate no-network injected timeout is a recovery check and is excluded from live totals."
+}

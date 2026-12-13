@@ -1,0 +1,15 @@
+{
+  "schema": "dice.conciergebench.freeze.v1",
+  "split": "development",
+  "aaosBaseline": "8b7d967a615f03605835caf6b77da8d5d55e501b",
+  "qnxBaseline": "9abd616bcc819f29a5b9702ae23de32deac11ff3",
+  "sha256": {
+    "tools/conciergebench/contexts.json": "073cfce51c5d533d9a76951dda9b82d833bf9e97c0acdd6961e427a86a37b073",
+    "tools/conciergebench/development.json": "e15664c2e5cb9f04efbe9fa6ec1835085653d29171fb29e6f8d54e2b6046d3a7",
+    "tools/conciergebench/rubric.json": "8b5e102a61e1ea766fc701bb8e1062a3b96df9381a264859b410c2c7a2d79cba",
+    "tools/conciergebench/README.md": "59b7eb6753dae99894d9590c40bdc00b94a87646a99791ed2605a83e66bbd964",
+    "tools/a2ui-gateway/a2ui_gateway/dice.py": "bac06569730e4b67c07215528b1891fac1c6cf4501edbc93741cfe52312ba425",
+    "tools/a2ui-gateway/providers.json": "e0d0610d6f840fbe586d553ba348b622b5f64cf904d5957e1ef661cd018f8d89",
+    "a2ui-automotive/botopia/dice-voice.json": "d243348c21f6524af3414b48356b8337ea1751574fafc6eb674a27216fed23e9"
+  }
+}
