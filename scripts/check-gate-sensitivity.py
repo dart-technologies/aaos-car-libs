@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GP = ROOT / 'aaos-apps-gradle-project'
 
 # Floor = the registry's size, so deleting a mutation is a visible edit. Raise it with each addition.
-MINIMUM_MUTATIONS = 133
+MINIMUM_MUTATIONS = 137
 
 # (name, file, old, new, gradle module, results dir under build/)
 MUTATIONS = [
