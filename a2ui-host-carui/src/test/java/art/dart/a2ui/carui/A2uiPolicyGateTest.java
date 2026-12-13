@@ -120,21 +120,22 @@ public class A2uiPolicyGateTest {
     @Test
     public void serviceLossOrStallRemovesRowsAndDismissesConfirmation() throws Exception {
         for (boolean stall : new boolean[]{false, true}) {
-            AtomicInteger state = new AtomicInteger();
+            CountDownLatch disconnect = new CountDownLatch(1);
             AtomicInteger invokeCalls = new AtomicInteger();
-            CountDownLatch stalledRefresh = new CountDownLatch(1);
+            CountDownLatch refreshReceived = new CountDownLatch(1);
             try (LoopbackPolicyServer server = new LoopbackPolicyServer((in, out) -> {
                 Map<?, ?> call = request(in);
                 if ("invoke".equals(call.get("op"))) {
                     invokeCalls.incrementAndGet();
                     reply(out, invoke("applyWinterSetup", "CONFIRM", "DESTRUCTIVE"));
-                } else if (state.get() == 0) {
+                } else if (disconnect.getCount() != 0) {
                     reply(out, parked());
                     request(in);
                     reply(out, "{\"admit\":\"allow\"}");
                 } else {
-                    stalledRefresh.countDown();
-                    assertThat(in.read()).isEqualTo(-1);
+                    assertThat(call.get("op")).isEqualTo("drive");
+                    refreshReceived.countDown();
+                    if (stall) assertThat(in.read()).isEqualTo(-1);
                 }
             })) {
                 start(server);
@@ -142,12 +143,13 @@ public class A2uiPolicyGateTest {
                 tapApply();
                 await(() -> confirmation() != null && confirmation().isShowing());
                 AlertDialog stale = confirmation();
-                if (stall) state.set(1);
-                else server.stopAccepting();
+                disconnect.countDown();
                 tick(PolicyRenderGate.REFRESH_MS);
+                assertThat(refreshReceived.await(3, TimeUnit.SECONDS)).isTrue();
                 if (stall) {
-                    assertThat(stalledRefresh.await(3, TimeUnit.SECONDS)).isTrue();
-                    tick(PolicyRenderGate.REFRESH_MS);
+                    // Advance Robolectric's clock through the admission lease, not just one
+                    // refresh period. Waiting in wall time does not run the lease-expiry callback.
+                    tick(PolicyRenderGate.LEASE_MS - PolicyRenderGate.REFRESH_MS);
                 }
                 await(() -> titles().isEmpty());
                 await(() -> A2uiCarUiActivity.POLICY_UNAVAILABLE_NOTE.equals(emptyNote()));
