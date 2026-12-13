@@ -252,7 +252,9 @@ final class DemoAudio implements TextToSpeech.OnInitListener,
         mSpeaking = true;
         mMain.removeCallbacks(mWatchdog);
         mMain.postDelayed(mWatchdog, SPEECH_WATCHDOG_MS);
-        if (mTts.speak(line, TextToSpeech.QUEUE_FLUSH, null, mUtterance) != TextToSpeech.SUCCESS) {
+        int result = mTts.speak(line, TextToSpeech.QUEUE_FLUSH, null, mUtterance);
+        ConciergeBenchEvidence.speech(mContext, mUtterance, result, line);
+        if (result != TextToSpeech.SUCCESS) {
             finished(mUtterance);
         }
     }

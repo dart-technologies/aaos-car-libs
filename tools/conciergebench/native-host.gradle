@@ -1,0 +1,10 @@
+// Install the instrumented debug host alongside the frozen demo package.
+gradle.beforeProject { project ->
+    if (project.path == ':a2ui-host-carui') {
+        project.plugins.withId('com.android.application') {
+            project.androidComponents.finalizeDsl { android ->
+                android.buildTypes.debug.applicationIdSuffix = '.bench'
+            }
+        }
+    }
+}

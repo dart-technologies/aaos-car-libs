@@ -1697,6 +1697,7 @@ public class A2uiCarUiActivity extends Activity implements InsetsChangedListener
                     : mDiceDashboard.render(mRenderedRoot, parked, binder, checks);
             mLimitedList.setVisibility(View.GONE);
             mDiceDashboardView.setVisibility(shown ? View.VISIBLE : View.GONE);
+            if (shown) ConciergeBenchEvidence.frame(mDiceDashboardView);
             updateBanner(snapshot.getSource(), restrictions.getActiveRestrictions());
             mEmptyState.setText(admission == null ? noAdmissionNote()
                     : A2uiActionBinder.EMPTY_WHILE_DRIVING_NOTE);
