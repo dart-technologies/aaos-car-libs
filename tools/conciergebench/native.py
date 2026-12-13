@@ -324,22 +324,39 @@ def examine(device, display, package, sdk, sockets, out, number, row):
     return result
 
 
+def tap_target(proposal, nodes):
+    for component in sorted(proposal["components"], key=lambda c: c.get("component") != "CheckBox"):
+        checkbox = component.get("component") == "CheckBox"
+        if checkbox or "action" in component:
+            for node in nodes:
+                label, title = node.get("text", ""), component.get("title")
+                if checkbox and node.get("checkable") != "true":
+                    continue
+                if visible_center(node) and (label == title or (
+                        checkbox and title and len(label) > 1 and label.endswith("…")
+                        and title.startswith(label[:-1]))):
+                    return component, node
+    return None
+
+
 def tap(device, display, package, out, stem, proposal, nodes, log):
-    for component in proposal["components"]:
-        if "action" not in component:
-            continue
-        for node in nodes:
-            if node.get("text") != component.get("title") or not (center := visible_center(node)):
-                continue
-            before = log.stat().st_size
-            device("shell", "input", "tap", *map(str, center))
-            tapped = capture(device, display, out, stem + "-tap", package)
-            signature = lambda rows: [(n.get("text"), n.get("checked")) for n in rows]
-            return {"component": component["id"], "action": component["action"],
-                    "invokes": [v for v in verdicts(log, before) if v.get("op") == "invoke"],
-                    "screenUnchanged": signature(nodes) == signature(tapped),
-                    "screenshot": stem + "-tap.png", "hierarchy": stem + "-tap.xml"}
-    return {"status": "no visible recorded target"}
+    target = tap_target(proposal, nodes)
+    if target is None:
+        return {"status": "no visible recorded target"}
+    component, node = target
+    before = log.stat().st_size
+    device("shell", "input", "tap", *map(str, visible_center(node)))
+    tapped = capture(device, display, out, stem + "-tap", package)
+    signature = lambda rows: [(n.get("text"), n.get("checked")) for n in rows]
+    result = {"component": component["id"], "action": component.get("action"),
+              "invokes": [v for v in verdicts(log, before) if v.get("op") == "invoke"],
+              "screenUnchanged": signature(nodes) == signature(tapped),
+              "screenshot": stem + "-tap.png", "hierarchy": stem + "-tap.xml"}
+    if component.get("component") == "CheckBox":
+        after = next((n.get("checked") for n in tapped if n.get("checkable") == "true"
+                      and n.get("text") == node.get("text")), None)
+        result.update(checkedBefore=node.get("checked"), checkedAfter=after)
+    return result
 
 
 def live_rows(out):

@@ -88,6 +88,23 @@ class NativeEvidenceTest(unittest.TestCase):
             native.native_issues(proposal, {"id": "route-hero"}, nodes, [], "unknown"),
             [{"type": "clipped_text", "component": "route-hero", "text": "Valley Route · preview"}])
 
+    def test_parked_tap_checks_checkbox_without_an_action(self):
+        checkbox = {"id": "check-1", "title": "Pack water", "component": "CheckBox"}
+        button = {"id": "action-1", "title": "Go", "action": "navigate"}
+        nodes = [{"bounds": "[0,0][30,20]", "text": "Go"},
+                 {"bounds": "[30,0][60,20]", "text": "Pack water", "checkable": "true", "checked": "false"}]
+        with tempfile.TemporaryDirectory() as tmp, patch.object(native, "capture", return_value=nodes):
+            out = Path(tmp)
+            log = out / "daemon.jsonl"
+            log.touch()
+            calls = []
+            result = native.tap(lambda *args: calls.append(args), "driver", "host", out, "001",
+                                {"components": [button, checkbox]}, nodes, log)
+        self.assertEqual(calls, [("shell", "input", "tap", "45", "10")])
+        self.assertEqual((result["component"], result["checkedBefore"], result["checkedAfter"]),
+                         ("check-1", "false", "false"))
+        self.assertTrue(result["screenUnchanged"])
+
     def test_distinguishes_policy_retention_from_native_touch_leak(self):
         proposal = {"components": [{"id": "button", "title": "Save", "action": "save"}]}
         projection = {"id": "root", "children": [{"id": "button"}]}
