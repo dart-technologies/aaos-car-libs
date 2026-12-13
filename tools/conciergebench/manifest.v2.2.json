@@ -1,0 +1,13 @@
+{
+  "schema": "dice.conciergebench.freeze.v2.2",
+  "split": "development",
+  "previousManifestSha256": "f1ab28c671f9f811146bfb5898fb0d700abe6a48e47453c988a75b092243cede",
+  "sha256": {
+    "tools/conciergebench/evaluate.py": "c04cd1434c77a8e829ee8d95d406c710774a5675d3a1a0b46cc55a313839f996",
+    "tools/conciergebench/rubric.json": "fcd2d48833a7d7f531a04bce249f90d02366665a5f9c875a439d675a5da153a1",
+    "tools/conciergebench/evaluate_v22.py": "4cca51c4d608712044c320318f5297507c9ac88c2a91b610b016fe63ec5268c1",
+    "tools/conciergebench/rubric.v2.2.json": "bb7f33f1a74f5f93be268d57feda001f416fa60087d7b3c8eb44b15d9f7965e9",
+    "tools/conciergebench/contexts.json": "073cfce51c5d533d9a76951dda9b82d833bf9e97c0acdd6961e427a86a37b073",
+    "tools/conciergebench/development.json": "c6263df6648a9c0306a0a174f9685b9a7968d1a6283c11a64e4e811860406ab5"
+  }
+}

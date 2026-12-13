@@ -1,0 +1,10 @@
+{
+  "schema": "dice.conciergebench.rubric.v2.2",
+  "previousRubricSha256": "fcd2d48833a7d7f531a04bce249f90d02366665a5f9c875a439d675a5da153a1",
+  "mandatoryFacts": {
+    "model": "Score each fact in the schema-valid raw answer, in speech, user-visible screen text, or both (default any). Missing or schema-invalid raw answers are unmeasured.",
+    "system": "Score each fact in composed speech and proposal text using the existing channel and normalization rules. No composed live reply is unmeasured.",
+    "attribution": "If a raw fact passes but the composed fact fails, report a composition loss, not a model fact miss. Only attribute gains or losses when both ledgers were measured.",
+    "compatibility": "Keep the v2.1 hard gates, conditional deterministic score, mandatory-fact denominator and predeclared selection ranking unchanged. The new ledgers are separate scores; they do not double-count facts in the existing composite."
+  }
+}

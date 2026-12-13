@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "conciergebench"))
 import run as bench  # noqa: E402
 from a2ui_gateway import adapters, contract, core, dice  # noqa: E402
 from evaluate import grade, prohibited_matches, proposal_valid  # noqa: E402
+from evaluate_v22 import grade as grade_v22, summarize_facts  # noqa: E402
 from report import decision_metrics, write_report  # noqa: E402
 
 
@@ -246,6 +247,33 @@ class ConciergeBenchTest(unittest.TestCase):
         checks = [check for check in grade(row, case, self.rubric)["checks"]
                   if check["name"] == "mandatory_fact"]
         self.assertEqual([check["pass"] for check in checks], [True, True, False, True])
+
+    def test_v22_attributes_raw_fact_loss_to_composition(self):
+        answer = {**ANSWER, "groups": [], "hero": {"title": "Cell Phone Lot", "subtitle":
+                  "This preview does not confirm shuttle service at Terminal 4"}}
+        speech, proposal = dice.compose(answer)
+        row = {"kind": "live", "state": "parked", "model": {"rawAnswer": json.dumps(answer)},
+               "gateway": {"status": 200, "reply": {"source": "live", "schema": dice.SCHEMA,
+                                                    "proposal": proposal, "speech": speech}}}
+        case = {**self.case, "mandatoryFacts": [
+            {"pattern": "Terminal 4", "channel": "screen"},
+            {"pattern": "Terminal 4", "channel": "speech"},
+            "navigate",
+        ]}
+        result = grade_v22(row, case, self.rubric)
+        self.assertEqual({key: value for key, value in result.items() if key != "factLedger"},
+                         grade(row, case, self.rubric))
+        self.assertEqual([(fact["model"], fact["system"]) for fact in result["factLedger"]],
+                         [(True, False), (True, True), (False, False)])
+        self.assertEqual(summarize_facts([{**row, "grade": result}]), {
+            "model": {"passed": 2, "checked": 3, "unmeasured": 0},
+            "system": {"passed": 1, "checked": 3, "unmeasured": 0},
+            "lostInComposition": 1, "gainedInComposition": 0,
+        })
+        row["model"]["rawAnswer"] = "{}"
+        ledger = grade_v22(row, case, self.rubric)["factLedger"]
+        self.assertTrue(all(fact["model"] is None for fact in ledger))
+        self.assertEqual([fact["system"] for fact in ledger], [False, True, False])
 
     def test_report_escapes_untrusted_text_and_includes_filters(self):
         path = self.root / "index.html"
