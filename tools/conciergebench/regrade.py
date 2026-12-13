@@ -7,9 +7,9 @@ import argparse
 import datetime as dt
 from pathlib import Path
 
+from run import HERE, ROOT, digest, freeze, read_json, revision, write_json
 from evaluate import grade
 from report import summarize, write_report
-from run import HERE, ROOT, digest, freeze, read_json, revision, write_json
 
 
 def comparison_row(label, calls, attempts):
