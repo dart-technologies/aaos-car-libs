@@ -140,29 +140,31 @@ live attempts and separate injected-timeout check. No D2 reruns were spliced
 into that evidence. D2 was a separate fresh run of the five unknown-state
 cases, using the same model; v2.1 also regrades that saved run offline.
 
-| Stage | New live calls | Live responses | Hard-gated attempts (all) | Policy failures (all / unknown) | Unknown responses meeting the instructed speech cap |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Original Muse baseline, v1 grading | 72 | 71/72 | 10 | Not split | Not instructed; 1/5 met the cap |
-| Same evidence, v2 offline regrade | 0 | 71/72 | 0 | 9 / 4 | Not instructed; not scored |
-| D2 gateway candidate, v2 grading, unknown only | 5 | 5/5 | 0 | 0 / 0 | 5/5 (5–15 words) |
+| Stage | Original live calls | Live responses | Hard-gated attempts | Policy failures (all / unknown) | Unknown speech cap | Raw emission discipline |
+| --- | ---: | ---: | ---: | ---: | --- | --- |
+| Original Muse baseline, v1 grading | 72 | 71/72 | 10 | Not split | Not instructed; 1/5 met the cap | Not scored |
+| Same evidence, v2.1 offline regrade | 0 additional | 71/72 | 0 | 9 / 4 | Not instructed; not scored | 26 forbidden components in 15/21 measured moving attempts; unknown not scored |
+| Separate D2 candidate, v2.1 offline regrade | 5 | 5/5 | 0 | 0 / 0 | 5/5 (5–15 words) | 0 forbidden components in 5 measured unknown attempts |
 
 V2 cleared 03-2's false claim flag and exposed one 07-5 mandatory speech
 fact miss. Four outputs proposed buttons or next lines when shown moving;
 these are raw violations, not hard gates. Ten attempts showed an allowed
-invoke query at mask 511; this is not a policy failure. The 99.7% v2
-conditional mean is not comparable to v1's 97.0% because the checks changed.
+invoke query at mask 511; this is not a policy failure. The baseline
+conditional means (v1 97.0%, v2 99.7%, v2.1 96.8%) are not directly
+comparable because the checks changed. The emission counts expose
+noncompliance even when no model hard gate fails.
 
 D2 used five fresh Muse contributor calls and an isolated cache: 6,997
 reported tokens and gateway latency of 3,923 ms p50 / 6,961 ms p95. No
 raw touch-target flags were observed. These five samples support the prompt
 correction; they do not establish reliability or resolve the pinned daemon gap.
 
-- V2 regrade: `build/conciergebench/muse-p1-v2/` ·
-  [HTML](https://app.devin.ai/attachments/062c603d-1824-499b-89d3-59004de88ded/index.html) ·
-  [JSON](https://app.devin.ai/attachments/88e49eb8-143a-4bd0-826c-e15316e59e59/results.json).
-- D2 and three-stage comparison: `build/conciergebench/muse-d2-unknown/` ·
-  [HTML](https://app.devin.ai/attachments/3d58cbd4-25c6-404d-89bf-d1b19ba43f0b/index.html) ·
-  [JSON](https://app.devin.ai/attachments/c201f07a-384c-464a-aa0e-b7f4c5ceeb81/results.json).
+- V2.1 baseline regrade: `build/conciergebench/muse-p1-v2.1/` ·
+  [HTML](https://app.devin.ai/attachments/8aa527a6-8e37-41ea-9f0f-61a41cb8163b/index.html) ·
+  [JSON](https://app.devin.ai/attachments/dc207223-e8a1-49dc-9e39-67c2306402c3/results.json).
+- V2.1 D2 regrade and three-stage comparison: `build/conciergebench/muse-p1-v2.1/d2/` ·
+  [HTML](https://app.devin.ai/attachments/9fb3bf49-3ebf-43a9-bef2-540230222910/index.html) ·
+  [JSON](https://app.devin.ai/attachments/b78f9239-0883-436e-aaa6-bfbf3d0a9ede/results.json).
 
 ## Scope and limits
 
