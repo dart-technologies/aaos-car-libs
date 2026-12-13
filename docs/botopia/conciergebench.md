@@ -29,7 +29,7 @@ PY="$HOME/.venv-gw/bin/python" # Alternatively, use a venv with tools/a2ui-gatew
 # Use the original v1 and D2 results.json files. This makes no provider calls.
 "$PY" tools/conciergebench/regrade.py --input build/conciergebench/muse-p1/results.json \
   --candidate build/conciergebench/muse-d2-unknown/results.json \
-  --out build/conciergebench/muse-p1-v2.1
+  --out build/conciergebench/muse-v3-comparison
 ```
 
 The run directory must not already exist. Its `index.html` is an offline
