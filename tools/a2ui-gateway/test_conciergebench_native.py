@@ -105,6 +105,11 @@ class NativeEvidenceTest(unittest.TestCase):
                          ("check-1", "false", "false"))
         self.assertTrue(result["screenUnchanged"])
 
+    def test_restricted_speech_counts_em_dash_joined_words_separately(self):
+        speech = [{"text": "One two three four five six seven eight nine ten eleven twelve thirteen fourteen—fifteen—sixteen"}]
+        self.assertTrue(native.restricted_speech_too_long("moving", speech))
+        self.assertFalse(native.restricted_speech_too_long("parked", speech))
+
     def test_distinguishes_policy_retention_from_native_touch_leak(self):
         proposal = {"components": [{"id": "button", "title": "Save", "action": "save"}]}
         projection = {"id": "root", "children": [{"id": "button"}]}

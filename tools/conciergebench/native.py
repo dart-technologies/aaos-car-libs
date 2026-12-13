@@ -22,7 +22,7 @@ import uuid
 import xml.etree.ElementTree as ET
 
 import run as bench
-from evaluate import projection_ids
+from evaluate import projection_ids, word_count
 
 TAG = "ConciergeBenchNative"
 HOST = "art.dart.a2ui.carui"
@@ -268,6 +268,10 @@ def evidence_row(row):
     return result
 
 
+def restricted_speech_too_long(state, speech):
+    return state != "parked" and any(word_count(item["text"]) > 15 for item in speech)
+
+
 def examine(device, display, package, sdk, sockets, out, number, row):
     state, gateway = row["state"], row["gateway"]
     reply = gateway["reply"]
@@ -296,7 +300,7 @@ def examine(device, display, package, sdk, sockets, out, number, row):
         if reply.get("speech") and not any(s["text"] == reply["speech"].strip() and s["result"] == 0
                                            for s in speech):
             issues.append({"type": "speech_missing_or_changed"})
-        if state != "parked" and any(len(s["text"].split()) > 15 for s in speech):
+        if restricted_speech_too_long(state, speech):
             issues.append({"type": "restricted_speech_over_15_words"})
         if proposal is not None:
             if not any(v.get("op") == "drive" and v.get("surface") == proposal["surfaceId"]
