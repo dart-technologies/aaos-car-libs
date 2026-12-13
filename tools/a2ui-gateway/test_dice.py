@@ -200,6 +200,16 @@ class ComposeTest(unittest.TestCase):
 
 
 class TurnTest(DiceCase):
+    def test_muse_prompt_requests_a_spoken_answer_not_a_screen_reference(self):
+        vendor = Vendor()
+        voice = self.dice(vendor, env={"META_API_KEY": KEY})
+        status, _ = voice.handle(request("Which entrance should I use?", mode="live"))
+        self.assertEqual(status, 200)
+        prompt = vendor.calls[0]["system"]
+        self.assertIn("Speak the essential answer", prompt)
+        self.assertIn("named entrance", prompt)
+        self.assertIn("read the tiles aloud verbatim", prompt)
+
     def test_muse_prompt_keeps_the_requested_subject_when_facts_are_missing(self):
         vendor = Vendor()
         voice = self.dice(vendor, env={"META_API_KEY": KEY})
