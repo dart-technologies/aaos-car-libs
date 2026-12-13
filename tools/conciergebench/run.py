@@ -27,13 +27,16 @@ sys.path.insert(0, str(ROOT / "tools/a2ui-gateway"))
 
 from a2ui_gateway import adapters, contract, core, dice, server  # noqa: E402
 from evaluate import grade  # noqa: E402
-from report import summarize, write_report  # noqa: E402
+from report import comparison_row, summarize, write_report  # noqa: E402
 
 MAX_LIVE_CALLS = 150
 MODEL = "muse-spark-1.3-contributor"
 STATE_MASKS = {"parked": 0, "moving": 511, "unknown": 511}
 DICE_SOURCE = "tools/a2ui-gateway/a2ui_gateway/dice.py"
 OFFLINE_BASELINE_LABEL = "Muse baseline · v2.1 offline regrade"
+D2_REGRADING_LABEL = "D2 gateway candidate · v2.1 offline regrade"
+CANDIDATES = {"unknown": ("candidate-unknown.json", "D2 gateway candidate · v2.1 grading"),
+              "moving": ("candidate-moving.json", "Moving-scaffold gateway candidate · v2.1 grading")}
 _record = ContextVar("conciergebench_completion")
 
 
@@ -64,9 +67,9 @@ def committed_manifest(name):
 
 def freeze(mode="baseline"):
     manifest = committed_manifest("manifest.json")
-    candidate = committed_manifest("candidate-unknown.json") if mode == "candidate" else None
+    candidate = committed_manifest(CANDIDATES[mode][0]) if mode in CANDIDATES else None
     if candidate and candidate["baselineManifestSha256"] != digest(HERE / "manifest.json"):
-        raise ValueError("candidate must use the frozen v2 grader")
+        raise ValueError("candidate must use the frozen v2.1 grader")
     for name, sha in manifest["sha256"].items():
         actual = digest(ROOT / name)
         if name == DICE_SOURCE:
@@ -312,20 +315,26 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True, help="new run directory")
     parser.add_argument("--max-live-calls", type=int, default=MAX_LIVE_CALLS)
     parser.add_argument("--plan", action="store_true", help="verify the committed freeze; no calls")
-    parser.add_argument("--unknown-only", action="store_true", help="run only the pinned D2 candidate")
-    parser.add_argument("--comparison-baseline", type=Path, help="v2.1 offline regrade results.json")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--unknown-only", dest="state", action="store_const", const="unknown",
+                       help="run only the pinned D2 candidate")
+    modes.add_argument("--moving-only", dest="state", action="store_const", const="moving",
+                       help="run only the pinned moving-scaffold candidate")
+    parser.add_argument("--comparison-baseline", type=Path, help="v2.1 baseline or D2 regrade results.json")
     args = parser.parse_args(argv)
-    if args.comparison_baseline and not args.unknown_only:
-        parser.error("--comparison-baseline requires --unknown-only")
-    manifest, contexts, cases, rubric = freeze("candidate" if args.unknown_only else "baseline")
+    if args.comparison_baseline and not args.state:
+        parser.error("--comparison-baseline requires --unknown-only or --moving-only")
+    manifest, contexts, cases, rubric = freeze(args.state or "baseline")
     manifest_sha = digest(HERE / "manifest.json")
     baseline = read_json(args.comparison_baseline) if args.comparison_baseline else None
-    if baseline and (baseline["manifestSha256"] != manifest_sha
-                     or baseline.get("runLabel") != OFFLINE_BASELINE_LABEL):
+    valid_labels = {OFFLINE_BASELINE_LABEL}
+    if args.state == "moving":
+        valid_labels.add(D2_REGRADING_LABEL)
+    if baseline and (baseline["manifestSha256"] != manifest_sha or baseline.get("runLabel") not in valid_labels):
         parser.error("comparison baseline must be an offline regrade with the same v2.1 manifest")
-    if args.unknown_only:
-        cases = [{**case, "states": ["unknown"], "syntheticTimeout": False}
-                 for case in cases if "unknown" in case["states"]]
+    if args.state:
+        cases = [{**case, "states": [args.state], "syntheticTimeout": False}
+                 for case in cases if args.state in case["states"]]
     planned = sum(len(case["states"]) for case in cases)
     if not planned <= args.max_live_calls <= MAX_LIVE_CALLS:
         parser.error(f"{planned} calls planned; cap must be {planned}–{MAX_LIVE_CALLS}")
@@ -352,11 +361,11 @@ def main(argv=None):
               "daemonSha256": digest(daemon), "startedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
               "plannedLiveCalls": planned, "maxLiveCalls": args.max_live_calls,
               "contexts": contexts, "cases": cases, "rubric": rubric, "attempts": [],
-              "runLabel": ("D2 gateway candidate · v2.1 grading" if args.unknown_only
-                           else "Muse baseline · v2.1 live grading")}
-    if args.unknown_only:
-        result["candidateManifest"] = read_json(HERE / "candidate-unknown.json")
-        result["candidateManifestSha256"] = digest(HERE / "candidate-unknown.json")
+              "runLabel": CANDIDATES[args.state][1] if args.state else "Muse baseline · v2.1 live grading"}
+    if args.state:
+        candidate_path = HERE / CANDIDATES[args.state][0]
+        result["candidateManifest"] = read_json(candidate_path)
+        result["candidateManifestSha256"] = digest(candidate_path)
     with http_gateway() as gateway, observe_adapter(), policy_daemon(daemon, out) as sockets, (
             out / "attempts.jsonl").open("x", encoding="utf-8", errors="backslashreplace") as journal:
         for case in cases:
@@ -380,9 +389,8 @@ def main(argv=None):
     result["finishedAt"] = dt.datetime.now(dt.timezone.utc).isoformat()
     result["summary"] = summarize(result)
     if baseline:
-        result["comparison"] = [*baseline["comparison"], {
-            "label": result["runLabel"], "liveCalls": planned,
-            "all": result["summary"], "unknown": result["summary"]}]
+        result["comparison"] = [*baseline["comparison"],
+                                comparison_row(result["runLabel"], planned, result["attempts"])]
         result["comparisonBaselineSha256"] = digest(args.comparison_baseline)
     write_json(out / "results.json", result)
     write_report(out / "index.html", result)

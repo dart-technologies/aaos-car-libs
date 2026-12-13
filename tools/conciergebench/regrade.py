@@ -7,15 +7,10 @@ import argparse
 import datetime as dt
 from pathlib import Path
 
-from run import HERE, ROOT, OFFLINE_BASELINE_LABEL, digest, freeze, read_json, revision, write_json
+from run import (D2_REGRADING_LABEL, HERE, OFFLINE_BASELINE_LABEL, ROOT, digest, freeze, read_json,
+                 revision, write_json)
 from evaluate import grade
-from report import summarize, write_report
-
-
-def comparison_row(label, calls, attempts):
-    return {"label": label, "liveCalls": calls,
-            "all": summarize({"attempts": attempts}),
-            "unknown": summarize({"attempts": [row for row in attempts if row["state"] == "unknown"]})}
+from report import comparison_row, write_report
 
 
 def regrade(source, manifest, contexts, cases, rubric):
@@ -88,7 +83,7 @@ def main():
         candidate_rows = regrade_candidate(candidate, manifest, contexts, cases, rubric)
     save_regrade(args.out, args.input, source, manifest, cases, rubric, rows, comparison)
     if candidate is not None:
-        stage = comparison_row("D2 gateway candidate · v2.1 offline regrade",
+        stage = comparison_row(D2_REGRADING_LABEL,
                                candidate["plannedLiveCalls"], candidate_rows)
         save_regrade(args.out / "d2", args.candidate, candidate, manifest, candidate["cases"],
                      rubric, candidate_rows, [*comparison, stage])

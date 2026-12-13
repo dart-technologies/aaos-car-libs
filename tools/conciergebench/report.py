@@ -73,6 +73,12 @@ def summarize(result):
     }
 
 
+def comparison_row(label, calls, attempts):
+    return {"label": label, "liveCalls": calls, "all": summarize({"attempts": attempts}),
+            **{state: summarize({"attempts": [row for row in attempts if row["state"] == state]})
+               for state in ("moving", "unknown")}}
+
+
 def block(data):
     return "<pre>" + escape(json.dumps(data, ensure_ascii=False, indent=2)) + "</pre>"
 

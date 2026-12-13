@@ -1,0 +1,6 @@
+{
+  "schema": "dice.conciergebench.gateway-candidate.v1",
+  "id": "explicit-moving-scaffold",
+  "baselineManifestSha256": "f1ab28c671f9f811146bfb5898fb0d700abe6a48e47453c988a75b092243cede",
+  "diceSha256": "12456b3220265972eccfdf125a4930e161b5aebe3d36245bd687aba5afc3d703"
+}

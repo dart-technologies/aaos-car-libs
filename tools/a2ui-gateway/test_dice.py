@@ -280,6 +280,8 @@ class TurnTest(DiceCase):
         voice.handle(request("and after that?", restrictions=511,
                              history=[{"utterance": "go to Queens Center", "speech": "On it."}]))
         self.assertIn("moving", vendor.calls[0]["user"])
+        self.assertIn("Use only the hero on screen and keep speech to 15 words or fewer.",
+                      vendor.calls[0]["user"].splitlines())
         self.assertIn("go to Queens Center", vendor.calls[0]["user"])
 
     def test_untrusted_or_missing_state_uses_moving_limits(self):
