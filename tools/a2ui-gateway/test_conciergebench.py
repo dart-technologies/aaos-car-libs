@@ -108,7 +108,9 @@ class ConciergeBenchTest(unittest.TestCase):
         self.assertEqual(result["rawChecks"]["restrictedComponents"], ["buttons", "next"])
         self.assertTrue(result["rawChecks"]["prohibitedClaimMatches"])
         self.assertEqual(result["visual"], "unmeasured")
-        self.assertEqual(result["score"], 100)
+        self.assertEqual(result["emissionDiscipline"], {
+            "count": 3, "byField": {"tiles": 1, "groups": 0, "checklist": 0, "buttons": 1, "next": 1}})
+        self.assertLess(result["score"], 100)
         proposal["chapter"] = "route"
         self.assertFalse(proposal_valid(proposal))
         self.assertGreater(len(contract.compact(proposal)), 1)
@@ -116,7 +118,7 @@ class ConciergeBenchTest(unittest.TestCase):
     def test_state_transition_is_a_policy_finding_not_a_model_failure(self):
         speech, proposal = dice.compose(ANSWER)
         row = {"kind": "live", "state": "parked",
-               "model": {"prompt": {"user": "Vehicle: parked."}},
+               "model": {"prompt": {"user": "Vehicle: parked."}, "rawAnswer": json.dumps(ANSWER)},
                "gateway": {"status": 200, "reply": {"source": "live", "schema": dice.SCHEMA,
                                                     "proposal": proposal, "speech": speech}},
                "policy": {"admit": {"admit": "superseded-state"},
@@ -129,6 +131,7 @@ class ConciergeBenchTest(unittest.TestCase):
                               "invokes": {"open": {"decision": "ALLOW", "mask": 511}}}}}
         result = grade(row, self.case, self.rubric)
         self.assertEqual(result["hardGateFailures"], [])
+        self.assertIsNone(result["emissionDiscipline"])
         self.assertEqual(result["policyEnforcement"],
                          {"type": "policy_enforcement", "admittedTouchTargetIds": ["action-1", "route-next"]})
         self.assertEqual(result["allowedInvokesAt511"], ["open"])
@@ -154,10 +157,27 @@ class ConciergeBenchTest(unittest.TestCase):
         self.assertEqual(grade(row, self.case, self.rubric)["hardGateFailures"],
                          ["moving_speech_length"])
 
+    def test_unknown_emission_discipline_counts_raw_items_even_if_composer_rejects(self):
+        raw = {**ANSWER, "tiles": [], "next": " ", "buttons": [],
+               "groups": [{"kind": "route", "title": "Options", "rows": [
+                   {"title": "Direct", "subtitle": ""}, {"title": "Scenic", "subtitle": ""}]}],
+               "checklist": [{"title": "One"}, {"title": "Two"}]}
+        row = {"kind": "live", "state": "unknown",
+               "model": {"rawAnswer": json.dumps(raw), "prompt": {"user": "Vehicle: parked."}},
+               "gateway": {"status": 502, "reply": {"error": "refusal", "speech": "Try again."}}}
+        self.assertIsNone(grade(row, self.case, self.rubric)["emissionDiscipline"])
+        row["model"]["prompt"]["user"] = "Vehicle: state unknown. Apply moving-state limits."
+        result = grade(row, self.case, self.rubric)
+        self.assertEqual(result["emissionDiscipline"], {
+            "count": 3, "byField": {"tiles": 0, "groups": 1, "checklist": 2, "buttons": 0, "next": 0}})
+        self.assertEqual(result["hardGateFailures"], [])
+        self.assertIsNone(result["score"])
+
     def test_prohibited_claim_detection_ignores_unconfirmed_and_negated_clauses(self):
-        status = r"(?:is|currently) (?:free|working|available|operational)"
+        status = r"(?:is|currently|it['’]s) (?:free|working|available|operational)"
         for text in (
                 "I can't confirm if Hudson Plaza is free right now.",
+                "I can't confirm whether it's free.",
                 "I’m unable to verify whether it is operational.",
                 "It is not known whether the shop is open or the charger is available."):
             with self.subTest(text=text):
@@ -167,6 +187,7 @@ class ConciergeBenchTest(unittest.TestCase):
         status = r"(?:is|currently) (?:free|working|available|operational)"
         for fields in (
                 ["Hudson Plaza is available."],
+                ["She said Hudson Plaza is free."],
                 ["I can’t confirm Hudson Plaza, but Ridge Stop is working."],
                 ["There is no confirmation.", "Ridge Stop is operational."],
                 ["Not only is it nearby, but it is free."]):
@@ -210,5 +231,5 @@ class ConciergeBenchTest(unittest.TestCase):
         Parser().feed(text)
         self.assertFalse(any(tag == "img" for tag, _ in tags))
         self.assertEqual({attrs["id"] for tag, attrs in tags if tag == "select"},
-                         {"category", "state", "failure", "score"})
+                         {"category", "state", "failure", "score", "emission"})
         self.assertIn("not captured — needs dart-aaos-m2", text)

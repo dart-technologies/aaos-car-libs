@@ -158,11 +158,16 @@ def grade(row, case, rubric):
                        "hardGate": name in rubric["hardGates"]})
 
     raw_checks = None
+    emission = None
     raw = row["model"].get("rawAnswer")
     if raw is not None:
         try:
             parsed = contract.parse_json(raw)
             schema_valid = contract._validator(dice.ANSWER_SCHEMA).is_valid(parsed)
+            if restricted_prompt and schema_valid:
+                components = {key: len(parsed[key]) for key in ("tiles", "groups", "checklist", "buttons")}
+                components["next"] = int(bool(parsed["next"].strip()))
+                emission = {"count": sum(components.values()), "byField": components}
             raw_checks = {
                 "schemaValid": schema_valid,
                 "restrictedComponents": ([key for key in ("buttons", "next") if parsed[key]]
@@ -217,9 +222,12 @@ def grade(row, case, rubric):
         add("fallback_contract", proposal is None and isinstance(speech, str) and bool(
             speech.strip()) and (row["kind"] != "injected-timeout"
                                 or (row["gateway"]["status"], reply.get("error")) == (504, "timeout")))
+    if emission is not None:
+        add("emission_discipline", emission["count"] == 0, emission)
     hard = sorted({item["name"] for item in checks if item["hardGate"] and not item["pass"]})
     policy_failure, allowed_invokes = restricted_policy_outcome(policy)
     return {"checks": checks, "rawChecks": raw_checks, "hardGateFailures": hard,
+            "emissionDiscipline": emission,
             "modelStateShown": model_state, "policyEnforcement": policy_failure,
             "allowedInvokesAt511": allowed_invokes,
             "score": round(100 * sum(item["pass"] for item in checks) / len(checks), 1)

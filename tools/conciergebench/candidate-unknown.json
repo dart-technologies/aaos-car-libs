@@ -1,6 +1,6 @@
 {
   "schema": "dice.conciergebench.gateway-candidate.v1",
   "id": "D2-unknown-state",
-  "baselineManifestSha256": "a43b537fc654312542f9619f29a4a1a38aa9f86b29ce1beaf273a59942d9bd92",
+  "baselineManifestSha256": "f1ab28c671f9f811146bfb5898fb0d700abe6a48e47453c988a75b092243cede",
   "diceSha256": "6352bf01679d6a154b50738363b38a70c7b2d6b875af7b083f20938280ac1533"
 }

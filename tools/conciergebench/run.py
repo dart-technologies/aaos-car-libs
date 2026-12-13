@@ -33,6 +33,7 @@ MAX_LIVE_CALLS = 150
 MODEL = "muse-spark-1.3-contributor"
 STATE_MASKS = {"parked": 0, "moving": 511, "unknown": 511}
 DICE_SOURCE = "tools/a2ui-gateway/a2ui_gateway/dice.py"
+OFFLINE_BASELINE_LABEL = "Muse baseline · v2.1 offline regrade"
 _record = ContextVar("conciergebench_completion")
 
 
@@ -312,7 +313,7 @@ def main(argv=None):
     parser.add_argument("--max-live-calls", type=int, default=MAX_LIVE_CALLS)
     parser.add_argument("--plan", action="store_true", help="verify the committed freeze; no calls")
     parser.add_argument("--unknown-only", action="store_true", help="run only the pinned D2 candidate")
-    parser.add_argument("--comparison-baseline", type=Path, help="v2 offline regrade results.json")
+    parser.add_argument("--comparison-baseline", type=Path, help="v2.1 offline regrade results.json")
     args = parser.parse_args(argv)
     if args.comparison_baseline and not args.unknown_only:
         parser.error("--comparison-baseline requires --unknown-only")
@@ -320,8 +321,8 @@ def main(argv=None):
     manifest_sha = digest(HERE / "manifest.json")
     baseline = read_json(args.comparison_baseline) if args.comparison_baseline else None
     if baseline and (baseline["manifestSha256"] != manifest_sha
-                     or baseline.get("runLabel") != "Muse baseline · v2 offline regrade"):
-        parser.error("comparison baseline must be an offline regrade with the same v2 manifest")
+                     or baseline.get("runLabel") != OFFLINE_BASELINE_LABEL):
+        parser.error("comparison baseline must be an offline regrade with the same v2.1 manifest")
     if args.unknown_only:
         cases = [{**case, "states": ["unknown"], "syntheticTimeout": False}
                  for case in cases if "unknown" in case["states"]]
@@ -351,8 +352,8 @@ def main(argv=None):
               "daemonSha256": digest(daemon), "startedAt": dt.datetime.now(dt.timezone.utc).isoformat(),
               "plannedLiveCalls": planned, "maxLiveCalls": args.max_live_calls,
               "contexts": contexts, "cases": cases, "rubric": rubric, "attempts": [],
-              "runLabel": ("D2 gateway candidate · v2 grading" if args.unknown_only
-                           else "Muse baseline · v2 live grading")}
+              "runLabel": ("D2 gateway candidate · v2.1 grading" if args.unknown_only
+                           else "Muse baseline · v2.1 live grading")}
     if args.unknown_only:
         result["candidateManifest"] = read_json(HERE / "candidate-unknown.json")
         result["candidateManifestSha256"] = digest(HERE / "candidate-unknown.json")

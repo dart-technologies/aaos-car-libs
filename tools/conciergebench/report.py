@@ -30,6 +30,8 @@ def summarize(result):
     live = [row for row in result["attempts"] if row["kind"] == "live"]
     successes = [row for row in live if row["grade"]["score"] is not None]
     raw = [row["grade"]["rawChecks"] for row in live if row["grade"]["rawChecks"] is not None]
+    emission = [row["grade"]["emissionDiscipline"]["count"] for row in live
+                if row["grade"].get("emissionDiscipline") is not None]
     typed_usage = [row["model"]["usage"] for row in live if row["model"].get("usage")]
     policy_findings = [row["grade"]["policyEnforcement"] for row in live
                        if row["grade"].get("policyEnforcement")]
@@ -51,6 +53,9 @@ def summarize(result):
         "rawProhibitedClaimMatches": sum(bool(row["prohibitedClaimMatches"]) for row in raw),
         "rawOverlongMovingSpeech": sum(row["movingSpeechOverLimit"] is True for row in raw),
         "rawRestrictedComponentAttempts": sum(bool(row.get("restrictedComponents")) for row in raw),
+        "emissionDiscipline": {"measuredAttempts": len(emission),
+                               "violatingAttempts": sum(count > 0 for count in emission),
+                               "forbiddenComponents": sum(emission)},
         "projectionRemovals": interventions,
         "policyEnforcementAttempts": len(policy_findings),
         "allowedInvokeAt511Attempts": sum(bool(row["grade"].get("allowedInvokesAt511")) for row in live),
@@ -74,6 +79,9 @@ def block(data):
 
 def attempt_card(row, case, context, capabilities):
     score = row["grade"]["score"]
+    emission = row["grade"].get("emissionDiscipline")
+    emission_count = emission["count"] if emission is not None else None
+    emission_label = str(emission_count) if emission_count is not None else "not scored"
     failures = failure_types(row)
     failure_tags = escape(" ".join(filter_types(row)), quote=True)
     category = escape(row["category"], quote=True)
@@ -86,16 +94,18 @@ def attempt_card(row, case, context, capabilities):
     policy_note = ('<p>Prohibited final outcome: a visual touch target survived admission under '
                    'restriction (daemon policy enforcement failure, not a model failure).</p>'
                    if row["grade"].get("policyEnforcement") else "")
-    original_grade = ("<details><summary>Original v1 grade</summary>"
-                      + block(row["v1Grade"]) + "</details>" if "v1Grade" in row else "")
+    original_grade = "".join(f"<details><summary>Original {version} grade</summary>"
+                             + block(row[key]) + "</details>"
+                             for version in ("v1", "v2") if (key := version + "Grade") in row)
     fallback = "No live proposal" if not row["gateway"]["reply"].get("proposal") else "Composed"
     return (
         f'<article data-category="{category}" data-state="{state}" data-failures="{failure_tags}"'
-        f' data-score="{score if score is not None else ""}">'
+        f' data-score="{score if score is not None else ""}" data-emission="{emission_label}">'
         f'<div class="label">{category} · {state} · {kind} · model shown {shown}</div>'
         f'<h3>{escape(case["id"])} · {escape(case["utterance"])}</h3>'
-        f'<p class="badges">Deterministic: <strong>{score_label}</strong> · {fallback} · '
+        f'<div class="attempt-metrics"><p>Deterministic: <strong>{score_label}</strong> · {fallback} · '
         f'HTTP {row["gateway"]["status"]}</p>'
+        f'<p>Emission discipline (forbidden raw components): <strong>{emission_label}</strong></p></div>'
         f'<p>Failures: <strong>{failure_label}</strong> · Hard gates: <strong>{hard}</strong></p>'
         f'{policy_note}'
         f'<p class="notice">Screenshot: {escape(row["screenshot"])}. '
@@ -120,6 +130,12 @@ def options(values):
 def comparison_table(stages):
     if not stages:
         return ""
+    def emission_cell(summary):
+        counts = summary["emissionDiscipline"]
+        measured = counts["measuredAttempts"]
+        return (f'{counts["forbiddenComponents"]} components; {counts["violatingAttempts"]}/{measured}'
+                ' attempts violated' if measured else "not scored")
+
     rows = []
     for stage in stages:
         subset = stage["unknown"]
@@ -129,19 +145,24 @@ def comparison_table(stages):
             f'<td>{stage["all"]["liveSuccesses"]}/{stage["all"]["attempts"]}</td>'
             f'<td>{stage["all"]["hardGateAttempts"]}</td>'
             f'<td>{stage["all"]["policyEnforcementAttempts"] if "v1 grading" not in stage["label"] else "not split"}</td>'
+            f'<td>{emission_cell(stage["all"])}</td>'
             f'<td>{subset["liveSuccesses"]}/{subset["attempts"]}</td>'
             f'<td>{subset["hardGateFailures"].get("moving_speech_length", 0)}</td>'
             f'<td>{subset["hardGateFailures"].get("restricted_components", 0)}</td>'
             f'<td>{subset["rawRestrictedComponentAttempts"] if "v1 grading" not in stage["label"] else "not tracked"}</td>'
+            f'<td>{emission_cell(subset)}</td>'
             f'<td>{subset["policyEnforcementAttempts"] if "v1 grading" not in stage["label"] else "not split"}</td></tr>')
     return (
-        '<h2>Baseline, regrade and candidate</h2><p>The regrade uses the same responses without '
-        'new calls. v1 and v2 checks differ; zero unknown-state speech failures on the v2 regrade '
+        '<h2>Baseline, regrade and candidate</h2><p>Live calls are for original generation. '
+        'The v2.1 baseline uses only saved evidence and makes no new calls. '
+        'The separate D2 row never replaces any historical baseline attempts. '
+        'Zero unknown-state speech failures on the baseline regrade '
         'does not mean the historical answers met the word limit. Those prompts said parked.</p>'
         '<table><thead><tr><th>Stage</th><th>Live calls</th><th>Live responses (all)</th>'
-        '<th>Hard-gated attempts (all)</th><th>Policy failures (all)</th>'
+        '<th>Hard-gated attempts (all)</th><th>Policy failures (all)</th><th>Emission discipline (all)</th>'
         '<th>Unknown live responses</th><th>Unknown speech flags</th><th>Unknown component flags</th>'
-        '<th>Unknown raw touch-target flags</th><th>Unknown policy failures</th></tr></thead><tbody>'
+        '<th>Unknown raw touch-target flags</th><th>Unknown emission discipline</th>'
+        '<th>Unknown policy failures</th></tr></thead><tbody>'
         + "".join(rows) + "</tbody></table>")
 
 
@@ -160,7 +181,7 @@ def write_report(path, result):
     provenance = {key: result[key] for key in ("manifest", "manifestSha256", "runnerCommit",
                                                "daemonSha256", "startedAt", "finishedAt")}
     for key in ("candidateManifest", "candidateManifestSha256", "sourceEvidenceRunnerCommit",
-                "sourceEvidenceSha256", "comparisonBaselineSha256", "regradedAt"):
+                "sourceEvidenceSha256", "comparisonBaselineSha256", "regradedAt", "regradeLiveCalls"):
         if key in result:
             provenance[key] = result[key]
     label = escape(result.get("runLabel", "Muse contributor baseline"))
@@ -175,6 +196,7 @@ h2 {{margin-top:1.5rem;}}
 h3 {{margin:.45rem 0; font-size:1.1rem;}}
 .label {{text-transform:uppercase; letter-spacing:.075em; font-size:.72rem; font-weight:650;}}
 .metrics,.filters {{display:flex; flex-wrap:wrap; column-gap:1rem; row-gap:.8rem;}}
+.attempt-metrics {{display:flex; flex-wrap:wrap; column-gap:1.5rem;}}
 .metrics div, article {{border:1px solid GrayText; border-radius:.55rem; padding:.75rem 1rem;}}
 .metrics strong {{font-size:1.25rem; display:block;}}
 .notice {{border-left:3px solid #248575; padding-left:.75rem;}}
@@ -213,7 +235,10 @@ Reported tokens are not a price; actual inference cost is unknown unless supplie
 <option value="none">No detected failure</option>{failures}</select></label>
 <label>Deterministic score<select id="score"><option value="">All scores</option>
 <option value="perfect">100%</option><option value="low">Below 100%</option>
-<option value="missing">Unmeasured</option></select></label></div>
+<option value="missing">Unmeasured</option></select></label>
+<label>Emission discipline<select id="emission"><option value="">All emissions</option>
+<option value="zero">Zero forbidden components</option><option value="violations">Has forbidden components</option>
+<option value="missing">Not scored</option></select></label></div>
 <p id="shown" aria-live="polite"></p>{''.join(cards)}</main>
 <script>
 const pick = id => document.getElementById(id).value;
@@ -221,12 +246,15 @@ const cards = document.querySelectorAll("article[data-category]");
 function filter() {{
   let found = 0;
   for (const card of cards) {{
-    const d = card.dataset, failure = pick("failure"), score = pick("score");
+    const d = card.dataset, failure = pick("failure"), score = pick("score"), emission = pick("emission");
     const failureMatch = !failure || (failure === "none" ? !d.failures : d.failures.split(" ").includes(failure));
     const scoreMatch = !score || (score === "missing" && !d.score) ||
       (score === "perfect" && d.score === "100.0") || (score === "low" && d.score && Number(d.score) < 100);
+    const emissionMatch = !emission || (emission === "zero" && d.emission === "0") ||
+      (emission === "violations" && Number(d.emission) > 0) ||
+      (emission === "missing" && d.emission === "not scored");
     card.hidden = !((!pick("category") || pick("category") === d.category) &&
-      (!pick("state") || pick("state") === d.state) && failureMatch && scoreMatch);
+      (!pick("state") || pick("state") === d.state) && failureMatch && scoreMatch && emissionMatch);
     if (!card.hidden) found++;
   }}
   document.getElementById("shown").textContent = found + " of " + cards.length + " attempts shown";

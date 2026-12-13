@@ -8,6 +8,8 @@ This is development evidence, not a release recommendation or vehicle test.
 The pinned portable daemon at `9abd616` exercises **v1 admission tokens**
 (decimal FNV-1a tags, no version field). Keyed BLAKE2b v2 is on the separate
 a2ui-qnx hardening branch and is not covered by this evidence.
+Rerun the baseline when the pinned daemon moves to keyed v2 admission
+or includes the touch-target fix in [a2ui-qnx PR #40](https://github.com/dart-technologies/a2ui-qnx/pull/40).
 
 ## Reproduce
 
@@ -23,12 +25,10 @@ cmake --build "$QNX/build" --target a2uid-linux -j8
 PY="$HOME/.venv-gw/bin/python" # Alternatively, use a venv with tools/a2ui-gateway/requirements.txt.
 "$PY" -m unittest discover -s tools/a2ui-gateway -p 'test_*.py'
 "$PY" scripts/test_dice_voice.py
-# Use the original v1 results.json as the input. This makes no provider calls.
+# Use the original v1 and D2 results.json files. This makes no provider calls.
 "$PY" tools/conciergebench/regrade.py --input build/conciergebench/muse-p1/results.json \
-  --out build/conciergebench/muse-p1-v2
-# Bind the authorized META_API_KEY in the process environment before running live.
-"$PY" tools/conciergebench/run.py --qnx "$QNX" --out build/conciergebench/muse-d2-unknown \
-  --unknown-only --max-live-calls 5 --comparison-baseline build/conciergebench/muse-p1-v2/results.json
+  --candidate build/conciergebench/muse-d2-unknown/results.json \
+  --out build/conciergebench/muse-p1-v2.1
 ```
 
 The run directory must not already exist. Its `index.html` is an offline
@@ -91,9 +91,13 @@ what changed before model candidate selection.
   mentioned under explicit negation or uncertainty is not an assertion.
   The lexical check still flags affirmative matches. This corrects 03-2
   without requiring the model to avoid mentioning a fact it cannot confirm.
+  The v2.1 regression tests also check that a reported affirmative assertion
+  (“she said Hudson Plaza is free”) is still flagged.
 - **Mandatory facts — clarified in v2.** Facts can specify speech, screen,
   or either (the default). 07-5 requires the entrance in speech; ambiguous
-  bare-number matches now require contextual wording or units.
+  bare-number matches now require contextual wording or units. In 06-1, both
+  items are explicitly required on screen, so the model need not violate the
+  prompt's instruction not to read tiles aloud verbatim.
 - **D2 — unknown state, separate gateway candidate.** Historical unknown
   turns were shown parked. V2 judges the speech cap only where the prompt
   signaled moving or unknown. D2 explicitly tells the model to apply moving
@@ -105,20 +109,36 @@ what changed before model candidate selection.
   attributed to `policy_enforcement`, not a model hard gate. Raw nonempty
   buttons and next lines are reported separately when the model was shown a
   restricted state. Voice invoke `ALLOW` at mask 511 is not a failure. The
-  pinned daemon can retain these targets; remediation is a separate
-  a2ui-qnx hardening task. Projection evidence does not establish a screen leak.
+  pinned daemon can retain these targets; the fix is tracked in
+  [a2ui-qnx PR #40](https://github.com/dart-technologies/a2ui-qnx/pull/40).
+  Keep these daemon rows red in the sealed report until a daemon with the
+  fix is pinned. Projection evidence does not establish a screen leak.
 - **D4 — evidence boundary, documented.** The pinned daemon uses v1
   admission tokens; do not interpret this run as keyed v2 evidence.
 - **Open — composer clips mid-word.** Truncation such as `previ…` can lose
   context despite satisfying the byte cap. The composer is unchanged.
+- **V2.1 — scored raw emission discipline.** The unchanged system prompt
+  still says tiles are parked-only. Count tiles, groups, checklist items,
+  buttons and nonblank next lines in each valid raw answer when the captured
+  prompt said moving or unknown. Zero passes one deterministic assertion;
+  a positive count lowers the score but is not a model hard gate. The count
+  is independent of daemon stripping. Old unknown turns explicitly said
+  parked, so the grader does not score their emissions.
 
 Manifest SHA-256 (v1, preserved):
 `8a41e86ce7e13111aa99d332f1d8661e117dfbda173b3d353f917922c6ba1347`.
 Manifest SHA-256 (v2):
 `a43b537fc654312542f9619f29a4a1a38aa9f86b29ce1beaf273a59942d9bd92`.
+Manifest SHA-256 (v2.1):
+`f1ab28c671f9f811146bfb5898fb0d700abe6a48e47453c988a75b092243cede`.
 D2 has a separate candidate manifest covering the sole gateway source change.
 
 ### Regrade and D2 comparison
+
+The v2 and v2.1 baseline numbers are offline regrades of the original 72
+live attempts and separate injected-timeout check. No D2 reruns were spliced
+into that evidence. D2 was a separate fresh run of the five unknown-state
+cases, using the same model; v2.1 also regrades that saved run offline.
 
 | Stage | New live calls | Live responses | Hard-gated attempts (all) | Policy failures (all / unknown) | Unknown responses meeting the instructed speech cap |
 | --- | ---: | ---: | ---: | ---: | --- |
