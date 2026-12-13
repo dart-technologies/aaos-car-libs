@@ -35,6 +35,44 @@ selection emissions for comparison, without exposing per-case evidence.
 Splitting raw and composed mandatory-fact ledgers into a new rubric revision is
 not part of this v2.1 freeze. The sealed suite was not opened or run.
 
+## v2.2 offline review
+
+Rubric v2.2 separates mandatory facts in the raw model answer from the
+facts retained in composed system output. A raw pass with a composed failure
+is a system composition loss. Unusable or missing evidence is unmeasured, not
+a model miss. This is a grader change, not a model improvement. The existing
+v2.1 hard gates, composed fact rates, conditional score, and decision rule
+are unchanged.
+
+| Development evidence | v2.2 raw model facts | v2.2 composed system facts | Composition losses |
+|---|---:|---:|---:|
+| Historical baseline | 66/67 | 66/67 | 0 |
+| Scaffold control | 67/69 | 67/69 | 0 |
+| Grounded subject | 69/69 | 69/69 | 0 |
+| Spoken answer | 65/65 | 65/65 | 0 |
+| Spoken answer, low effort | 49/49 | 49/49 | 0 |
+
+All five development arms were regraded offline (365 saved attempts,
+including injected checks; zero new calls). No measured fact changed
+pass status due to composition. Selection retained only aggregates and
+one-way hashes: the historical prompt's 38/38, scaffold control's
+40/40, and the other candidates' 39/40 composed checks carry forward, but
+the raw ledger and raw-to-composed losses cannot be reconstructed. Under the
+predeclared decision rule the order remains scaffold control, spoken answer,
+grounded subject. That is a ranking verification, not a full raw selection
+regrade.
+
+`sealed-manifest.v2.2.json` carries forward the original sealed bundle
+and plaintext hashes quoted by the #118 manifest and pins v2.2 alongside
+v2.1. No sealed case payload was read. Do not disclose or rerun selection
+cases to fill the missing raw ledger without separate approval. Sealed
+results are not available; the authorized seal key was not present in this
+execution environment.
+
+`build/conciergebench/offline-v2.2-final/fact-audit.json` records the
+offline findings and exact development input hashes (SHA-256
+`7252bb5b84856e07c187067dd9fc0af327afac2845b1f0736d0198c2912ef3cb`).
+
 ## Decision rule
 
 Eligibility requires the explicit moving and unknown scaffold, the fixed

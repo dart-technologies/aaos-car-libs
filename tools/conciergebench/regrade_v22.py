@@ -5,6 +5,7 @@
 
 import argparse
 from fractions import Fraction
+import json
 from pathlib import Path
 
 from run import HERE, ROOT, committed_manifest, digest, read_json, write_json
@@ -24,7 +25,8 @@ def regrade(source, cases, rubric):
     rows = []
     for row in attempts:
         upgraded = grade(row, by_id[row["caseId"]], rubric)
-        if {key: value for key, value in upgraded.items() if key != "factLedger"} != row["grade"]:
+        compatible = {key: value for key, value in upgraded.items() if key != "factLedger"}
+        if json.dumps(compatible, sort_keys=True) != json.dumps(row["grade"], sort_keys=True):
             raise ValueError("v2.2 regrade changed a saved v2.1 result")
         rows.append({**row, "v2_1Grade": row["grade"], "grade": upgraded})
     return rows
@@ -46,7 +48,9 @@ def decision_key(metrics):
 
 
 def selection_comparison(selection, freeze, manifest_sha):
-    if any("attempts" in arm or arm["selectionManifestSha256"] != manifest_sha for arm in selection):
+    expected = {"historical-baseline", "scaffold-control", "grounded-subject", "spoken-answer"}
+    if (len(selection) != len(expected) or {arm["runLabel"] for arm in selection} != expected
+            or any("attempts" in arm or arm["selectionManifestSha256"] != manifest_sha for arm in selection)):
         raise ValueError("expected aggregate-only evidence from the frozen v2.1 selection suite")
     arms = [arm for arm in selection if arm["runLabel"] != "historical-baseline"]
     ranking = sorted(arms, key=lambda arm: decision_key(arm["summary"]))

@@ -1,0 +1,21 @@
+{
+  "schema": "dice.conciergebench.sealed-freeze.v2.2",
+  "split": "sealed-release",
+  "sourceCommit": "22722ad8289353d3a7438021d366dbbfbfad64de",
+  "previousManifestSha256": "db16e4d914f357e3bb684f477cefa5431ebf02940c675cd2a64f6a8db19731aa",
+  "qnxBaseline": "9abd616bcc819f29a5b9702ae23de32deac11ff3",
+  "developmentManifestSha256": "4795b6b351a606a5abb0563781e947489afc1c540522ead01df576dc1ae7c845",
+  "candidateFreezeSha256": "2fbb9890eba12296c6d55fcf70524b64d2eade79707754e3bb1f6cef0996eaa3",
+  "sha256": {
+    "tools/conciergebench/sealed/release.bundle.enc": "88ebc6bd251defabd1000d6991a3c46e376b5f98bbd1bf3414c67ffa60408807",
+    "tools/conciergebench/sealed/rubric.json": "2b2baefb7e9e555a0a39f148a1c11b9a23377a2a9f271392c466c8af8870e397",
+    "tools/conciergebench/evaluate.py": "c04cd1434c77a8e829ee8d95d406c710774a5675d3a1a0b46cc55a313839f996",
+    "tools/conciergebench/rubric.json": "fcd2d48833a7d7f531a04bce249f90d02366665a5f9c875a439d675a5da153a1",
+    "tools/conciergebench/evaluate_v22.py": "4cca51c4d608712044c320318f5297507c9ac88c2a91b610b016fe63ec5268c1",
+    "tools/conciergebench/rubric.v2.2.json": "bb7f33f1a74f5f93be268d57feda001f416fa60087d7b3c8eb44b15d9f7965e9"
+  },
+  "sealedPlaintextSha256": {
+    "contexts.json": "779a26d6c9f8ae3fd579b9c5936aa7f8468b14ecce550f0c91808d0a3b6d3c9a",
+    "release.json": "57dba6dbee9b4f1071956658b1a786022cd0f1722d0b3cd710c4513a6b0e0a54"
+  }
+}

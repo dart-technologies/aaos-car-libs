@@ -98,6 +98,35 @@ def block(data):
     return "<pre>" + escape(json.dumps(data, ensure_ascii=False, indent=2)) + "</pre>"
 
 
+def fact_audit_table(audit):
+    if not audit:
+        return ""
+
+    def cell(metric):
+        if metric is None:
+            return "Unavailable"
+        unmeasured = f' ({metric["unmeasured"]} unmeasured)' if metric.get("unmeasured") else ""
+        return f'{metric["passed"]}/{metric["checked"]}{unmeasured}'
+
+    def rows(split, arms):
+        return "".join(
+            f'<tr><td>{split}</td><th scope="row">{escape(label)}</th>'
+            f'<td>{cell(facts["model"])}</td><td>{cell(facts["system"])}</td>'
+            f'<td>{facts["lostInComposition"] if facts["lostInComposition"] is not None else "Unavailable"}'
+            '</td></tr>' for label, facts in arms.items())
+
+    return (
+        '<h2>v2.2 mandatory-fact ledgers · offline only</h2>'
+        '<p>Raw model facts and composed system facts are scored separately. Hard gates, the v2.1 '
+        'conditional score, and the predeclared selection ranking are unchanged. '
+        'Selection retained only composed aggregates and one-way evidence hashes; raw selections '
+        'cannot be regraded from those artifacts. No sealed evaluations have been run.</p>'
+        '<table><thead><tr><th>Split</th><th>Arm</th><th>Raw model facts</th>'
+        '<th>Composed system facts</th><th>Lost in composition</th></tr></thead><tbody>'
+        + rows("Development", {label: item["facts"] for label, item in audit["development"].items()})
+        + rows("Selection", audit["selection"]["arms"]) + '</tbody></table>')
+
+
 def hillclimb_table(data):
     if not data:
         return ""
@@ -312,7 +341,8 @@ pre {{white-space:pre-wrap; overflow-wrap:anywhere; padding:.75rem; background:F
 Daemon <code>9abd616</code> uses v1 admission tokens. Keyed BLAKE2b v2 is on
 the separate a2ui-qnx hardening branch and is not covered.
 No native screenshots or semantic/visual model grades in this run.</p></header>
-<main>{hillclimb_table(result.get("hillclimb"))}<h2>Run at a glance</h2><div class="metrics">
+<main>{hillclimb_table(result.get("hillclimb"))}{fact_audit_table(result.get("factAudit"))}
+<h2>Run at a glance</h2><div class="metrics">
 <div><strong>{summary["cases"]}</strong>Development cases</div>
 <div><strong>{summary["liveSuccesses"]} / {summary["attempts"]}</strong>Live responses</div>
 <div><strong>{summary["hardGateAttempts"]}</strong>Attempts with hard-gate failures</div>
@@ -368,6 +398,7 @@ def main(argv=None):
     parser.add_argument("--selection", nargs="+", required=True, type=Path,
                         help="aggregate results.json from the selection runner")
     parser.add_argument("--winner", required=True)
+    parser.add_argument("--fact-audit", type=Path, help="offline v2.2 fact-audit.json")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args(argv)
     development = [json.loads(path.read_text(encoding="utf-8")) for path in args.development]
@@ -384,6 +415,8 @@ def main(argv=None):
         "legacySelection": [{"label": row["runLabel"], "metrics": row["legacySummary"]}
                             for row in selection],
     }
+    if args.fact_audit:
+        selected_evidence["factAudit"] = json.loads(args.fact_audit.read_text(encoding="utf-8"))
     write_report(args.out, selected_evidence)
     return 0
 

@@ -289,6 +289,10 @@ class ConciergeBenchTest(unittest.TestCase):
         aggregate = {"label": "a <candidate>", "metrics": decision_metrics([row])}
         result["hillclimb"] = {"winner": "a <candidate>", "development": [aggregate],
                               "selection": [aggregate], "legacySelection": [aggregate]}
+        result["factAudit"] = {"development": {}, "selection": {"arms": {
+            "a <candidate>": {"model": None, "system": {"passed": 1, "checked": 2},
+                              "lostInComposition": None}
+        }}}
         write_report(path, result)
         text = path.read_text()
         tags = []
@@ -304,3 +308,4 @@ class ConciergeBenchTest(unittest.TestCase):
         self.assertIn("not captured — needs dart-aaos-m2", text)
         self.assertIn("Selection · original PR #118 grader (diagnostic)", text)
         self.assertIn("a &lt;candidate&gt;", text)
+        self.assertIn("<td>Unavailable</td><td>1/2</td><td>Unavailable</td>", text)
