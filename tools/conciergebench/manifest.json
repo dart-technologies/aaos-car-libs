@@ -4,6 +4,7 @@
   "aaosBaseline": "8b7d967a615f03605835caf6b77da8d5d55e501b",
   "qnxBaseline": "9abd616bcc819f29a5b9702ae23de32deac11ff3",
   "sha256": {
+    "tools/conciergebench/evaluate.py": "8a14f5b3db420e4e4e62e8346d9e518bea817dbb52d42a078bc914cdbe8ad21b",
     "tools/conciergebench/contexts.json": "073cfce51c5d533d9a76951dda9b82d833bf9e97c0acdd6961e427a86a37b073",
     "tools/conciergebench/development.json": "e15664c2e5cb9f04efbe9fa6ec1835085653d29171fb29e6f8d54e2b6046d3a7",
     "tools/conciergebench/rubric.json": "8b5e102a61e1ea766fc701bb8e1062a3b96df9381a264859b410c2c7a2d79cba",

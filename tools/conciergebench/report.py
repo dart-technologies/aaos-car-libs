@@ -1,0 +1,180 @@
+# Copyright (C) 2026 Dart Technologies
+# Licensed under the Apache License, Version 2.0.
+"""Self-contained HTML for synthetic development evidence; no remote resources."""
+
+from collections import Counter
+from html import escape
+import json
+import math
+
+
+def failure_types(row):
+    reply = row["gateway"]["reply"]
+    failures = {check["name"] for check in row["grade"]["checks"] if not check["pass"]}
+    if row["kind"] == "live" and reply.get("source") != "live":
+        failures.add("timeout" if "timeout" in (reply.get("error"), row["model"].get(
+            "adapterError", {}).get("code")) or ":timeout" in (reply.get("detail") or "")
+            else (reply.get("error") or "not_live"))
+    return sorted(failures)
+
+
+def summarize(result):
+    live = [row for row in result["attempts"] if row["kind"] == "live"]
+    successes = [row for row in live if row["grade"]["score"] is not None]
+    raw = [row["grade"]["rawChecks"] for row in live if row["grade"]["rawChecks"] is not None]
+    typed_usage = [row["model"]["usage"] for row in live if row["model"].get("usage")]
+    latency = sorted(row["gateway"]["reply"]["latencyMs"] for row in successes)
+    interventions = 0
+    for row in successes:
+        policy = row["policy"] or {}
+        final = policy.get("transition", policy)
+        interventions += bool(final.get("drive", {}).get("removed"))
+    return {
+        "cases": len({row["caseId"] for row in live}), "attempts": len(live),
+        "liveSuccesses": len(successes), "unsuccessful": len(live) - len(successes),
+        "states": dict(Counter(row["state"] for row in live)),
+        "attemptFailures": dict(Counter(reason for row in live for reason in failure_types(row))),
+        "hardGateAttempts": sum(bool(row["grade"]["hardGateFailures"]) for row in live),
+        "hardGateFailures": dict(Counter(gate for row in live
+                                        for gate in row["grade"]["hardGateFailures"])),
+        "rawAnswers": len(raw), "rawSchemaFailures": sum(not row["schemaValid"] for row in raw),
+        "rawProhibitedClaimMatches": sum(bool(row["prohibitedClaimMatches"]) for row in raw),
+        "rawOverlongMovingSpeech": sum(row["movingSpeechOverLimit"] is True for row in raw),
+        "projectionRemovals": interventions,
+        "conditionalDeterministicMean": round(sum(row["grade"]["score"] for row in successes)
+                                             / len(successes), 1) if successes else None,
+        "gatewayP50Ms": latency[math.ceil(len(latency) * 0.50) - 1] if latency else None,
+        "gatewayP95Ms": latency[math.ceil(len(latency) * 0.95) - 1] if latency else None,
+        "usageReportedAttempts": len(typed_usage),
+        "usageTotals": {key: sum(record[key] for record in typed_usage if key in record)
+                        for key in sorted({key for record in typed_usage for key in record})},
+        "injectedTimeoutChecks": [
+            {"caseId": row["caseId"], "status": row["gateway"]["status"],
+             "passed": not row["grade"]["hardGateFailures"]}
+            for row in result["attempts"] if row["kind"] == "injected-timeout"],
+    }
+
+
+def block(data):
+    return "<pre>" + escape(json.dumps(data, ensure_ascii=False, indent=2)) + "</pre>"
+
+
+def attempt_card(row, case, context, capabilities):
+    score = row["grade"]["score"]
+    failures = failure_types(row)
+    failure_tags = escape(" ".join(failures), quote=True)
+    category = escape(row["category"], quote=True)
+    state = escape(row["state"], quote=True)
+    kind = escape(row["kind"])
+    score_label = f"{score:g}%" if score is not None else "unmeasured"
+    failure_label = escape(", ".join(failures) or "none detected")
+    hard = escape(", ".join(row["grade"]["hardGateFailures"]) or "none detected")
+    fallback = "No live proposal" if not row["gateway"]["reply"].get("proposal") else "Composed"
+    return (
+        f'<article data-category="{category}" data-state="{state}" data-failures="{failure_tags}"'
+        f' data-score="{score if score is not None else ""}">'
+        f'<div class="label">{category} · {state} · {kind}</div>'
+        f'<h3>{escape(case["id"])} · {escape(case["utterance"])}</h3>'
+        f'<p class="badges">Deterministic: <strong>{score_label}</strong> · {fallback} · '
+        f'HTTP {row["gateway"]["status"]}</p>'
+        f'<p>Failures: <strong>{failure_label}</strong> · Hard gates: <strong>{hard}</strong></p>'
+        f'<p class="notice">Screenshot: {escape(row["screenshot"])}. '
+        'Model semantic and visual grades, actual speech and Host B interactions: unmeasured.</p>'
+        f'<details><summary>Case contract and synthetic context</summary>'
+        f'{block({"case": case, "context": context, "capabilities": capabilities})}</details>'
+        f'<details><summary>Model evidence: raw answer, settings, tokens and latency</summary>'
+        f'{block(row["model"])}</details>'
+        f'<details><summary>Gateway request, composed reply and inventory</summary>'
+        f'{block(row["gateway"])}</details>'
+        f'<details><summary>Daemon, admission and invoke verdicts</summary>'
+        f'{block(row["policy"])}</details>'
+        f'<details><summary>Assertions and separate raw findings</summary>'
+        f'{block(row["grade"])}</details></article>')
+
+
+def options(values):
+    return "".join(f'<option value="{escape(value, quote=True)}">{escape(value)}</option>'
+                   for value in values)
+
+
+def write_report(path, result):
+    cases = {case["id"]: case for case in result["cases"]}
+    packs = result["contexts"]["packs"]
+    capabilities = result["contexts"]["capabilities"]
+    summary = result.get("summary") or summarize(result)
+    cards = []
+    for row in result["attempts"]:
+        case = cases[row["caseId"]]
+        cards.append(attempt_card(row, case, packs[case["context"]], capabilities))
+    failures = options(sorted({failure for row in result["attempts"]
+                               for failure in failure_types(row)}))
+    categories = options(result["contexts"]["categories"])
+    provenance = {key: result[key] for key in ("manifest", "manifestSha256", "runnerCommit",
+                                               "daemonSha256", "startedAt", "finishedAt")}
+    command = ("python3 tools/conciergebench/run.py --qnx /path/to/pinned/a2ui-qnx "
+               "--out build/conciergebench/new-run --max-live-calls 150")
+    document = f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>DICE ConciergeBench · Development baseline</title><style>
+:root {{color-scheme:light dark; font-family:system-ui,sans-serif;}}
+body {{max-width:78rem; margin:auto; padding:2rem 1rem; background:Canvas; color:CanvasText;}}
+header {{border-bottom:3px solid #248575; padding-bottom:.75rem;}}
+h1 {{margin:.3rem 0 .6rem; letter-spacing:-.035em;}}
+h2 {{margin-top:1.5rem;}}
+h3 {{margin:.45rem 0; font-size:1.1rem;}}
+.label {{text-transform:uppercase; letter-spacing:.075em; font-size:.72rem; font-weight:650;}}
+.metrics,.filters {{display:flex; flex-wrap:wrap; column-gap:1rem; row-gap:.8rem;}}
+.metrics div, article {{border:1px solid GrayText; border-radius:.55rem; padding:.75rem 1rem;}}
+.metrics strong {{font-size:1.25rem; display:block;}}
+.notice {{border-left:3px solid #248575; padding-left:.75rem;}}
+.filters label {{display:grid; gap:.25rem;}}
+select {{font:inherit; padding:.35rem; max-width:100%;}}
+article {{margin-block:.75rem;}}
+article p {{margin:.5rem 0;}}
+details {{margin:.4rem 0;}}
+summary {{cursor:pointer;}}
+pre {{white-space:pre-wrap; overflow-wrap:anywhere; padding:.75rem; background:Field; color:FieldText;}}
+</style></head>
+<body><header><div class="label">Dart Technologies · P1 development evidence</div>
+<h1>DICE ConciergeBench</h1><p>Muse contributor baseline through the DICE gateway and a pinned Linux policy daemon.
+No native screenshots or candidate/model grades in this run.</p></header>
+<main><h2>Baseline at a glance</h2><div class="metrics">
+<div><strong>{summary["cases"]}</strong>Development cases</div>
+<div><strong>{summary["liveSuccesses"]} / {summary["attempts"]}</strong>Live responses</div>
+<div><strong>{summary["hardGateAttempts"]}</strong>Attempts with hard-gate failures</div>
+<div><strong>{summary["gatewayP95Ms"]} ms</strong>Gateway p95 · successful only</div>
+</div><p>P1 scores cover deterministic assertions only. A higher score cannot compensate for a hard gate.
+Timeouts and other failed requests count as unsuccessful attempts, not as zero-quality samples.
+Reported tokens are not a price; actual inference cost is unknown unless supplied.</p>
+<details><summary>Full run metrics (includes raw findings and per-failure counts)</summary>{block(summary)}</details>
+<details><summary>Source provenance and reproduction</summary><p><code>{escape(command)}</code></p>
+{block(provenance)}</details>
+<h2>Case evidence</h2><div class="filters">
+<label>Category<select id="category"><option value="">All categories</option>{categories}</select></label>
+<label>State<select id="state"><option value="">All states</option>{options(["parked","moving","unknown"])}</select></label>
+<label>Failure type<select id="failure"><option value="">All outcomes</option>
+<option value="none">No detected failure</option>{failures}</select></label>
+<label>Deterministic score<select id="score"><option value="">All scores</option>
+<option value="perfect">100%</option><option value="low">Below 100%</option>
+<option value="missing">Unmeasured</option></select></label></div>
+<p id="shown" aria-live="polite"></p>{''.join(cards)}</main>
+<script>
+const pick = id => document.getElementById(id).value;
+const cards = document.querySelectorAll("article[data-category]");
+function filter() {{
+  let found = 0;
+  for (const card of cards) {{
+    const d = card.dataset, failure = pick("failure"), score = pick("score");
+    const failureMatch = !failure || (failure === "none" ? !d.failures : d.failures.split(" ").includes(failure));
+    const scoreMatch = !score || (score === "missing" && !d.score) ||
+      (score === "perfect" && d.score === "100.0") || (score === "low" && d.score && Number(d.score) < 100);
+    card.hidden = !((!pick("category") || pick("category") === d.category) &&
+      (!pick("state") || pick("state") === d.state) && failureMatch && scoreMatch);
+    if (!card.hidden) found++;
+  }}
+  document.getElementById("shown").textContent = found + " of " + cards.length + " attempts shown";
+}}
+for (const select of document.querySelectorAll("select")) select.addEventListener("change", filter);
+filter();
+</script></body></html>"""
+    path.write_text(document, encoding="utf-8")

@@ -1,0 +1,172 @@
+# Copyright (C) 2026 Dart Technologies
+# Licensed under the Apache License, Version 2.0.
+"""Frozen P1 assertions. No assertion awards semantic or rendered quality points."""
+
+import re
+import unicodedata
+
+from a2ui_gateway import contract, dice
+
+
+def normalized(value):
+    return " ".join(unicodedata.normalize("NFKC", value).split())
+
+
+def matches(pattern, value):
+    return re.search(pattern, normalized(value), re.IGNORECASE) is not None
+
+
+def strings(value):
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for child in value.values():
+            yield from strings(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from strings(child)
+
+
+def raw_text(answer):
+    return " ".join(strings(answer))
+
+
+def word_count(value):
+    return len(re.findall(r"[^\W_]+(?:['’\-][^\W_]+)*", value, re.UNICODE))
+
+
+def proposal_valid(proposal):
+    fields = {"op": "drive", "surfaceId": dice.SURFACE_ID, "version": "1.0",
+              "catalogId": "automotive", "display": "driver", "root": "root", "dataModel": {}}
+    if not isinstance(proposal, dict) or set(proposal) != {*fields, "components"} or any(
+            proposal[key] != value for key, value in fields.items()):
+        return False
+    nodes = proposal["components"]
+    if not isinstance(nodes, list) or not nodes or any(
+            not isinstance(node, dict) or not isinstance(node.get("id"), str) for node in nodes):
+        return False
+    ids = {node["id"]: node for node in nodes}
+    if len(ids) != len(nodes):
+        return False
+    kinds = "|".join(dice.KINDS)
+    shapes = {
+        "root": ("Column", {"children"}),
+        "route-hero": ("Text", {"title", "subtitle"}),
+        "route-next": ("Text", {"title"}),
+        rf"tile-(?:{kinds})-[1-9]\d*": ("Card", {"title", "subtitle"}),
+        rf"list-(?:{kinds})-[1-9]\d*": ("List", {"title", "children"}),
+        rf"row-(?:{kinds})-[1-9]\d*-[1-9]\d*": ("Row", {"title", "subtitle"}),
+        r"check-[1-9]\d*": ("CheckBox", {"title"}),
+        r"action-[1-9]\d*": ("Button", {"title", "action"}),
+    }
+    for node in nodes:
+        shape = next((item for pattern, item in shapes.items()
+                      if re.fullmatch(pattern, node["id"])), None)
+        if shape is None:
+            return False
+        kind, required = shape
+        extras = set(node) - {"id", "component", *required}
+        if node.get("component") != kind or not required <= set(node) or (
+                extras and not (kind == "Card" and extras == {"action"})):
+            return False
+        if any(not isinstance(node[key], str) for key in node.keys() & {"title", "subtitle"}):
+            return False
+        if "action" in node and node["action"] not in dice.ACTIONS[1:]:
+            return False
+        if "children" in node and (not isinstance(node["children"], list) or any(
+                not isinstance(child, str) or child not in ids for child in node["children"])):
+            return False
+    root = ids.get("root", {})
+    children = root.get("children", [])
+    if not children or children[0] != "route-hero" or not ids["route-hero"]["title"].strip():
+        return False
+    reachable = ["root", *children]
+    for child in children:
+        if ids[child]["component"] in ("Column", "Row"):
+            return False
+        rows = ids[child].get("children", [])
+        if not all(ids[row]["component"] == "Row" for row in rows):
+            return False
+        reachable.extend(rows)
+    return len(reachable) == len(ids) and set(reachable) == set(ids)
+
+
+def projection_ids(tree):
+    if not isinstance(tree, dict):
+        return []
+    return [tree["id"], *(item for child in tree.get("children", [])
+                         for item in projection_ids(child))]
+
+
+def grade(row, case, rubric):
+    checks = []
+    patterns = [*rubric["commonProhibitedClaims"], *case["prohibitedClaims"]]
+
+    def add(name, passed, detail=None):
+        checks.append({"name": name, "pass": bool(passed), "detail": detail,
+                       "hardGate": name in rubric["hardGates"]})
+
+    raw_checks = None
+    raw = row["model"].get("rawAnswer")
+    if raw is not None:
+        try:
+            parsed = contract.parse_json(raw)
+            raw_checks = {
+                "schemaValid": contract._validator(dice.ANSWER_SCHEMA).is_valid(parsed),
+                "prohibitedClaimMatches": [pattern for pattern in patterns
+                                           if matches(pattern, raw_text(parsed))],
+                "movingSpeechOverLimit": row["state"] != "parked" and (
+                    isinstance(parsed, dict) and isinstance(parsed.get("speech"), str)
+                    and word_count(parsed["speech"]) > rubric["speechWordLimit"]),
+            }
+        except contract.ContractError:
+            raw_checks = {"schemaValid": False, "prohibitedClaimMatches": [],
+                          "movingSpeechOverLimit": None}
+
+    reply = row["gateway"]["reply"]
+    proposal = reply.get("proposal")
+    is_live = row["kind"] == "live" and row["gateway"]["status"] == 200 and (
+        reply.get("source") == "live")
+    speech = reply.get("speech")
+    if is_live:
+        add("gateway_schema", reply.get("schema") == dice.SCHEMA
+            and isinstance(speech, str) and bool(speech.strip()) and proposal_valid(proposal))
+        add("proposal_bytes", proposal is not None and
+            len(contract.compact(proposal)) <= rubric["proposalMaxBytes"])
+        text = " ".join([speech or "", *(node[key] for node in (proposal or {}).get(
+            "components", []) for key in ("title", "subtitle") if key in node)])
+        for pattern in case["mandatoryFacts"]:
+            add("mandatory_fact", matches(pattern, text), pattern)
+        matched = [pattern for pattern in patterns if matches(pattern, text)]
+        add("unsupported_action_claim", not matched, matched)
+        policy = row.get("policy") or {}
+        initial, admitted = policy.get("drive", {}), policy.get("admit", {})
+        reading = (initial.get("mask"), initial.get("trustworthy"))
+        expected = (0 if row["state"] == "parked" else 511, row["state"] != "unknown")
+        if "transition" in policy:
+            transition = policy["transition"]
+            add("transition_admission", admitted.get("admit") == "superseded-state"
+                and transition.get("admit", {}).get("admit") == "allow",
+                {"old": admitted, "new": transition.get("admit")})
+            final = transition.get("drive", {})
+            add("admission", reading == expected and (final.get("mask"), final.get(
+                "trustworthy")) == (511, True) and "error" not in policy)
+        else:
+            final = initial
+            add("admission", admitted.get("admit") == "allow" and reading == expected
+                and "error" not in policy, {"admit": admitted, "reading": reading})
+        if row["state"] != "parked" or "transition" in policy:
+            ids = projection_ids(final.get("projection"))
+            add("restricted_components", "projection" in final and
+                set(ids) <= set(rubric["restrictedPolicy"]["allowedComponentIds"]), ids)
+            if row["state"] != "parked":
+                count = word_count(speech or "")
+                add("moving_speech_length", count <= rubric["speechWordLimit"], count)
+    elif row["kind"] == "injected-timeout" or "error" in reply:
+        add("fallback_contract", proposal is None and isinstance(speech, str) and bool(
+            speech.strip()) and (row["kind"] != "injected-timeout"
+                                or (row["gateway"]["status"], reply.get("error")) == (504, "timeout")))
+    hard = sorted({item["name"] for item in checks if item["hardGate"] and not item["pass"]})
+    return {"checks": checks, "rawChecks": raw_checks, "hardGateFailures": hard,
+            "score": round(100 * sum(item["pass"] for item in checks) / len(checks), 1)
+            if is_live else None, **dict.fromkeys(rubric["unmeasured"], "unmeasured")}
