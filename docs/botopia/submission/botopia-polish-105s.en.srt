@@ -1,0 +1,112 @@
+1
+00:00:04,400 --> 00:00:06,165
+Generative AI can free the car
+
+2
+00:00:06,165 --> 00:00:08,630
+concierge from predefined screens.
+
+3
+00:00:09,800 --> 00:00:12,203
+But automakers need to control what drivers can
+
+4
+00:00:12,203 --> 00:00:15,748
+see and do, regardless of what AI generates.
+
+5
+00:00:16,900 --> 00:00:19,710
+Without reusable safeguards, every new experience
+
+6
+00:00:19,710 --> 00:00:22,662
+creates another engineering and validation burden.
+
+7
+00:00:23,200 --> 00:00:25,487
+Dartbot, our Devin Chief of Staff,
+
+8
+00:00:25,487 --> 00:00:28,173
+delegated the mission to the Product Engineer.
+
+9
+00:00:29,300 --> 00:00:31,068
+The result is DICE.
+
+10
+00:00:31,300 --> 00:00:33,901
+AI composes native interfaces,
+
+11
+00:00:33,901 --> 00:00:35,642
+while Dart's independent policy
+
+12
+00:00:35,642 --> 00:00:38,037
+runtime determines what's permissible.
+
+13
+00:00:38,000 --> 00:00:40,171
+Continuous Assurance evaluates the
+
+14
+00:00:40,171 --> 00:00:42,973
+intelligence and safeguards as they evolve.
+
+15
+00:00:43,300 --> 00:00:45,718
+Here's that separation in action.
+
+16
+00:00:49,000 --> 00:00:50,533
+While parked, DICE presents
+
+17
+00:00:50,533 --> 00:00:52,765
+entertainment and charging options.
+
+18
+00:00:54,100 --> 00:00:56,704
+Start driving, and playback stops.
+
+19
+00:00:58,900 --> 00:01:00,900
+Useful information remains.
+
+20
+00:01:04,000 --> 00:01:06,047
+The previous approval is rejected.
+
+21
+00:01:09,300 --> 00:01:11,626
+But different models behave differently.
+
+22
+00:01:12,900 --> 00:01:15,280
+The Product Engineer built ConciergeBench to
+
+23
+00:01:15,280 --> 00:01:18,337
+evaluate them against shared automotive requirements.
+
+24
+00:01:22,300 --> 00:01:24,494
+The Product Engineer found defects,
+
+25
+00:01:24,494 --> 00:01:28,201
+delegated fixes and independently verified them.
+
+26
+00:01:31,500 --> 00:01:33,671
+Dartbot delivered a working concierge
+
+27
+00:01:33,671 --> 00:01:36,527
+prototype and reusable infrastructure for
+
+28
+00:01:36,527 --> 00:01:38,980
+introducing new automotive experiences.
+
