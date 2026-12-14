@@ -1,0 +1,32 @@
+1
+00:00:04,800 --> 00:00:09,247
+Voice assistants talk. Native AI interfaces need vehicle-controlled safeguards.
+
+2
+00:00:15,000 --> 00:00:22,419
+A2UI describes the interface. Dart governs it. Android Automotive renders it. Continuous Assurance checks models and software.
+
+3
+00:00:36,000 --> 00:00:36,871
+Start driving.
+
+4
+00:00:37,400 --> 00:00:38,282
+Playback stops.
+
+5
+00:00:45,800 --> 00:00:47,878
+Replay the parked approval: refused.
+
+6
+00:00:53,000 --> 00:00:58,306
+ConciergeBench tested nine model configurations. Speed and compliance don't always go together.
+
+7
+00:01:07,000 --> 00:01:09,902
+Devin built it, challenged it and verified the fixes.
+
+8
+00:01:20,600 --> 00:01:24,013
+Carmakers can reuse these safeguards across models and features.
+
