@@ -2,7 +2,7 @@
 
 | File | What it is |
 | --- | --- |
-| [botopia-demo.mp4](botopia-demo.mp4), [botopia-demo.en.srt](botopia-demo.en.srt), [TRANSCRIPT-demo.md](TRANSCRIPT-demo.md) | **Current** 95-second video for the organizer’s 1–2 minute brief: the Bot and its job, the 60-second product story, with the policy refusals shown as live terminal runs, then an autonomy section with real signed-out GitHub pages (merged PRs, one defect from discovery to Devin merge) and re-counted totals |
+| [botopia-demo.mp4](botopia-demo.mp4), [botopia-demo.en.srt](botopia-demo.en.srt), [TRANSCRIPT-demo.md](TRANSCRIPT-demo.md) | **Current** 111-second video for the organizer’s 1–2 minute brief: the Bot and its job, the 60-second product story, with the policy refusals shown as live terminal runs, then an autonomy section with real signed-out GitHub pages (merged PRs, one defect from discovery to Devin merge) and re-counted totals, a ConciergeBench result from the native cockpit, and the closing line |
 | [botopia-60s-v3.mp4](botopia-60s-v3.mp4) | 60-second cut, kept as a fallback ("AI proposes. The vehicle decides."), 1920×1080, H.264/AAC, burned-in captions plus an English subtitle track |
 | [botopia-60s-v3.en.srt](botopia-60s-v3.en.srt) | Captions for the current video |
 | [TRANSCRIPT.md](TRANSCRIPT.md) | Transcript, audio description and the source of every shot |
