@@ -16,7 +16,7 @@ Snapshot: 2026-12-13 22:15 UTC. Session and PR counts still move until the engin
 
 ## Assurance figures
 
-The v2 video shows the three candidate defects, the hardening fix as separate, the sealed T3 result, the QNX equivalence line and the ConciergeBench comparison. The other rows back the first version and the Description of Bot.
+The v3 video uses no session, PR or spending figures; it shows a fresh replay-refused run on the frozen runtime and the separate hardening fix (`a2ui-qnx` #40) as before/after evidence. The v2 video shows the three candidate defects, the hardening fix as separate, the sealed T3 result, the QNX equivalence line and the ConciergeBench comparison. The other rows back the first version and the Description of Bot.
 
 | Figure | Source |
 | --- | --- |

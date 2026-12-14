@@ -1,0 +1,5 @@
+# adb shell dumpsys media_session, after-drive (take3d = run take3g)
+    A2uiDemoMedia art.dart.a2ui.carui/A2uiDemoMedia/9 (userId=10)
+      package=art.dart.a2ui.carui
+      active=false
+      state=PlaybackState {state=STOPPED(1), position=-1, buffered position=0, speed=0.0, updated=406130, actions=519, custom actions=[], active item id=-1, error=null}

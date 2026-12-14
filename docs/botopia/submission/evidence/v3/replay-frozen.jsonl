@@ -1,0 +1,4 @@
+{"step": "signal", "phase": "park", "mask": 0, "ack": "ok"}
+{"step": "parked-admit", "admit": "allow"}
+{"step": "signal", "phase": "drive", "mask": 511, "ack": "ok"}
+{"step": "replayed-parked-admit", "admit": "superseded-state"}

@@ -2,13 +2,16 @@
 
 | File | What it is |
 | --- | --- |
-| [botopia-60s-v2.mp4](botopia-60s-v2.mp4) | **Current** 60-second video (product-led recut), 1920×1080, H.264/AAC, burned-in captions plus an English subtitle track |
-| [botopia-60s-v2.en.srt](botopia-60s-v2.en.srt) | Captions for the current video |
+| [botopia-60s-v3.mp4](botopia-60s-v3.mp4) | **Current** 60-second video ("AI proposes. The vehicle decides."), 1920×1080, H.264/AAC, burned-in captions plus an English subtitle track |
+| [botopia-60s-v3.en.srt](botopia-60s-v3.en.srt) | Captions for the current video |
 | [TRANSCRIPT.md](TRANSCRIPT.md) | Transcript, audio description and the source of every shot |
-| [botopia-60s.mp4](botopia-60s.mp4), [botopia-60s.en.srt](botopia-60s.en.srt), [TRANSCRIPT-v1.md](TRANSCRIPT-v1.md) | First version, kept as the fallback |
+| [botopia-60s-v3-contact-sheet.png](botopia-60s-v3-contact-sheet.png) | Twelve frames from the current video |
+| [evidence/v3/](evidence/v3/) | Take 3d report and MediaSession dumps, live probes, terminal captures and outputs behind the policy shots |
+| [botopia-60s-v2.mp4](botopia-60s-v2.mp4), [botopia-60s-v2.en.srt](botopia-60s-v2.en.srt), [TRANSCRIPT-v2.md](TRANSCRIPT-v2.md) | Product-led recut, kept as a fallback |
+| [botopia-60s.mp4](botopia-60s.mp4), [botopia-60s.en.srt](botopia-60s.en.srt), [TRANSCRIPT-v1.md](TRANSCRIPT-v1.md) | First version, kept as a fallback |
 | [METRICS.md](METRICS.md) | Reconciled metrics and their sources |
 | [DESCRIPTION.md](DESCRIPTION.md) | Draft "Description of Bot" for the form |
 
 Demo Link (plays inline, no sign-in, pinned to the commit): https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@19147994b707700530b8f1370e20611fca838a50/docs/botopia/submission/botopia-60s-v2.mp4. The same bytes are at the raw GitHub URL for that commit, which browsers download rather than play.
 
-Cockpit footage is AAOS emulator recordings with simulated vehicle signals and cached DICE turns. Devin interface shots are screen recordings from the Mac mini Outpost. Evidence cards show captured replies, test output, a PR diff and review text from the repositories. Nothing is real-vehicle validation, and no ASIL or safety certification is claimed.
+Cockpit footage is AAOS emulator recordings with simulated vehicle signals and cached DICE turns; in v3 one uninterrupted take (3d) runs the real DICE voice turn, then reopens the chapter with the in-app case-picker intent so its video can play, with the take's own car audio. The v3 policy shots come from runs of the `a2ui-qnx` daemon made for the video, and its QNX panel is a terminal capture of recorded release-gate logs from the native QNX build in QEMU; the touch-target fix shown there is on the separate `hardening` branch, not in the frozen candidate. Earlier versions also use Devin interface recordings from the Mac mini Outpost, captured replies, test output, a PR diff and review text. Nothing is real-vehicle validation, and no ASIL or safety certification is claimed.

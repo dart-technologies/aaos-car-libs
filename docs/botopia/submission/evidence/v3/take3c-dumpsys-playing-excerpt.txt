@@ -1,0 +1,14 @@
+39:  Media button session is art.dart.a2ui.carui/A2uiDemoMedia/7 (userId=10)
+40-  Sessions Stack - have 3 sessions:
+41:    A2uiDemoMedia art.dart.a2ui.carui/A2uiDemoMedia/7 (userId=10)
+42-      ownerPid=3885, ownerUid=1010250, userId=10
+43-      package=art.dart.a2ui.carui
+44-      launchIntent=null
+45-      mediaButtonReceiver=null
+46-      active=true
+47-      flags=0
+48-      rating type=0
+49-      controllers: 3
+50-      state=PlaybackState {state=PLAYING(3), position=-1, buffered position=0, speed=1.0, updated=206620, actions=519, custom actions=[], active item id=-1, error=null}
+51-      audioAttrs=AudioAttributes: usage=USAGE_MEDIA content=CONTENT_TYPE_UNKNOWN flags=0x800 tags= bundle=null
+52-      volumeType=LOCAL, controlType=ABSOLUTE, max=0, current=0, volumeControlId=null

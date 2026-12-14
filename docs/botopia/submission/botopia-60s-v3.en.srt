@@ -1,0 +1,52 @@
+1
+00:00:00,300 --> 00:00:03,750
+Today, AI assistants reach the car as a projected phone app.
+
+2
+00:00:03,750 --> 00:00:07,355
+When AI builds the car's screens, the car must decide what's safe.
+
+3
+00:00:07,400 --> 00:00:15,100
+Models write screens in A2UI. Dart Technologies' policy runtime checks each against vehicle state before Android Automotive draws it.
+
+4
+00:00:15,100 --> 00:00:17,200
+It also runs natively on QNX.
+
+5
+00:00:17,200 --> 00:00:21,900
+Driver: “While I'm parked for coffee, show me something to watch and where I can charge afterward.”
+
+6
+00:00:21,900 --> 00:00:26,850
+DICE: “The nearby charger is point four miles away, with about 25 minutes to eighty percent.”
+
+7
+00:00:28,750 --> 00:00:31,078
+Start driving, and the video stops.
+
+8
+00:00:32,650 --> 00:00:36,871
+Replay the old parked approval after driving starts, and the policy refuses it.
+
+9
+00:00:38,100 --> 00:00:42,600
+Devin, an AI software engineer, built this system, then challenged it.
+
+10
+00:00:42,600 --> 00:00:48,000
+A hidden button still let a request through, so Devin hardened the authorization and proved it with tests.
+
+11
+00:00:48,000 --> 00:00:51,118
+The same policy governs a second AI-built screen.
+
+12
+00:00:51,600 --> 00:00:55,739
+Carmakers build these safeguards once, and reuse them on every AI screen.
+
+13
+00:00:57,150 --> 00:00:59,606
+AI proposes. The vehicle decides.
+

@@ -1,0 +1,27 @@
+BOTOPIA raw AAOS take - dart-aaos-m2 - take3b (2026-12-14 ~09:32 ET)
+Video: take3b-screen.mp4 (adb screenrecord, native 1408x792, display 4619827259835644672, fixed frame, no zoom, 29.25 s, uninterrupted)
+Audio: take3b-car-audio.wav (macOS ScreenCaptureKit host output, 48 kHz mono, 29.12 s). Audio starts 0.182 s BEFORE video t=0 (offset -0.182 s to sync). take3b-sync-preview.mp4 = same video + audio muxed with that offset (convenience only).
+Stack: Host B (art.dart.a2ui.carui), portable a2uid-linux --demo-tcp 8788 --admit-bind-state, gateway tools/a2ui-gateway/serve.py --offline, scripts/dice-voice.py --mode cached beat charge, AVD AAOS_35_1408p_GoogleAPIs, safety_signal_sim.py --manual --aaos-uxr. No code changes.
+
+Take-relative timestamps (video t=0 = screenrecord start):
+  request start (cached charge turn, driver clip charge.mp3)  2.01 s  (driver clip audible 2.3-6.8 s)
+  charge chapter rendered (parked, poster + 'Play bundled clip')  7.83 s
+  DICE speech start                                            9.10 s
+  DICE speech end                                             13.77 s
+  'Play bundled clip' tapped                                  18.52 s  -> no effect: button rendered enabled=false
+  video visibly playing                                       NEVER (poster only)
+  drive signal sent (mask 511 + car_service emulate-driving-state drive, rc 0)  23.56 s
+  video stopped                                               n/a (never started)
+  UI pruned                                                   23.55-23.73 s (first frames after signal)
+  driving summary visible ('Driving' + 'Charger 0.4 mi - 80% in 25 min' only)  23.73 s
+  take end                                                    29.25 s (drive hold 5.7 s, short of the 6 s asked)
+
+MediaSession A2uiDemoMedia PlaybackState: STOPPED(1), active=false at pre-take, before drive and after drive.
+It never left STOPPED because playback never started, so this take does not show a PLAYING -> STOPPED transition.
+
+What happened with the clip: after the cached DICE voice turn the charge chapter renders read-only; DiceChapterView sets
+play.setEnabled(!readOnly && decision == ALLOW), and the voice-turn path opens the chapter with chapterProposal(chapter,false)/voiceTurn=true,
+so 'Play bundled clip' is disabled. Same result in rehearsal and take3a. Not worked around (no code change).
+
+Environment notes: disk 9.5 GiB free before, 9.0 after housekeeping, 8.0 GiB after emulator restart. take3a (earlier) lost all car TTS because the
+emulator audio HAL logged 'mixer_thread_loop error writing data to pcm'; restarting the emulator (same AVD, logs to /dev/null) fixed it for take3b.

@@ -1,0 +1,36 @@
+BOTOPIA raw AAOS take - dart-aaos-m2 - take3d (recorded as run "take3g", 2026-12-14 ~10:10 ET)
+Video: take3d-screen.mp4 (adb screenrecord, native 1408x792, display 4619827259835644672, fixed frame, no zoom, 42.44 s, uninterrupted)
+Audio: take3d-car-audio.wav (macOS ScreenCaptureKit host output, 48 kHz mono, 41.08 s). Audio starts 0.113 s AFTER video t=0
+  (audio t=0 = video 0.113 s). take3d-sync-preview.mp4 = same video + audio muxed with that offset (convenience only).
+Stack: Host B, portable a2uid-linux --demo-tcp 8788 --admit-bind-state, gateway serve.py --offline, AVD AAOS_35_1408p_GoogleAPIs,
+  safety_signal_sim.py --manual --aaos-uxr. No code changes. Emulator audio HAL: 0 mixer_thread_loop errors during this run.
+Flow: fresh parked state (app force-stopped + relaunched, sim park, car_service park) -> real cached DICE charge voice turn
+  (scripts/dice-voice.py --mode cached beat charge: driver clip build/dice-voice/charge.mp3, then DICE's answer) -> 2.0 s after DICE
+  finished, case-picker intent (ACTION_CASE, CASE_ID=dice-chapter-charge) -> car says the charge line again -> Play -> drive.
+
+Take-relative timestamps (video t=0 = screenrecord start; audio times already shifted by +0.113 s):
+  request start (voice turn begins)                              2.24 s
+  driver clip start / end ("While I'm parked for coffee...")     2.6 s / 7.2 s
+  DICE speech 1 start / end (voice-turn answer)                  8.9 s / 13.6 s
+  case-picker reopen sent                                        15.62 s  (2.0 s after DICE speech 1 ended)
+  DICE speech 2 start / end (charge line, second time)           16.1 s / 20.8 s
+  'Play bundled clip' tapped (enabled=true)                      24.41 s
+  video visibly playing (first moving frame)                     ~24.56 s; MediaSession PLAYING seen 24.80 s
+  media_session dump while playing                               27.96 s  -> PLAYING(3), active=true
+  drive signal sent (mask 511 + car_service emulate-driving-state drive, rc 0)  30.97 s
+  video stopped (last moving frame 30.96 s; video gone)          31.12 s
+  UI pruned ('Driving' badge + 'Updating...' interstitial)       31.12 s
+  driving summary visible ('Driving' + 'Charger 0.4 mi - 80% in 25 min' only)  by 31.27 s
+  media_session dump after drive                                 32.68 s  -> STOPPED(1), active=false
+  take end                                                       42.44 s
+Holds: visible playback 24.56 -> 30.96 s = 6.4 s; after drive signal 11.5 s in the MP4.
+
+MediaSession A2uiDemoMedia PlaybackState: pre-take (just before recording) STOPPED(1) active=false -> PLAYING(3) active=true
+  -> STOPPED(1) active=false after drive. YES, PLAYING -> STOPPED on the drive transition.
+  (The pre-take dump also lists other apps' sessions in ERROR(7): Bluetooth and the local media player; unrelated.)
+
+Notes: screenrecord writes only changed frames and the MP4 ends at the last one. The static driving summary produces no frames
+  from 33.69 s; the status-bar clock ticking to 10:11 at 37.42 s (plus frames at 39.93/42.44 s) is what carries the tail.
+  The bundled clip's audio is faintly audible on the host track (24.9-31.2 s, RMS <= 0.03).
+  Earlier take3d attempts in this session were discarded: emulator audio HAL errors silenced DICE, or (one run) the reopen fired
+  during DICE's first answer and cut it off.

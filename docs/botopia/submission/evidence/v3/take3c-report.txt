@@ -1,0 +1,30 @@
+BOTOPIA raw AAOS take - dart-aaos-m2 - take3c, interactive (2026-12-14 ~09:35 ET)
+Video: take3c-screen.mp4 (adb screenrecord, native 1408x792, display 4619827259835644672, fixed frame, no zoom, ~26.2 s, uninterrupted)
+Audio: take3c-car-audio.wav (macOS ScreenCaptureKit host output, 48 kHz mono, 26.36 s). Audio starts 0.206 s BEFORE video t=0.
+take3c-sync-preview.mp4 = same video + audio muxed with that offset (convenience only).
+Stack: Host B, portable a2uid-linux --demo-tcp 8788 --admit-bind-state, gateway serve.py --offline (running, not used: no voice turn),
+AVD AAOS_35_1408p_GoogleAPIs, safety_signal_sim.py --manual --aaos-uxr. No code changes.
+Flow: fresh parked state (app force-stopped + relaunched into DICE errand, sim park, car_service park), then the charge chapter opened via
+the case-picker broadcast (art.dart.a2ui.carapp.action.CASE, CASE_ID=dice-chapter-charge, the same intent the picker sends; dialog itself not shown).
+No cached voice turn and no driver clip, so the only voice line is the car's single charge line.
+
+Take-relative timestamps (video t=0 = screenrecord start):
+  request start (case broadcast)                              2.01 s
+  charge chapter rendered (parked, poster)                    ~1.95-2.24 s scene change / 8.68 s final layout
+  DICE speech start ("The nearby charger is point four miles away...")  2.67 s
+  DICE speech end                                              7.32 s
+  'Play bundled clip' tapped (enabled=true)                   11.08 s
+  video visibly playing (first moving frame)                  11.06-11.14 s; MediaSession PLAYING seen 11.76 s
+  drive signal sent (mask 511 + car_service emulate-driving-state drive, rc 0)  18.07 s
+  video stopped (last moving frame 18.25 s, video gone)       18.49 s
+  UI pruned ('Driving' badge, 'Updating...' interstitial)     18.49 s
+  driving summary visible ('Driving' + 'Charger 0.4 mi - 80% in 25 min' only)  18.88 s
+  take end                                                    26.16 s
+Holds: visible playback 11.06 -> 18.25 s = 7.2 s; after drive signal 8.1 s.
+
+MediaSession A2uiDemoMedia PlaybackState: pre-take STOPPED(1) active=false -> while playing (14.9 s) PLAYING(3) active=true
+-> after drive (19.96 s) STOPPED(1) active=false. YES, PLAYING -> STOPPED on the drive transition.
+
+Notes: playback frame rate on swiftshader is ~12 fps for 11.1-14.3 s, then ~3-5 fps until the drive signal (screenrecord only emits changed frames).
+The bundled clip's own audio is effectively silent on the host track (RMS <= 0.002). The UI shows a brief 'Updating...' interstitial
+(18.49-18.88 s) between parked view and driving summary.

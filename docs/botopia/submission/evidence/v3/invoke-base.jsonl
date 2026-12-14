@@ -1,0 +1,3 @@
+{"step": "signal", "phase": "drive", "mask": 511, "ack": "ok"}
+{"step": "drive", "mask": 511, "trustworthy": true, "projected": ["route-hero", "route-next", "button", "action-text"], "decisions": {"button": "ALLOW", "action-text": "ALLOW"}}
+{"step": "guest-invoke", "request": {"op": "invoke", "action": "open", "display": "driver"}, "decision": "ALLOW", "mask": 511, "actionToken": true}
