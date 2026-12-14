@@ -31,7 +31,7 @@ Models write screens in A2UI. Dart Technologies' policy runtime checks each agai
 It also runs natively on QNX.
 
 9
-00:00:38,900 --> 00:00:42,871
+00:00:38,900 --> 00:00:43,068
 Replay the old parked approval after driving starts, and the policy refuses it.
 
 10
@@ -51,33 +51,33 @@ The same policy governs a second AI-built screen.
 Carmakers build these safeguards once, and reuse them on every AI screen.
 
 14
-00:01:02,650 --> 00:01:11,520
+00:01:02,650 --> 00:01:11,497
 The Bot also built ConciergeBench, to test the AI itself: five prompt configurations of one model, under the same interface, policy and latency limits.
 
 15
-00:01:12,050 --> 00:01:16,473
-On the native cockpit, the chosen one cut restricted controls from thirteen to zero.
+00:01:12,050 --> 00:01:19,504
+On the native cockpit, the chosen one produced zero restricted controls for the car to hide, down from thirteen. None reached the screen either way.
 
 16
-00:01:16,850 --> 00:01:22,423
+00:01:20,050 --> 00:01:25,623
 The Bot's changes landed as pull requests: twenty-two merged into the competition branch of this public repo alone.
 
 17
-00:01:23,350 --> 00:01:28,865
+00:01:26,550 --> 00:01:32,065
 Here, its assurance loop found malformed input getting through, and the Bot opened a fix with regression tests.
 
 18
-00:01:29,950 --> 00:01:36,370
+00:01:33,150 --> 00:01:39,570
 Devin Review, a separate automated reviewer, found no issues. Devin's integration merged it after seven green checks.
 
 19
-00:01:36,450 --> 00:01:44,542
+00:01:39,650 --> 00:01:47,742
 Across both repos: sixty-two merged pull requests, fifty-six Devin sessions, four real defects fixed. Its owner sent twenty-five messages.
 
 20
-00:01:44,900 --> 00:01:47,050
+00:01:48,100 --> 00:01:50,250
 AI proposes. The vehicle decides.
 
 21
-00:01:47,300 --> 00:01:49,692
+00:01:50,500 --> 00:01:52,892
 Devin keeps improving the engineering behind both.
