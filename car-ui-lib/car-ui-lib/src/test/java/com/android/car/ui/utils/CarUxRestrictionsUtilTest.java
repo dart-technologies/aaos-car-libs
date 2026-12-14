@@ -33,13 +33,15 @@ import android.car.drivingstate.CarUxRestrictions;
 import com.android.car.ui.utils.CarUxRestrictionsUtil.RestrictionsSource;
 
 import org.junit.Before;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Covers the four failure modes driver-distraction gating gets wrong most often, plus the
@@ -797,7 +799,7 @@ public class CarUxRestrictionsUtilTest {
     // ---------------------------------------------------------------------------------------
 
     /**
-     * Registering and unregistering while readings are delivered from another thread does not throw.
+     * Unregistering during a callback does not disrupt delivery to the other observers.
      *
      * <p>{@code mObservers} is a {@code WeakHashMap}-backed set. It used to be iterated by
      * {@code notifyObservers} with no lock while {@code register}/{@code unregister} mutated it
@@ -811,69 +813,52 @@ public class CarUxRestrictionsUtilTest {
      * backing map. Every downstream consumer — {@code UxrButton}, {@code UxrTextView},
      * {@code ContentLimitingAdapter}, every OEM {@code UxRestrictablePreference} — inherits its
      * correctness from this one method.
-     *
-     * <p>No device needed: two plain threads and the real object.
      */
     @Test
-    public void theFanOutSurvivesConcurrentRegistrationAndDelivery() throws Exception {
+    public void theFanOutSurvivesUnregistrationDuringDelivery() throws Exception {
         CarUxRestrictionsUtil util = new CarUxRestrictionsUtil(0);
-        AtomicReference<Throwable> failure = new AtomicReference<>();
-        CountDownLatch start = new CountDownLatch(1);
+        CarUxRestrictions reading = restrictions(UX_RESTRICTIONS_BASELINE);
+        CountDownLatch unregistered = new CountDownLatch(1);
+        List<CarUxRestrictionsUtil.OnUxRestrictionsChangedListener> notified = new ArrayList<>();
+        CompletableFuture<CarUxRestrictionsUtil.OnUxRestrictionsChangedListener> firstCallback =
+                new CompletableFuture<>();
 
-        // A POPULATED set, and this is what makes the test able to see the defect at all.
-        //
-        // The first version registered a listener and immediately unregistered it, so the set was
-        // near-empty and notifyObservers' iteration finished before the mutator could interleave.
-        // It passed three times against the unsynchronised implementation -- a race test that
-        // cannot open the race proves nothing, and this one is recorded because it took a
-        // deliberate check to notice.
-        //
-        // Strong references throughout: the set is weak, so listeners the test does not hold would
-        // be collected and the churn would quietly stop.
-        List<RecordingListener> resident = new ArrayList<>();
-        for (int i = 0; i < 400; i++) {
-            RecordingListener listener = new RecordingListener();
-            resident.add(listener);
-            util.register(listener);
-        }
-        List<RecordingListener> churn = new ArrayList<>();
-        for (int i = 0; i < 4000; i++) {
-            churn.add(new RecordingListener());
-        }
-
-        Thread mutator = new Thread(() -> {
-            try {
-                start.await();
-                for (RecordingListener listener : churn) {
-                    util.register(listener);
-                    util.unregister(listener);
+        class Listener implements CarUxRestrictionsUtil.OnUxRestrictionsChangedListener {
+            @Override
+            public void onRestrictionsChanged(CarUxRestrictions restrictions) {
+                if (restrictions != reading) {
+                    return;
                 }
-            } catch (Throwable e) {
-                failure.compareAndSet(null, e);
-            }
-        });
-        Thread deliverer = new Thread(() -> {
-            try {
-                start.await();
-                for (int i = 0; i < 4000; i++) {
-                    util.onRestrictionsDelivered(restrictions(
-                            i % 2 == 0 ? UX_RESTRICTIONS_BASELINE
-                                    : UX_RESTRICTIONS_FULLY_RESTRICTED));
+                // Pause whichever listener comes first; the weak set has no iteration order.
+                if (firstCallback.complete(this)) {
+                    try {
+                        assertThat(unregistered.await(10, TimeUnit.SECONDS)).isTrue();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new AssertionError(e);
+                    }
                 }
-            } catch (Throwable e) {
-                failure.compareAndSet(null, e);
+                notified.add(this);
             }
+        }
+        Listener first = new Listener();
+        Listener second = new Listener();
+        util.register(first);
+        util.register(second);
+
+        FutureTask<Void> delivery = new FutureTask<>(() -> {
+            util.onRestrictionsDelivered(reading);
+            return null;
         });
+        new Thread(delivery).start();
+        try {
+            util.unregister(firstCallback.get(10, TimeUnit.SECONDS));
+        } finally {
+            unregistered.countDown();
+        }
+        delivery.get(10, TimeUnit.SECONDS);
 
-        mutator.start();
-        deliverer.start();
-        start.countDown();
-        mutator.join(60_000);
-        deliverer.join(60_000);
-
-        // Held to the end so the weak set cannot drop them mid-run.
-        assertThat(resident).hasSize(400);
-        assertThat(failure.get()).isNull();
+        assertThat(notified).containsExactly(first, second);
     }
 
     /**
