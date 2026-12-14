@@ -1,0 +1,112 @@
+1
+00:00:04,400 --> 00:00:06,200
+Generative AI can free the car
+
+2
+00:00:06,200 --> 00:00:08,370
+concierge from predefined screens.
+
+3
+00:00:09,800 --> 00:00:12,320
+But automakers need to control what drivers can
+
+4
+00:00:12,320 --> 00:00:15,790
+see and do, regardless of what AI generates.
+
+5
+00:00:16,900 --> 00:00:19,180
+Without reusable safeguards, every new experience
+
+6
+00:00:19,180 --> 00:00:21,970
+creates another engineering and validation burden.
+
+7
+00:00:23,200 --> 00:00:25,200
+We tasked Dartbot, our autonomous
+
+8
+00:00:25,200 --> 00:00:27,610
+Chief of Staff, with solving this.
+
+9
+00:00:29,100 --> 00:00:31,530
+Devin's Product Engineer built DICE.
+
+10
+00:00:32,200 --> 00:00:34,320
+AI composes native interfaces,
+
+11
+00:00:34,320 --> 00:00:35,800
+while Dart's independent policy
+
+12
+00:00:35,800 --> 00:00:37,630
+runtime determines what's permissible.
+
+13
+00:00:38,100 --> 00:00:40,060
+Continuous Assurance evaluates the
+
+14
+00:00:40,060 --> 00:00:42,570
+intelligence and safeguards as they evolve.
+
+15
+00:00:43,300 --> 00:00:45,370
+Here's that separation in action.
+
+16
+00:00:49,000 --> 00:00:50,420
+While parked, DICE presents
+
+17
+00:00:50,420 --> 00:00:52,470
+entertainment and charging options.
+
+18
+00:00:54,100 --> 00:00:56,450
+Start driving, and playback stops.
+
+19
+00:00:59,100 --> 00:01:00,790
+Useful information remains.
+
+20
+00:01:04,000 --> 00:01:05,930
+The old approval is refused.
+
+21
+00:01:09,300 --> 00:01:11,170
+But different models behave differently.
+
+22
+00:01:12,900 --> 00:01:15,366
+The Product Engineer built ConciergeBench to
+
+23
+00:01:15,366 --> 00:01:18,675
+evaluate them against shared automotive requirements.
+
+24
+00:01:22,400 --> 00:01:24,900
+Devin also discovered defects, delegated
+
+25
+00:01:24,900 --> 00:01:27,450
+fixes and independently verified them.
+
+26
+00:01:31,500 --> 00:01:33,480
+Dartbot delivered a working concierge
+
+27
+00:01:33,480 --> 00:01:35,620
+prototype and reusable infrastructure for
+
+28
+00:01:35,620 --> 00:01:37,910
+introducing new automotive experiences.
+
