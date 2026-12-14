@@ -24,7 +24,7 @@ When AI builds the car's screens, the car must decide what's safe.
 
 7
 00:00:29,150 --> 00:00:36,850
-Models write screens in A2UI. Dart Technologies' policy runtime checks each against vehicle state before Android Automotive draws it.
+Models build screens in A2UI. A policy layer by Dart Technologies checks each against vehicle state, then Android Automotive draws it.
 
 8
 00:00:36,850 --> 00:00:38,750
