@@ -56,11 +56,11 @@ The Bot also built ConciergeBench, to test the AI itself: five prompt configurat
 
 15
 00:01:12,050 --> 00:01:19,504
-On the native cockpit, the chosen one produced zero restricted controls for the car to hide, down from thirteen. None reached the screen either way.
+On the native cockpit, the chosen one produced zero restricted controls for the car to hide, down from 13. None reached the screen either way.
 
 16
 00:01:20,050 --> 00:01:25,623
-The Bot's changes landed as pull requests: twenty-two merged into the competition branch of this public repo alone.
+The Bot's changes landed as pull requests: 22 merged into the competition branch of this public repo alone.
 
 17
 00:01:26,550 --> 00:01:32,065
@@ -68,16 +68,16 @@ Here, its assurance loop found malformed input getting through, and the Bot open
 
 18
 00:01:33,150 --> 00:01:39,570
-Devin Review, a separate automated reviewer, found no issues. Devin's integration merged it after seven green checks.
+Devin Review, a separate automated reviewer, found no issues. Devin's integration merged it after 7 green checks.
 
 19
-00:01:39,650 --> 00:01:47,742
-Across both repos: sixty-two merged pull requests, fifty-six Devin sessions, four real defects fixed. Its owner sent twenty-five messages.
+00:01:39,650 --> 00:01:48,253
+Across both repos: 62 merged pull requests, 56 Devin sessions, 4 real defects found and fixed. Its owner sent 25 messages.
 
 20
-00:01:48,100 --> 00:01:50,250
+00:01:48,800 --> 00:01:50,950
 AI proposes. The vehicle decides.
 
 21
-00:01:50,500 --> 00:01:52,892
+00:01:51,200 --> 00:01:53,592
 Devin keeps improving the engineering behind both.
