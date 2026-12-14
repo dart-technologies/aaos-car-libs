@@ -10,7 +10,7 @@ Snapshot: 2026-12-13 22:15 UTC; sessions and merged PRs re-counted 2026-12-14 16
 | Genuine defect fixed on the separate `hardening` branch | **1** | Touch targets survived while driving (`a2ui-qnx` #40). Not in the competition candidate. |
 | Genuine defects fixed, reported by a human reviewer | **1** | Demo flags were live in non-SECPOL hardened builds (`a2ui-qnx` #39, `hardening`). |
 | Not counted as defects | | ConciergeBench grader and fixture corrections (#117); the sealed `default-null-v1` expectation error; the stale mutation floor (#119, a process fix, still open). |
-| Human interventions | **18** owner messages to the lead | 8 direction or new missions; 7 forwarding 6 external code or benchmark reviews; 3 hands-on (Outpost setup, an Outpost restart, one guest-client commit written outside Devin and merged through #114). PR approvals are not counted here. |
+| Human interventions | **25** messages from Mike to the lead, Dec 11–14 | Counted from the lead's session records on 2026-12-14: 23 sent directly and 2 forwarded (the opening request and the organizer's email). Scheduled reports and promise checks from Automation are excluded. Of the first 18 (to 2026-12-13): 8 direction or new missions; 7 forwarding 6 external code or benchmark reviews; 3 hands-on (Outpost setup, an Outpost restart, one guest-client commit written outside Devin and merged through #114). PR approvals are not counted here. |
 | Manual steps in assurance runs | **0** | From the `a2ui-qnx` assurance report (`assurance/ASSURANCE_REPORT.md` on `botopia`). |
 | Devin usage | Not published here | Usage is reported to Dart privately from Devin's own records; the authoritative total is the account's consumption page. |
 
