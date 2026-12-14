@@ -39,3 +39,28 @@ For comparison, the fallback cut (`9ca1e16`, first render `ff78498`) scored a me
 - Show the request being sent and the probe running live: no such recording exists, and fabricated typing is excluded.
 - Cut the benchmark table to two or three rows or add a legend: Mike asked for KPIs across all nine configurations.
 - Viewer 1 noted "Target" brand tiles at 4–23 s: they are the authentic native screen for case 06-1.
+
+## Paired comparison of the pinned revisions (fresh viewers)
+
+Three new cold viewers each scored both pinned cuts on the same rubric and gates, labelled only "Cut A" and "Cut B", with the viewing order varied (viewer 2 watched B first). All verified both hashes.
+Cut A = polished cut @ `bdc0e09` (SHA-256 `884c1a7a…`). Cut B = fallback @ `9ca1e16` (SHA-256 `a93c609b…`). Neither cut was changed after this pass.
+
+| Criterion | Max | A: V1 | A: V2 | A: V3 | **A mean** | B: V1 | B: V2 | B: V3 | **B mean** |
+|---|---|---|---|---|---|---|---|---|---|
+| Narrative and commercial problem | 25 | 20 | 21 | 21 | 20.7 | 19.5 | 20.5 | 20.5 | 20.2 |
+| Architecture and benchmark accuracy | 20 | 17 | 17.5 | 17 | 17.2 | 15.5 | 15 | 16 | 15.5 |
+| Evidence of actual software | 25 | 21 | 20 | 20 | 20.3 | 18 | 15 | 17 | 16.7 |
+| Devin autonomy and delivered outcomes | 20 | 16.5 | 16 | 16.5 | 16.3 | 14.5 | 15 | 14.5 | 14.7 |
+| Craft, legibility and sound | 10 | 7 | 8.5 | 8.5 | 8.0 | 7 | 7.5 | 8 | 7.5 |
+| **Total** | 100 | **81.5** | **83** | **83** | **82.5** | **74.5** | **73** | **76** | **74.5** |
+
+All three viewers would submit Cut A.
+
+| Gate | Cut A | Cut B |
+|---|---|---|
+| Emulator footage dominates the demo | Pass 2/3. V3 fails it narrowly: 13 s continuous take of a 26 s chapter | **Fail 3/3**: about 2–6 s of moving footage; the rest are labelled stills |
+| Assets credited and licensed | Pass 3/3 | **Fail 3/3**: no Big Buck Bunny CC BY credit, no photo credit |
+| Pronunciation | Pass 2/3. V1 fails both cuts because it could not listen by ear; its transcriber heard "Devin" as "Devon" in A at 0:24 | Pass 2/3 (same V1 caveat); V2 and V3 noted the pauses in "built, DICE" and "The old, approval" |
+| All other gates | Pass 3/3 | Pass 3/3 |
+
+The earlier 86.5 for the fallback came from a different viewer set and prompt, which passed the emulator-footage and asset gates; this paired pass did not.
