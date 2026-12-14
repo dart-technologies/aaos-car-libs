@@ -1,6 +1,6 @@
 1
-00:00:00,300 --> 00:00:07,626
-Meet AIDV Product Engineer, a Devin Bot. Its job: build an AI-generated car cockpit, and the policy layer that keeps that AI in check.
+00:00:00,300 --> 00:00:09,170
+Meet AIDV Product Engineer, a Devin Bot for AI-defined vehicles. Its job: build DICE, an AI car cockpit, and the policy layer that keeps that AI in check.
 
 2
 00:00:09,700 --> 00:00:13,150
@@ -47,25 +47,25 @@ A hidden button still let a request through, so Devin hardened the authorization
 The same policy governs a second AI-built screen.
 
 13
-00:01:01,000 --> 00:01:05,139
+00:01:02,600 --> 00:01:06,550
 Carmakers build these safeguards once, and reuse them on every AI screen.
 
 14
-00:01:06,700 --> 00:01:12,157
-The Bot ran this project itself, delegating work to Devin sessions on our own Mac mini and QNX machines.
+00:01:06,700 --> 00:01:12,145
+Every change landed as a pull request: twenty-two merged into the competition branch of this public repo alone.
 
 15
-00:01:13,300 --> 00:01:16,168
-A separate Devin session reviewed each fix before it merged.
+00:01:13,200 --> 00:01:18,715
+Here, its assurance loop found malformed input getting through, and the Bot opened a fix with regression tests.
 
 16
-00:01:17,000 --> 00:01:23,513
-Sixty-two pull requests merged, four real defects found and fixed, and zero manual steps in the assurance runs.
+00:01:19,800 --> 00:01:22,865
+Devin reviewed it, and merged it once all seven checks passed.
 
 17
-00:01:23,900 --> 00:01:27,232
-A person set the direction and approved; Devin did the engineering.
+00:01:23,900 --> 00:01:31,481
+Across both repos: sixty-two merged pull requests, fifty-six Devin sessions, four real defects fixed. A person set the direction.
 
 18
-00:01:28,550 --> 00:01:31,006
+00:01:32,150 --> 00:01:34,606
 AI proposes. The vehicle decides.

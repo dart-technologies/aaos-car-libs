@@ -43,7 +43,7 @@ A hidden button still let a request through, so Devin hardened the authorization
 The same policy governs a second AI-built screen.
 
 12
-00:00:51,600 --> 00:00:55,739
+00:00:53,200 --> 00:00:57,150
 Carmakers build these safeguards once, and reuse them on every AI screen.
 
 13
