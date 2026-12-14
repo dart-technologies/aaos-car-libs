@@ -55,8 +55,8 @@ Every change landed as a pull request: twenty-two merged into the competition br
 Here, its assurance loop found malformed input getting through, and the Bot opened a fix with regression tests.
 
 15
-00:01:15,350 --> 00:01:20,865
-Devin Review, a separate automated reviewer, found no issues. It merged once all seven checks passed.
+00:01:15,350 --> 00:01:21,201
+Devin Review, a separate automated reviewer, found no issues. Devin merged it once all seven checks passed.
 
 16
 00:01:21,550 --> 00:01:29,131
