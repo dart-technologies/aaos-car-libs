@@ -1,11 +1,12 @@
-# BOTOPIA demo video (93 s): transcript
+# BOTOPIA demo video (95 s): transcript
 
-`botopia-demo.mp4`, 1920×1080, 93.4 s, burned-in captions; the same captions are in the sidecar `botopia-demo.en.srt`. It wraps the 60-second cut (`botopia-60s-v3.mp4`, [TRANSCRIPT.md](TRANSCRIPT.md)) with a Bot introduction and an autonomy section, for the organizer's brief: scope of work, actual outcomes, evidence of autonomy.
+`botopia-demo.mp4`, 1920×1080, 94.9 s, burned-in captions; the same captions are in the sidecar `botopia-demo.en.srt`. It wraps the 60-second cut (`botopia-60s-v3.mp4`, [TRANSCRIPT.md](TRANSCRIPT.md)) with a Bot introduction and an autonomy section, for the organizer's brief: scope of work, actual outcomes, evidence of autonomy.
 
 | Time | Picture | Audio |
 | --- | --- | --- |
 | 0:00 | Cold open on the 60-second cut from 0:17.0 to 0:31.3 (native AAOS take: driver asks DICE, DICE answers, video plays, simulated drive stops it), with a top tag "Built by AIDV Product Engineer, a Devin Bot". | As in [TRANSCRIPT.md](TRANSCRIPT.md) 0:17–0:31.3. |
-| 0:14.3 | Title card: the Bot's avatar, "Meet AIDV Product Engineer · a Devin Bot / Its job: build an AI car cockpit, and the policy layer that keeps that AI in check", with an excerpt of its original mission from the real Devin thread. | Narrator: Meet AIDV Product Engineer, a Devin Bot for AI-defined vehicles. Its job: build DICE, an AI car cockpit, and the policy layer that keeps that AI in check. |
+| 0:14.3 | Title card: the Bot's avatar, "Meet AIDV Product Engineer · a Devin Bot / Its job: build an AI car cockpit, and the policy layer that keeps that AI in check". | Narrator: Meet AIDV Product Engineer, a Devin Bot for AI-defined vehicles. Its job: build DICE, an AI car cockpit, and the policy layer that keeps that AI in check. |
+| 0:18.9 | Devin web app, real screen capture: the sidebar's Sessions list, BOTOPIA folder (session titles, status, PR counts). Overlay: "The Bot's own sessions · real Devin app / Work split across Devin sessions". | (narration continues) |
 | 0:25.3 | The 60-second cut from 0:03.75 to 0:17.0 (AI-generated route screen, architecture, native QNX terminal). For its first 0.3 s the caption band is replaced by the next caption so the previous cue does not flash. | As in TRANSCRIPT.md 0:03.75–0:17. |
 | 0:38.55 | Live terminal, recorded for this video (xterm screen capture, Linux build of the frozen runtime, simulated vehicle signals): `./probe.sh frozen replay | jq` prints `"step": "parked-admit", "admit": "allow"` then `"step": "replayed-parked-admit", "admit": "superseded-state"`. Overlay: "Live run · frozen competition runtime / Stale approval refused". | Narrator: Replay the old parked approval after driving starts, and the policy refuses it. |
 | 0:43.25 | The 60-second cut from 0:38.1 to 0:42.6 (Devin's REQUEST CHANGES review of the first hardening fix). | Narrator: Devin, an AI software engineer, built this system, then challenged it. |
@@ -15,7 +16,7 @@
 | 1:08.75 | GitHub, signed out: `aaos-car-libs` PR #113 ("Fail closed on malformed children in A2uiSurface.projectOne"), highlighting "Found by the continuous assurance loop." and "AIDV Product Engineer opened this PR for Mike". | Narrator: Here, its assurance loop found malformed input getting through, and the Bot opened a fix with regression tests. |
 | 1:15.35 | Same PR, end of the timeline: "Devin Review: No Issues Found" and "devin-ai-integration merged commit 354fd4f into botopia · 7 checks passed", highlighted. | Narrator: Devin Review, a separate automated reviewer, found no issues. Devin's integration merged it after seven green checks. |
 | 1:21.85 | "What the Bot did · Dec 11–14 · from GitHub and Devin session records / What the Bot delivered": 62 merged pull requests (45 competition build: 22 in aaos-car-libs + 23 in a2ui-qnx; 17 hardening branch); 56 Devin sessions delegated by the Bot; 4 real defects found and fixed by Devin (3 competition build, 1 hardening branch); 0 manual steps in the assurance runs. Human role (larger, white): 25 messages from Mike over Dec 11–14; direction, approvals, machine setup and restarts and one hand-written commit; a 5th defect, reported by a human, is not counted above. | Narrator: Across both repos: sixty-two merged pull requests, fifty-six Devin sessions, four real defects fixed. Its owner sent twenty-five messages. |
-| 1:30.35 | The 60-second cut from 0:57 to 1:00: "AI proposes. The vehicle decides." and the disclaimer. | Narrator: AI proposes. The vehicle decides. |
+| 1:30.35 | The 60-second cut from 0:57 to 0:59.3: "AI proposes. The vehicle decides." and the disclaimer, then that end card held 2.2 s, fading to black. | Narrator: AI proposes. The vehicle decides. |
 
 GitHub screens are headless-Chrome captures made for this video with no GitHub sign-in, so they show only what the public sees; highlight boxes are editorial.
 

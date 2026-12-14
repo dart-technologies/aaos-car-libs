@@ -63,5 +63,5 @@ Devin Review, a separate automated reviewer, found no issues. Devin's integratio
 Across both repos: sixty-two merged pull requests, fifty-six Devin sessions, four real defects fixed. Its owner sent twenty-five messages.
 
 17
-00:01:30,500 --> 00:01:32,956
+00:01:30,500 --> 00:01:32,650
 AI proposes. The vehicle decides.
