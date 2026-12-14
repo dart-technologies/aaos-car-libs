@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 Dart Technologies
+# Licensed under the Apache License, Version 2.0 — see scripts/check-build-coverage.py.
 """Live wire probe: starts a built a2uid-linux and drives it over its real UDS seams
 with the repo's reference Python guest client. Readings are SIMULATED."""
 import json, os, subprocess, sys, tempfile, time
