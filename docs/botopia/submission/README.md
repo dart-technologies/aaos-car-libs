@@ -2,7 +2,8 @@
 
 | File | What it is |
 | --- | --- |
-| [botopia-60s-v3.mp4](botopia-60s-v3.mp4) | **Current** 60-second video ("AI proposes. The vehicle decides."), 1920×1080, H.264/AAC, burned-in captions plus an English subtitle track |
+| [botopia-demo.mp4](botopia-demo.mp4), [botopia-demo.en.srt](botopia-demo.en.srt), [TRANSCRIPT-demo.md](TRANSCRIPT-demo.md) | **Current** 91-second video for the organizer’s 1–2 minute brief: the Bot and its job, the 60-second product story, then an autonomy section with real Devin screens and re-counted merged PRs and sessions |
+| [botopia-60s-v3.mp4](botopia-60s-v3.mp4) | 60-second cut, kept as a fallback ("AI proposes. The vehicle decides."), 1920×1080, H.264/AAC, burned-in captions plus an English subtitle track |
 | [botopia-60s-v3.en.srt](botopia-60s-v3.en.srt) | Captions for the current video |
 | [TRANSCRIPT.md](TRANSCRIPT.md) | Transcript, audio description and the source of every shot |
 | [botopia-60s-v3-contact-sheet.png](botopia-60s-v3-contact-sheet.png) | Twelve frames from the current video |

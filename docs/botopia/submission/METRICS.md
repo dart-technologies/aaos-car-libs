@@ -1,11 +1,11 @@
 # BOTOPIA submission metrics (reconciled)
 
-Snapshot: 2026-12-13 22:15 UTC. Session and PR counts still move until the engineering freeze (Monday 12:00 ET); re-run the counts then.
+Snapshot: 2026-12-13 22:15 UTC; sessions and merged PRs re-counted 2026-12-14 16:10 UTC (used in the 91-second video and the Description of Bot). Session and PR counts still move until the engineering freeze (Monday 12:00 ET); re-run the counts then.
 
 | Metric | Value | Definition and source |
 | --- | --- | --- |
-| Delegated Devin sessions | **55** (47 direct, 8 sub-delegated) | Every descendant of the lead AIDV Product Engineer session, from Devin session records. 4 of them exited early (duplicates or superseded tasks); 6 were still running at the snapshot. |
-| Merged pull requests | **59** (45 `botopia`, 14 `hardening`) | Merged since 2026-12-11 in `a2ui-qnx` (35: 23 `botopia`, 12 `hardening`) and `aaos-car-libs` (24: 22 `botopia`, 2 `hardening`). Open and not counted: `a2ui-qnx` #28, `aaos-car-libs` #117, #118, #119. |
+| Delegated Devin sessions | **56** on 12-14 (49 direct, 7 sub-delegated); 55 at the 12-13 snapshot | Every descendant of the lead AIDV Product Engineer session, from Devin session records. 4 of them exited early (duplicates or superseded tasks); 6 were still running at the snapshot. |
+| Merged pull requests | **62** on 12-14 (45 `botopia`, 17 `hardening`); 59 at the 12-13 snapshot | Merged since 2026-12-11 in `a2ui-qnx` (35: 23 `botopia`, 12 `hardening`) and `aaos-car-libs` (24: 22 `botopia`, 2 `hardening`). Open and not counted: `a2ui-qnx` #28, `aaos-car-libs` #117, #118, #119. |
 | Genuine defects fixed in the frozen BOTOPIA candidate | **3** | Unbound admit skipped the caller's tag (`a2ui-qnx` #20); AAOS accepted malformed child lists (#113); the parser read a raw NUL as end of input (`a2ui-qnx` #25, found by the sealed T3 challenge). Each fix was verified by a different agent from its author. The other two came from the frozen assurance suites, not the sealed challenge. |
 | Genuine defect fixed on the separate `hardening` branch | **1** | Touch targets survived while driving (`a2ui-qnx` #40). Not in the competition candidate. |
 | Genuine defects fixed, reported by a human reviewer | **1** | Demo flags were live in non-SECPOL hardened builds (`a2ui-qnx` #39, `hardening`). |

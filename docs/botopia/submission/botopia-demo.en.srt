@@ -1,0 +1,71 @@
+1
+00:00:00,300 --> 00:00:07,626
+Meet AIDV Product Engineer, a Devin Bot. Its job: build an AI-generated car cockpit, and the policy layer that keeps that AI in check.
+
+2
+00:00:09,700 --> 00:00:13,150
+Today, AI assistants reach the car as a projected phone app.
+
+3
+00:00:13,150 --> 00:00:16,755
+When AI builds the car's screens, the car must decide what's safe.
+
+4
+00:00:16,800 --> 00:00:24,500
+Models write screens in A2UI. Dart Technologies' policy runtime checks each against vehicle state before Android Automotive draws it.
+
+5
+00:00:24,500 --> 00:00:26,600
+It also runs natively on QNX.
+
+6
+00:00:26,600 --> 00:00:31,300
+Driver: “While I'm parked for coffee, show me something to watch and where I can charge afterward.”
+
+7
+00:00:31,300 --> 00:00:36,250
+DICE: “The nearby charger is point four miles away, with about 25 minutes to eighty percent.”
+
+8
+00:00:38,150 --> 00:00:40,478
+Start driving, and the video stops.
+
+9
+00:00:42,050 --> 00:00:46,271
+Replay the old parked approval after driving starts, and the policy refuses it.
+
+10
+00:00:47,500 --> 00:00:52,000
+Devin, an AI software engineer, built this system, then challenged it.
+
+11
+00:00:52,000 --> 00:00:57,400
+A hidden button still let a request through, so Devin hardened the authorization and proved it with tests.
+
+12
+00:00:57,400 --> 00:01:00,518
+The same policy governs a second AI-built screen.
+
+13
+00:01:01,000 --> 00:01:05,139
+Carmakers build these safeguards once, and reuse them on every AI screen.
+
+14
+00:01:06,700 --> 00:01:12,157
+The Bot ran this project itself, delegating work to Devin sessions on our own Mac mini and QNX machines.
+
+15
+00:01:13,300 --> 00:01:16,168
+A separate Devin session reviewed each fix before it merged.
+
+16
+00:01:17,000 --> 00:01:23,513
+Sixty-two pull requests merged, four real defects found and fixed, and zero manual steps in the assurance runs.
+
+17
+00:01:23,900 --> 00:01:27,232
+A person set the direction and approved; Devin did the engineering.
+
+18
+00:01:28,550 --> 00:01:31,006
+AI proposes. The vehicle decides.
