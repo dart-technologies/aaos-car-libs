@@ -59,11 +59,11 @@ intelligence and safeguards as they evolve.
 Here's that separation in action.
 
 16
-00:00:49,000 --> 00:00:50,420
+00:00:49,000 --> 00:00:50,540
 While parked, DICE presents
 
 17
-00:00:50,420 --> 00:00:52,470
+00:00:50,540 --> 00:00:52,710
 entertainment and charging options.
 
 18
@@ -79,7 +79,7 @@ Useful information remains.
 The old approval is refused.
 
 21
-00:01:09,300 --> 00:01:11,170
+00:01:09,300 --> 00:01:11,090
 But different models behave differently.
 
 22
