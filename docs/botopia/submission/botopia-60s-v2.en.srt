@@ -1,9 +1,9 @@
 1
-00:00:00,400 --> 00:00:05,573
+00:00:00,400 --> 00:00:05,724
 In a moving car, AI cannot police itself. It proposes. Independent policy removes it.
 
 2
-00:00:08,300 --> 00:00:13,345
+00:00:08,300 --> 00:00:13,287
 Devin's Product Engineer Bot built this, delegating specialists to real Outposts.
 
 3
@@ -11,26 +11,26 @@ Devin's Product Engineer Bot built this, delegating specialists to real Outposts
 DICE: Queens Center is about 35 minutes. The diner adds 8 minutes in this preview.
 
 4
-00:00:22,500 --> 00:00:24,863
+00:00:22,500 --> 00:00:24,747
 All native, all AI-generated.
 
 5
-00:00:29,400 --> 00:00:33,783
+00:00:29,400 --> 00:00:33,655
 A sealed challenge found a hidden NUL byte that the parser mistook for the end of input.
 
 6
-00:00:37,300 --> 00:00:40,476
+00:00:37,300 --> 00:00:40,487
 The challenge agent fixed it. A separate reviewer verified it.
 
 7
-00:00:45,300 --> 00:00:47,965
+00:00:45,300 --> 00:00:47,918
 Tuning cut native mismatches from nine to two.
 
 8
-00:00:48,400 --> 00:00:52,296
+00:00:48,400 --> 00:00:52,214
 Three defects fixed. Zero observed fail-opens in sealed testing.
 
 9
-00:00:54,400 --> 00:00:59,526
-For automakers: AI builds the cockpit; independent policy keeps every change in check.
+00:00:54,300 --> 00:00:59,925
+Automakers can ship AI cockpit features, with independent policy and evidence on every update.
 
