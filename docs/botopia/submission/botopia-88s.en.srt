@@ -15,7 +15,7 @@ Start driving.
 Playback stops.
 
 5
-00:00:45,800 --> 00:00:47,878
+00:00:45,800 --> 00:00:47,658
 Replay the parked approval: refused.
 
 6
