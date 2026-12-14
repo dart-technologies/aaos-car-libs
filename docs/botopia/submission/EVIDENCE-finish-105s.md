@@ -8,17 +8,17 @@ The approved [105-second film at bdc0e09](https://cdn.jsdelivr.net/gh/dart-techn
 
 | Time | Source and treatment |
 |---|---|
-| 00:00–00:04 | Original supplied Devin plushie photograph, cropped from the 1200 × 675 image at x 250–750, y 30–590. The crop excludes the source subtitle. The photograph is credited below. The Dart logo appears in full. |
-| 00:04–00:23 | The fixed menus are an illustration. The other panel is the authentic parked candidate screen from [the native AAOS comparison](https://github.com/dart-technologies/aaos-car-libs/pull/123), case 03-4. The heading changes at 00:09.80 and 00:16.90. |
+| 00:00–00:04 | Original supplied Devin plushie photograph, cropped from the 1200 × 675 image at x 250–750, y 30–590. The crop excludes the source subtitle. The photograph is credited below. The original Dart logo appears beside the official Cognition lockup and the event name Botopia NYC. |
+| 00:04–00:23 | Six labeled icons illustrate fixed menus. The other panel is the authentic parked candidate screen from [the native AAOS comparison](https://github.com/dart-technologies/aaos-car-libs/pull/123), case 03-4. The heading changes at 00:09.80 and 00:16.90. |
 | 00:23–00:29 | Opening frame of the original Devin mission recording. One continuous crop shows the “Forwarded by dartbot” label and the request to create the AIDV Product Engineer Bot. The surrounding mission and role labels are editorial. No account chrome, links or other conversations are shown. |
 | 00:29–00:43 | Editorial diagram of the approved architecture. Vehicle state enters the policy runtime independently. Dart Continuous Assurance covers model and policy evaluation. The integrated Linux and separate native QNX paths are identified. |
-| 00:43–00:49 | [Case 03-4](https://github.com/dart-technologies/aaos-car-libs/pull/123), frozen candidate column, parked 00:43–00:46 and moving 00:46–00:49. Two distinct 1408 × 792 model-generated native captures answer “How far away is the charger in the Queens Center preview?” Both gallery rows report no recorded mismatch. This is the earlier native Muse comparison, separate from the nine-configuration benchmark. |
+| 00:43–00:49 | [Case 03-4](https://github.com/dart-technologies/aaos-car-libs/pull/123), frozen candidate column, parked 00:43–00:46 and moving 00:46–00:49. Two distinct 1408 × 792 model-generated native captures answer “How far away is the charger in the Queens Center preview?” The complete 16:9 captures are scaled to 1344 × 756. The native badges carry the state labels. Both gallery rows report no recorded mismatch. This is the earlier native Muse comparison, separate from the nine-configuration benchmark. |
 | 00:49–01:02 | [Take 3d](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/take3d-report.txt), source 25.070–38.070 seconds at 1×. A complete 16:9 display at 1440 × 810, with all system bars preserved. This cached, host-owned DICE charge chapter was reopened through the case picker before playback. The original variable frame timestamps determine all 390 frames. The host audio is excluded. |
-| 01:02–01:09 | The two result lines are a direct crop of the [recorded replay](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/terminal-replay.png). The [frozen probe record](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/replay-frozen.jsonl) returns `allow` while parked and `superseded-state` when replayed under simulated driving. |
+| 01:02–01:09 | The two state illustrations explain when the parked approval stopped applying. The two result lines are a direct crop of the [recorded replay](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/terminal-replay.png). The [frozen probe record](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/replay-frozen.jsonl) returns `allow` while parked and `superseded-state` when replayed under simulated driving. |
 | 01:09–01:22 | Four-column matrix of verified, aggregate realtime results. Sources and interpretation follow below. |
-| 01:22–01:31 | The first reviewed fix and the final fix are distinguished from the [two probe result lines](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/terminal-probes.png). See the separate evidence paths below. |
-| 01:31–01:41 | Editorial summary. The thumbnails are the parked case 03-4 candidate screen, two original lines of the [native QNX test](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/terminal-qnx.png) and the case 03-4 parked row of the existing native AAOS comparison gallery. The earlier gallery is an example of the instrument. It does not supply the nine-configuration figures. No agent message was created. |
-| 01:41–01:45 | The original lockup returns beside a complete parked DICE screen taken at 23.334 seconds of take 3d, before playback. The source screen is scaled uniformly. Both bookends are silent. |
+| 01:22–01:31 | The review found that the driving restriction hid the button but left permission for the guest’s Open request intact. The fix extends the restriction to that request. The diagram distinguishes this review finding from the [two probe result lines](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/terminal-probes.png). See the separate evidence paths below. |
+| 01:31–01:41 | Editorial summary. The thumbnails are the parked case 03-4 candidate screen, two original lines of the [native QNX test](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/terminal-qnx.png) and a chart of verified ConciergeBench aggregates. The chart shows 553 live responses in 648 attempts. Each row represents a configuration in matrix order. Mint ticks count live responses. Each row groups attempts by outcome. The returned report covers one fix. No consolidated agent message is represented. |
+| 01:41–01:45 | The opening lockup returns. The complete parked 03-4 native result is scaled uniformly to 960 × 540 in an editorial composite using the [Dart Weather cabin](https://weather.dart.art/media/cabin-wide-1-2x.webp). The bezel and cabin are presentation elements. No physical installation was filmed. Both bookends are silent. |
 
 The [playing](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/take3d-dumpsys-playing-excerpt.txt) and [stopped](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/take3d-dumpsys-after-drive-excerpt.txt) MediaSession records accompany the uninterrupted take. The simulated drive signal at source 30.97 seconds maps to 00:54.90. Playback is gone on output frame 1652 at 00:55.067. The charger summary is visible on frame 1656 at 00:55.200. Frame numbers start at zero. The original brief “Updating…” state is preserved.
 
@@ -32,7 +32,7 @@ Grok missed the deadline 9 times in 72 attempts, all while parked. Sonnet propos
 
 ## What the defect evidence establishes
 
-- **Review finding.** The independent Devin review of the first proposed fix in hardening PR #40 found that the runtime stripped the button yet still granted the ordinary guest request for the open action and returned an action token. “Control hidden” describes that stripped control. This is a daemon-side finding. The reviewer did not visually verify renderer touch handling.
+- **Review finding.** The independent Devin review of the first proposed fix in hardening PR #40 found that the runtime stripped the button yet still granted the ordinary guest request for the open action and returned an action token. This is a daemon-side finding. The reviewer did not visually verify renderer touch handling.
 - **Recorded fields.** The separate [baseline probe](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/invoke-base.jsonl) still lists the button in its projection and returns `decision=ALLOW`, `actionToken=true`. The [fixed probe](https://github.com/dart-technologies/aaos-car-libs/blob/bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/evidence/v3/invoke-fix.jsonl) removes it and returns `decision=REFUSE`, `actionToken=false`. Both use the same guest request and simulated driving state. The baseline fields corroborate the permission result, while the review supplies the hidden-control finding.
 - **Verification.** The independent re-review approved the revised hardening behavior. This change is separate from the frozen competition build. Neither probe executed a physical action.
 
@@ -43,17 +43,64 @@ Grok missed the deadline 9 times in 72 attempts, all while parked. Sonnet propos
 ## Credits
 
 - Devin otter plushie photograph via Cognition. [Original image](https://pbs.twimg.com/amplify_video_thumb/2098141310645616640/img/nV3fClGJnK27ctMV.jpg) supplied by Dart for this use. [Original Dart logo](https://images.squarespace-cdn.com/content/v1/5560c430e4b006bb686f7392/1432405223185-5EU5ASAJD150VEI86C86/DART.png?format=1500w) supplied by Dart Technologies.
-- [Big Buck Bunny](https://peach.blender.org/) © 2008 Blender Foundation, [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/). An excerpt and a parked preview appear inside the recorded interface. The cockpit image is scaled and the recording's sound is omitted.
-- The OpenAI wordmark belongs to OpenAI and comes from the [official logo kit](https://openai.com/brand/). The Cognition wordmark comes from the [official Cognition and Devin brand kit](https://devin.ai/brand). Both use their supplied light variants. Google, Meta, xAI, Anthropic and NVIDIA appear by name in Inter. The vendor labels identify the tested configurations and imply no sponsorship.
+- [Big Buck Bunny](https://peach.blender.org/) © 2008 Blender Foundation, [Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/). An excerpt appears inside the recorded interface from 00:49 to the drive transition. Attribution remains on screen throughout the 13-second take. The cockpit image is scaled and the recording's sound is omitted.
+- The benchmark uses the original provider assets from [Google](https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png), [Meta](https://about.meta.com/brand/resources/meta/company-brand/), [OpenAI](https://openai.com/brand/), [SpaceXSI](https://spacexsi.com/legal/brand-guidelines), [Anthropic](https://www.anthropic.com/press-kit), [Cognition](https://devin.ai/brand) and [NVIDIA](https://nvidianews.nvidia.com/multimedia/corporate/nvidia-logos). The [SpaceXSI artwork](https://spacexsi.com/images/brand/spacex-logos-svg.zip) supplies the white SpaceX wordmark for Grok 4.7 Low. The archive uses xAI. Model names and measurements are unchanged. All marks belong to their owners. Their use identifies providers and implies no endorsement.
+- [Dart Weather](https://weather.dart.art/) supplied the reference and original cabin artwork. [Lucide](https://lucide.dev/) supplies Navigation, Music, Ev Charger, Cloud Sun, Settings, Wrench, Circle Parking, Car Front, Eye Off and Shield Check. Icon notices follow below.
 - Editorial type is [Inter](https://rsms.me/inter/) by Rasmus Andersson, SIL Open Font License 1.1. Original captured interfaces retain their native fonts and colors.
-- The approved ElevenLabs Brian narration was copied directly from the [previous master](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/botopia-polish-105s.mp4). No speech was synthesized or retimed. The English sidecar and burned captions share 28 cues. Cue 12 now ends at 00:38.000 when cue 13 starts.
+- The approved ElevenLabs Brian narration comes from the [previous master](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/botopia-polish-105s.mp4). No speech was synthesized or retimed. The English sidecar and burned captions share 28 cues. Cue 12 now ends at 00:38.000 when cue 13 starts.
 
 ## Media verification
 
-The finished MP4 has 3,150 frames, 1920 × 1080 progressive video at 30 fps, H.264 High, YUV 4:2:0, BT.709, faststart and 48 kHz stereo AAC. The audio measures −16.6 LUFS integrated and −4.4 dBTP. The AAC payload and decoded PCM match the source byte for byte. The film was decoded to the end and all frames were checked against the composition timeline.
+The finished MP4 has 3,150 frames, 1920 × 1080 progressive video at 30 fps, H.264 High, YUV 4:2:0, BT.709, faststart and 48 kHz stereo AAC. The audio measures −16.6 LUFS integrated and −4.4 dBTP. The film was decoded to the end and all frames were checked against the composition timeline. All 28 captions share the sidecar timing source. The final listening check covered Devin, DICE, ConciergeBench, the demo pauses and the close.
+
+Three incomplete speech sounds in the approved narration were unrelated to the on-screen playback. The edit uses silence from the same recording at 00:45.312–00:45.675, 00:52.651–00:52.736 and 00:56.597–00:56.683, rounded to milliseconds. Only those 25 AAC packets changed. The other 4,898 packets are identical to the approved source. All packet timestamps and durations match. The final mux copies the cleaned stream, verified by both compressed and decoded audio comparisons. No new speech, effects, gain adjustment or timing changes were introduced.
 
 | Item | SHA-256 |
 |---|---|
 | Approved fallback MP4 | `884c1a7a59aca0590c09811d7ad47bb0ab2a4175b3ce123b5638e8a7d2244fe8` |
-| Finished MP4 | `96808d2ec64798acf98cccf6e2f066d7678ad26ab61cb7e44e19189d7bb6cb18` |
-| Both AAC tracks extracted as ADTS | `8da6ac5305ab6d0803d74abb703165ccba46074fd09d0d4499cf185b50660d9a` |
+| [Previous finishing pass](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@03b44127d1584b36b37967c6ce2569ea0efefe9b/docs/botopia/submission/botopia-finish-105s.mp4) | `96808d2ec64798acf98cccf6e2f066d7678ad26ab61cb7e44e19189d7bb6cb18` |
+| Revised MP4 | `f30e8daaa72d5436f9aa0a44cec6bcd91282405e507a2ef0b86e9d24ebea4478` |
+| Revised AAC extracted as ADTS | `d7957fd9a474e69308973e78a7798d4dc251274af2d69b786b83b796177a7bff` |
+| Fallback AAC extracted as ADTS | `8da6ac5305ab6d0803d74abb703165ccba46074fd09d0d4499cf185b50660d9a` |
+
+## Icon license notices
+
+```text
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The MIT License (MIT) applies to the Feather-derived Navigation and Music icons.
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

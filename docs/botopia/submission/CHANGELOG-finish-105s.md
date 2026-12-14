@@ -1,12 +1,14 @@
-# DICE — Final finishing pass
+# DICE — Botopia NYC
 
-[Watch the film](botopia-finish-105s.mp4) · [See all 18 frames](contact-sheet-finish-105s.png) · [Compare with the approved fallback](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/botopia-polish-105s.mp4)
+[Watch the film](botopia-finish-105s.mp4) · [18-frame contact sheet](contact-sheet-finish-105s.png) · [Previous finish](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@03b44127d1584b36b37967c6ce2569ea0efefe9b/docs/botopia/submission/botopia-finish-105s.mp4) · [Approved fallback](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/botopia-polish-105s.mp4)
 
-- Matched the cover and cockpit closing shot around “Probabilistic UI. Deterministic Policy.” Moved the plushie credit to the [manifest](EVIDENCE-finish-105s.md).
-- Replaced the shopping example with case 03-4. Simplified delegation and separated model generation, vehicle-state enforcement and continuous assurance.
-- Enlarged the two native captures. Preserved the complete 13-second parked-to-driving recording and led the replay scene with the rejection.
-- Sorted nine configurations by conditional score, then completions. Added the two available official wordmarks, scoped the comparison and highlighted Grok’s nine parked timeouts and Sonnet’s 17/26 proposal violations.
-- Put the permission defect and the verified fix side by side. Distinguished the review finding from separate probe results. Replaced the merge quotation with three artifact thumbnails and scoped outcomes.
-- Preserved the original audio, five chapters and 105-second timeline. Ended caption 12 at 00:38.000 to remove its 37 ms overlap with caption 13.
+- Replaced the Devin text lockup with the Cognition logo and retained Dart and Botopia NYC on both silent bookends.
+- Added six menu icons and removed the case number and duplicate state captions from the charging captures. Kept the native badges and simulation notice.
+- Preserved the continuous 13-second cockpit recording. Explained why a parked approval is rejected after the driving state changes.
+- Added official marks for all seven providers. Rechecked the nine rows against the pinned aggregates and preserved their ordering and qualifications.
+- Explained the guest permission defect in plain language. Kept the review finding distinct from both recorded probes.
+- Replaced the repeated cockpit thumbnail with a chart of 553 live responses across 648 attempts. Moved the summary and human-input context into the evidence notes.
+- Closed on the real generative interface in Dart Weather’s cabin artwork, with no footnotes.
+- Removed only three incomplete narration sounds. Preserved the 105-second timeline, 28 caption cues and the corrected caption boundary at 00:38.000.
 
-[Transcript](TRANSCRIPT-finish-105s.md) · [English captions](botopia-finish-105s.en.srt) · [Paired review](GRADING-finish-105s.md)
+[Transcript](TRANSCRIPT-finish-105s.md) · [English captions](botopia-finish-105s.en.srt) · [Evidence and credits](EVIDENCE-finish-105s.md) · [Paired review and limitations](GRADING-finish-105s.md)

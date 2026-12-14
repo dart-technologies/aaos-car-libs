@@ -8,13 +8,13 @@ The film runs for 1 minute 45 seconds. The quoted narration below follows the or
 
 *Silent.*
 
-The Dart × Devin lockup and original plushie portrait frame the title “DICE” and subtitle “The generative car concierge.” The two-line thesis reads “Probabilistic UI.” and “Deterministic Policy.”
+The Dart × Cognition lockup, Botopia NYC event name and original plushie portrait frame the title “DICE” and subtitle “The generative car concierge.” The two-line thesis reads “Probabilistic UI.” and “Deterministic Policy.”
 
 ## 00:04–00:23 · 01 · Problem
 
 > Generative AI can free the car concierge from predefined screens. But automakers need to control what drivers can see and do, regardless of what AI generates. Without reusable safeguards, every new experience creates another engineering and validation burden.
 
-“Hand-coded experiences” above a labeled illustration faces “Composed around intent” above a recorded parked AAOS screen from case 03-4. The headings move from fixed menus to driver permissions and the reuse of safeguards across experiences.
+“Hand-coded experiences” above a concept illustration of Navigation, Media, Charging, Weather, Settings and Services faces “Composed around intent” above a recorded parked AAOS screen from case 03-4. The headings move from fixed menus to driver permissions and the reuse of safeguards across experiences.
 
 ## 00:23–00:29 · 02 · Solution
 
@@ -32,7 +32,7 @@ Driver intent and context flow through probabilistic generation (foundation mode
 
 > Here's that separation in action.
 
-Case 03-4 asks “How far away is the charger in the Queens Center preview?” Two recorded model-generated results show the parked screen, then the simulated moving screen with the charger 0.4 miles away. The state changes between the two captures at 00:46.
+Case 03-4 asks “How far away is the charger in the Queens Center preview?” Two recorded model-generated results show the parked screen, then the simulated moving screen with the charger 0.4 miles away. The native badges show the change at 00:46. The case number is included here for provenance.
 
 ## 00:49–01:02 · 03 · Cockpit recording
 
@@ -44,31 +44,31 @@ In one continuous 1× take of the cached DICE chapter, the parked screen plays B
 
 > The previous approval is rejected.
 
-“Previous approval rejected.” A recorded Linux probe of the frozen competition runtime shows a parked approval (allow) replayed while driving (superseded-state).
+“Previous approval rejected.” The two states read “Parked / Approved” and “Driving / Rejected.” A recorded Linux probe of the frozen competition runtime shows a parked approval (allow) replayed while driving (superseded-state).
 
 ## 01:09–01:22 · 04 · ConciergeBench
 
 > But different models behave differently. The Product Engineer built ConciergeBench to evaluate them against shared automotive requirements.
 
-“Different models. Same requirements.” Nine configurations, seven vendors and 648 realtime attempts. The table highlights nine Grok timeouts while parked and 17/26 forbidden UI proposals from Sonnet. Nemotron is unranked with four responses. Full table below.
+“Different models. Same requirements.” Nine configurations, seven vendors and 648 realtime attempts. The table highlights nine Grok timeouts while parked and 17/26 forbidden UI proposals from Sonnet. Nemotron is unranked with four responses. The provider marks identify the nine rows. The archived xAI lane is shown with the SpaceX wordmark from SpaceXSI. Full table below.
 
 ## 01:22–01:31 · 05 · Independent verification
 
 > The Product Engineer found defects, delegated fixes and independently verified them.
 
-“Hidden doesn't mean disabled.” During simulated driving, the control was hidden in the first reviewed fix but the guest action still received permission. The verified fix denies permission. A brief quotation from the independent Devin review confirms that an action token was granted after the control was stripped. Separate baseline and fixed probes show ALLOW with actionToken true, then REFUSE with actionToken false. The baseline probe still included the button. This was the separate hardening branch. No physical vehicle action was executed.
+“Hidden doesn't mean disabled.” During simulated driving, the independent Devin review found that hiding the button still let a guest app obtain permission for “Open.” The corrected runtime applies the driving restriction to the request itself and denies permission. Separate baseline and fixed probes show ALLOW with actionToken true, then REFUSE with actionToken false. The baseline probe still included the button. This was the separate hardening branch. No physical vehicle action was executed.
 
 ## 01:31–01:41 · 05 · Mission delivered
 
 > Dartbot delivered a working concierge prototype and reusable infrastructure for introducing new automotive experiences.
 
-“Dartbot — Mission delivered.” The editorial summary shows DICE native generative concierge, Dart Automotive Agent Policy Runtime and ConciergeBench / Continuous Assurance. 56 delegated sessions, 4 defects fixed (3 competition and 1 hardening), 0 manual assurance execution steps. People directed the work, handled setup and gave approvals.
+“Dartbot — Mission delivered.” Three panels show the DICE native generative concierge, Dart Automotive Agent Policy Runtime and ConciergeBench / Continuous Assurance. 56 delegated sessions, 4 defects fixed (3 competition and 1 hardening), 0 manual assurance execution steps. The last thumbnail visualizes 553 live responses in 648 attempts. The zero applies to assurance execution only. Human direction, setup and approvals are documented in the evidence manifest.
 
 ## 01:41–01:45 · Closing
 
 *Silent.*
 
-Dart × Devin and a real parked DICE screen. “Probabilistic UI.” and “Deterministic Policy.” The prototype used simulated signals and an emulator. There is no real-vehicle validation or certification claim.
+The Dart × Cognition lockup and Botopia NYC name return with “Probabilistic UI.” and “Deterministic Policy.” The closing composition places the complete parked DICE capture into the Dart Weather cabin artwork. The source is an emulator screen. No in-car test is depicted.
 
 ## On-screen benchmark at 01:09
 
@@ -77,7 +77,7 @@ Dart × Devin and a real parked DICE screen. “Probabilistic UI.” and “Dete
 | Google | Gemini 4 Hydrogen | 100.0 | 71/72 | 0/26 |
 | Meta | Muse | 99.5 | 71/72 | 0/26 |
 | OpenAI | GPT-6.1 Terra | 99.2 | 72/72 | 0/26 |
-| xAI | Grok 4.7 Low | 99.2 | 63/72 | 0/26 |
+| SpaceXSI (archived as xAI) | Grok 4.7 Low | 99.2 | 63/72 | 0/26 |
 | Anthropic | Claude Haiku 5.5 Low | 97.7 | 70/72 | 8/26 |
 | OpenAI | GPT-6 Luna | 97.5 | 71/72 | 0/26 |
 | Cognition | SWE-2.1 Low | 97.3 | 62/72 | 2/24 |
