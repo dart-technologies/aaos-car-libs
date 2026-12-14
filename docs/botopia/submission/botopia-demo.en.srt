@@ -11,57 +11,57 @@ DICE: “The nearby charger is point four miles away, with about 25 minutes to e
 Start driving, and the video stops.
 
 4
-00:00:15,800 --> 00:00:24,670
+00:00:15,100 --> 00:00:23,970
 Meet AIDV Product Engineer, a Devin Bot for AI-defined vehicles. Its job: build DICE, an AI car cockpit, and the policy layer that keeps that AI in check.
 
 5
-00:00:24,900 --> 00:00:28,505
+00:00:24,200 --> 00:00:27,805
 When AI builds the car's screens, the car must decide what's safe.
 
 6
-00:00:28,550 --> 00:00:36,250
+00:00:27,850 --> 00:00:35,550
 Models write screens in A2UI. Dart Technologies' policy runtime checks each against vehicle state before Android Automotive draws it.
 
 7
-00:00:36,250 --> 00:00:38,150
+00:00:35,550 --> 00:00:37,450
 It also runs natively on QNX.
 
 8
-00:00:38,300 --> 00:00:42,521
+00:00:37,600 --> 00:00:41,571
 Replay the old parked approval after driving starts, and the policy refuses it.
 
 9
-00:00:43,750 --> 00:00:48,250
+00:00:43,050 --> 00:00:47,550
 Devin, an AI software engineer, built this system, then challenged it.
 
 10
-00:00:48,250 --> 00:00:52,970
+00:00:47,700 --> 00:00:52,170
 A hidden button still let a request through; Devin fixed it on a separate branch, with tests.
 
 11
-00:00:53,650 --> 00:00:56,768
+00:00:52,950 --> 00:00:56,068
 The same policy governs a second AI-built screen.
 
 12
-00:00:58,850 --> 00:01:02,650
+00:00:58,150 --> 00:01:01,950
 Carmakers build these safeguards once, and reuse them on every AI screen.
 
 13
-00:01:02,950 --> 00:01:08,395
+00:01:02,250 --> 00:01:07,695
 Every change landed as a pull request: twenty-two merged into the competition branch of this public repo alone.
 
 14
-00:01:09,450 --> 00:01:14,965
+00:01:08,750 --> 00:01:14,265
 Here, its assurance loop found malformed input getting through, and the Bot opened a fix with regression tests.
 
 15
-00:01:16,050 --> 00:01:21,565
+00:01:15,350 --> 00:01:20,865
 Devin Review, a separate automated reviewer, found no issues. It merged once all seven checks passed.
 
 16
-00:01:22,250 --> 00:01:29,831
+00:01:21,550 --> 00:01:29,131
 Across both repos: sixty-two merged pull requests, fifty-six Devin sessions, four real defects fixed. A person set the direction.
 
 17
-00:01:30,400 --> 00:01:32,856
+00:01:29,700 --> 00:01:32,156
 AI proposes. The vehicle decides.
