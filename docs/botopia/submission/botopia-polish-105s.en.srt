@@ -83,11 +83,11 @@ The previous approval is rejected.
 But different models behave differently.
 
 22
-00:01:12,900 --> 00:01:15,280
+00:01:12,900 --> 00:01:15,501
 The Product Engineer built ConciergeBench to
 
 23
-00:01:15,280 --> 00:01:18,337
+00:01:15,501 --> 00:01:18,569
 evaluate them against shared automotive requirements.
 
 24
