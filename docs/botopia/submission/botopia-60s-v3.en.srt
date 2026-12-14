@@ -35,8 +35,8 @@ Replay the old parked approval after driving starts, and the policy refuses it.
 Devin, an AI software engineer, built this system, then challenged it.
 
 10
-00:00:42,600 --> 00:00:48,000
-A hidden button still let a request through, so Devin hardened the authorization and proved it with tests.
+00:00:42,600 --> 00:00:47,320
+A hidden button still let a request through; Devin fixed it on a separate branch, with tests.
 
 11
 00:00:48,000 --> 00:00:51,118

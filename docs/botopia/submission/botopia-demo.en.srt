@@ -1,71 +1,67 @@
 1
-00:00:00,300 --> 00:00:09,170
-Meet AIDV Product Engineer, a Devin Bot for AI-defined vehicles. Its job: build DICE, an AI car cockpit, and the policy layer that keeps that AI in check.
-
-2
-00:00:09,700 --> 00:00:13,150
-Today, AI assistants reach the car as a projected phone app.
-
-3
-00:00:13,150 --> 00:00:16,755
-When AI builds the car's screens, the car must decide what's safe.
-
-4
-00:00:16,800 --> 00:00:24,500
-Models write screens in A2UI. Dart Technologies' policy runtime checks each against vehicle state before Android Automotive draws it.
-
-5
-00:00:24,500 --> 00:00:26,600
-It also runs natively on QNX.
-
-6
-00:00:26,600 --> 00:00:31,300
+00:00:00,200 --> 00:00:04,900
 Driver: “While I'm parked for coffee, show me something to watch and where I can charge afterward.”
 
-7
-00:00:31,300 --> 00:00:36,250
+2
+00:00:04,900 --> 00:00:09,850
 DICE: “The nearby charger is point four miles away, with about 25 minutes to eighty percent.”
 
-8
-00:00:38,150 --> 00:00:40,478
+3
+00:00:11,750 --> 00:00:14,078
 Start driving, and the video stops.
 
-9
-00:00:42,050 --> 00:00:46,271
+4
+00:00:15,800 --> 00:00:24,670
+Meet AIDV Product Engineer, a Devin Bot for AI-defined vehicles. Its job: build DICE, an AI car cockpit, and the policy layer that keeps that AI in check.
+
+5
+00:00:24,900 --> 00:00:28,505
+When AI builds the car's screens, the car must decide what's safe.
+
+6
+00:00:28,550 --> 00:00:36,250
+Models write screens in A2UI. Dart Technologies' policy runtime checks each against vehicle state before Android Automotive draws it.
+
+7
+00:00:36,250 --> 00:00:38,150
+It also runs natively on QNX.
+
+8
+00:00:38,300 --> 00:00:42,521
 Replay the old parked approval after driving starts, and the policy refuses it.
 
-10
-00:00:47,500 --> 00:00:52,000
+9
+00:00:43,750 --> 00:00:48,250
 Devin, an AI software engineer, built this system, then challenged it.
 
-11
-00:00:52,000 --> 00:00:57,400
-A hidden button still let a request through, so Devin hardened the authorization and proved it with tests.
+10
+00:00:48,250 --> 00:00:52,970
+A hidden button still let a request through; Devin fixed it on a separate branch, with tests.
 
-12
-00:00:57,400 --> 00:01:00,518
+11
+00:00:53,650 --> 00:00:56,768
 The same policy governs a second AI-built screen.
 
-13
-00:01:02,600 --> 00:01:06,550
+12
+00:00:58,850 --> 00:01:02,650
 Carmakers build these safeguards once, and reuse them on every AI screen.
 
-14
-00:01:06,700 --> 00:01:12,145
+13
+00:01:02,950 --> 00:01:08,395
 Every change landed as a pull request: twenty-two merged into the competition branch of this public repo alone.
 
-15
-00:01:13,200 --> 00:01:18,715
+14
+00:01:09,450 --> 00:01:14,965
 Here, its assurance loop found malformed input getting through, and the Bot opened a fix with regression tests.
 
-16
-00:01:19,800 --> 00:01:22,865
-Devin reviewed it, and merged it once all seven checks passed.
+15
+00:01:16,050 --> 00:01:21,565
+Devin Review, a separate automated reviewer, found no issues. It merged once all seven checks passed.
 
-17
-00:01:23,900 --> 00:01:31,481
+16
+00:01:22,250 --> 00:01:29,831
 Across both repos: sixty-two merged pull requests, fifty-six Devin sessions, four real defects fixed. A person set the direction.
 
-18
-00:01:32,150 --> 00:01:34,606
+17
+00:01:30,400 --> 00:01:32,856
 AI proposes. The vehicle decides.
