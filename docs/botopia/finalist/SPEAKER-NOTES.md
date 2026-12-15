@@ -5,75 +5,66 @@ Estimates use 130 words/minute. Stopwatch rehearsal is still required.
 
 | Slide | Stage slot | Words | Estimated speaking time |
 | --- | --- | ---: | ---: |
-| 1. AI proposes. The vehicle decides. | 0:00–0:15 | 32 | 14.8s |
-| 2. Meet the Bot | 0:15–0:45 | 57 | 26.3s |
-| 3. DICE: The generative car concierge | 0:45–1:30 | 87 | 40.2s |
-| 4. The Bot challenges its own work | 1:30–2:10 | 76 | 35.1s |
-| 5. From emulator to real vehicles | 2:10–2:45 | 70 | 32.3s |
-| 6. Mission delivered | 2:45–3:00 | 29 | 13.4s |
+| 1. DICE | 0:00–0:15 | 32 | 14.8s |
+| 2. The mission | 0:15–0:45 | 57 | 26.3s |
+| 3. The cockpit | 0:45–1:30 | 87 | 40.2s |
+| 4. Devin challenged its own work | 1:30–2:10 | 76 | 35.1s |
+| 5. Reuse the safeguards | 2:10–3:00 | 99 | 45.7s |
 | **Total** | **3:00 ceiling** | **351** | **162.0s** |
 
-## 1. AI proposes. The vehicle decides.
+## 1. DICE
 
 0:00–0:15 · 32 words · 14.8s estimated
 
 AI can generate almost any interface. In a moving vehicle, that’s the problem. We asked our Devin Product Engineer to build a generative car concierge without giving the model authority over policy.
 
-**Cue (not spoken):** Start on the cockpit still. Advance at 0:15.
+**Cue (not spoken):** Open on the submitted cover. Advance at 0:15.
 
-**Evidence / qualifiers (not spoken):** Still from the frozen polished cut at 0:50.5; cached AAOS emulator chapter, not live generation or driving footage from a real vehicle.
+**Evidence / qualifiers (not spoken):** Cover and Dart mark taken from the frozen 105-second polished cut, 0:02 (https://github.com/dart-technologies/aaos-car-libs/pull/120); Devin otter plushie photo via Cognition, supplied by Mike.
 
-## 2. Meet the Bot
+## 2. The mission
 
 0:15–0:45 · 57 words · 26.3s estimated
 
 Dartbot, our Devin Chief of Staff, took Mike’s mission and delegated it to the AIDV Product Engineer. Here’s the actual handoff. The Product Engineer broke up the work, assigned implementation and testing, and sent the results for independent verification. The submission snapshot counted fifty-six delegated sessions, including sub-delegations. That’s a count of sessions, not of finished tasks.
 
-**Cue (not spoken):** Pre-open https://app.devin.ai/sessions/fe13716444dd46a49816f77ebff78b6c and https://app.devin.ai/sessions/8ba458beec4a44929edbef07077089ca. Show mission → Bot creation → handoff → resulting work, then return by 0:45. If tabs are unavailable or unreviewed, stay on the real log timeline; optional silent submitted handoff cut is six seconds. Mike can replace the cards with cleared, cropped live screenshots.
+**Cue (not spoken):** At 0:15 show the original crop, then, if cleared, https://app.devin.ai/sessions/fe13716444dd46a49816f77ebff78b6c and https://app.devin.ai/sessions/8ba458beec4a44929edbef07077089ca. Show creation and handoff only; return by 0:45. If tabs are unavailable, stay with the authentic crop or play the optional six-second silent clip.
 
-**Evidence / qualifiers (not spoken):** Frozen submission snapshot: Dec 14 16:10 UTC, 49 direct + 7 sub-delegated descendants of AIDV Product Engineer; 4 exited early, 6 were still running. Do not recalculate from the later direct-only listing.
+**Evidence / qualifiers (not spoken):** The crop comes from the frozen video's approved real Devin app capture (0:26); it is not a mockup. Dec 11, 17:31:35 UTC: Mike’s execution order; 17:32:09: Dartbot creates Product Engineer; 17:32:58: Dartbot forwards the mission. Dec 14 16:10 UTC submission snapshot: 49 direct + 7 sub-delegated descendants = 56; 4 exited early and 6 were still running. The later Dec 15 API listing of 50 direct children includes this deck session and is a different measurement.
 
-## 3. DICE: The generative car concierge
+## 3. The cockpit
 
 0:45–1:30 · 87 words · 40.2s estimated
 
 Picture a charging stop. DICE can compose a native Android Automotive interface from approved components instead of choosing a predefined screen. In this recorded emulator chapter, while parked, you can see charging options and play video. When we simulate driving, playback stops and the charger summary stays. In a separate runtime probe, replaying the old parked approval is rejected because the vehicle state has changed. Those are policy decisions, not model decisions. DICE proposes the experience; the independent runtime decides what can appear and what can happen.
 
-**Cue (not spoken):** 0:45 point to parked; 0:59 point to driving; 1:10 point to refusal. Optionally start the silent 20-second clip and narrate over it; do not wait for the clip to finish before speaking. Go to slide 4 at 1:30.
+**Cue (not spoken):** At 0:45 start the silent cockpit-and-refusal.mp4 under narration. Follow parked → driving → refusal in the clip. If playback fails, keep the full-bleed parked still and narrate the other beats; pre-open driving.png and refusal.png locally for a visual fallback. Advance at 1:30.
 
-**Evidence / qualifiers (not spoken):** This cached host-owned charge chapter is separate from the recorded live Muse generation (case 03-4, 0:43–0:49 in the full cut). The drive transition uses simulated vehicle state; stale approval is a separate frozen Linux probe with verdict superseded-state. The integrated demo uses the portable Linux runtime; native QNX was tested separately in QEMU.
+**Evidence / qualifiers (not spoken):** Full-bleed parked frame from 0:50.5 in the frozen cut. Cached host-owned AAOS chapter, not live generation; live Muse generation (case 03-4) is a separate recorded result at 0:43–0:49. Vehicle motion was simulated. Integrated demo used the portable Linux policy runtime; native QNX was tested separately in QEMU. The stale-approval refusal (superseded-state) is a separate frozen portable Linux probe. Big Buck Bunny © Blender Foundation, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).
 
-## 4. The Bot challenges its own work
+## 4. Devin challenged its own work
 
 1:30–2:10 · 76 words · 35.1s estimated
 
 The demo worked, but the Bot kept testing. First, assurance caught that QNX ignored the supplied tag in unbound mode. Devin made a mismatched tag fail admission, and a separate agent verified the regression. Second, Android accepted malformed children as an empty layout or coerced them into identifiers. Devin made those shapes fail closed, and assurance verified that fix too. The submission counted three fixes in the competition build and one on a separate hardening branch.
 
-**Cue (not spoken):** 1:30–1:50 QNX https://app.devin.ai/sessions/13c38f259edc4f1284e6680ed9d6738e; 1:50–2:10 AAOS https://app.devin.ai/sessions/0650814a62d34dc8889e63d9f80a75a1. Open at the pre-checked sections; do not scroll the full logs on stage. Fall back immediately to these log cards and the linked PRs. Mike can replace the cards with cleared, cropped live screenshots.
+**Cue (not spoken):** 1:30–1:50: open the reviewed QNX segment at https://app.devin.ai/sessions/13c38f259edc4f1284e6680ed9d6738e. 1:50–2:10: show the AAOS segment at https://app.devin.ai/sessions/0650814a62d34dc8889e63d9f80a75a1. If tabs are unavailable, narrate the findings on this slide; keep the PRs open offline or in approved tabs.
 
-**Evidence / qualifiers (not spoken):** Discovery: https://app.devin.ai/sessions/9a5028128f6340438fbcd82838eb6e13. Shared timestamp is the assurance report. QNX merged 18:07:11: “Squash-merged PR #20 into botopia as d0cd497 after CI went 8/8 green.” AAOS merged 18:15:34: “Squash-merged PR #113 into botopia as 354fd4f10 after all checks passed.” QNX PR originally noted native QNX pending; later independent assurance report recorded QNX in QEMU. See Q&A 3 for all four and the excluded human-reported fix.
+**Evidence / qualifiers (not spoken):** Discovery: https://app.devin.ai/sessions/9a5028128f6340438fbcd82838eb6e13, Dec 12 17:53:53 UTC. QNX: diagnosis 17:55:31 → independent review 18:05:36 → merge 18:07:11 (https://github.com/dart-technologies/a2ui-qnx/pull/20); PR originally noted native verification pending; later independent assurance records QNX in QEMU. AAOS: dispatched 17:54:20 → PR at 18:07:13 → independent verification 18:11:15 → merge 18:15:34 (https://github.com/dart-technologies/aaos-car-libs/pull/113). QNX #25 (raw NUL parser) was the other competition fix, identified by the sealed challenge; the other two came from frozen assurance suites. Each competition fix was verified by an agent other than its author. Separate hardening fix was QNX #40 (not #37); human-reported QNX #39 and grader/process changes were excluded.
 
-## 5. From emulator to real vehicles
+## 5. Reuse the safeguards
 
-2:10–2:45 · 70 words · 32.3s estimated
+2:10–3:00 · 99 words · 45.7s estimated
 
 Today the evidence is from emulators, not vehicles. We would start with parked onboarding and feature discovery on an existing automotive platform. Then we’d seek one design partner, one program, and a controlled pilot with native integration and vehicle-specific validation. We’d measure task completion, integration time, and policy regressions. The opportunity is for automakers to reuse the policy runtime and assurance workflow instead of rebuilding safeguards for each new experience.
 
-**Cue (not spoken):** Move left to right. Treat Crawl, Walk and Run as proposals. Advance at 2:45.
-
-**Evidence / qualifiers (not spoken):** [VERIFY] Mike: add an approved public source before claiming Dart production distribution or naming a customer. This version omits the claim. The AAOS cockpit used the portable Linux runtime; QNX was tested separately in QEMU. No pilot commitment.
-
-## 6. Mission delivered
-
-2:45–3:00 · 29 words · 13.4s estimated
-
 The Bot delivered a concierge prototype, reusable policy, and automated assurance. AI proposes. The vehicle decides. Devin continuously improves the engineering behind both. That’s the Dart and Devin thesis.
 
-**Cue (not spoken):** Hold on the close. Stop speaking at or before 3:00. Advance to the appendix only for a question.
+**Cue (not spoken):** Keep the close card visible throughout the roadmap. At 2:45, deliver the final paragraph. Stop by 3:00; advance only for Q&A.
 
-**Evidence / qualifiers (not spoken):** 56 = 49 direct + 7 sub-delegated descendants as of Dec 14 16:10 UTC, including 4 early exits and 6 still running. 648 = 9 × 72, mixed v2.2/v2.3, 10-second gateway deadline including transport and serving, separate 25-second lane excluded. 3 candidate fixes + 1 separate hardening fix; human-reported PR #39 excluded. Zero applies only to execution of the reported assurance workflow.
+**Evidence / qualifiers (not spoken):** All customer and product steps are proposed; no OEM commitment, DICE deployment, real-vehicle validation, ASIL determination, or certification. Before road use: target vehicle signals, distraction and integration validation, OEM cybersecurity, functional safety and homologation. Pilot: agree thresholds up front; compare task completion, deadline response, integration time and blocking-policy regressions against the fixed-screen baseline. Expansion to further features or programs depends on evidence. [VERIFY] Mike: only add Dart production distribution after obtaining an approved public source. [VERIFY] No consumption figures or comparable human effort baseline published. Compare implementation, review, setup, reruns and tooling at the same scope/quality; sum person-hours rather than multiplying by parallel calendar time. People defined mission, helped set up environment, gave direction and approvals; the zero metric applies only to manual execution of the reported assurance workflow.
 
-## 7. ConciergeBench
+## 6. ConciergeBench
 
 Q&A · 44 words · 20.3s estimated
 
@@ -81,58 +72,14 @@ We tested nine configurations on shared development cases under one gateway dead
 
 **Cue (not spoken):** Use for model substitution and methodology questions.
 
-**Evidence / qualifiers (not spoken):** Vendors: Meta, Google, Cognition, Anthropic, xAI, NVIDIA, OpenAI. Mixed versions: Haiku, Grok and Nemotron v2.3; other lanes v2.2. Hard-gate outcomes (e.g. speech length or unsupported action claims) and transport/deadline failures are separate; latency percentiles summarize successful completions, not timeouts. Nemotron had four live responses, too few for useful quality or latency conclusions. The earlier Muse-only AAOS comparison was five prompts on one model, a different series.
+**Evidence / qualifiers (not spoken):** Archive: https://github.com/dart-technologies/a2ui-qnx/pull/44 at 7b1a2d8 (private). Nine configurations × 72 attempts across seven vendors: Meta, Google, Cognition, Anthropic, xAI, NVIDIA, OpenAI. Mixed grading: Haiku, Grok and Nemotron v2.3; other lanes v2.2. Ten-second gateway deadline includes serving, transport and CLI startup where applicable; separate 25-second SWE-2.1 Max lane excluded. Sonnet Low: nine hard gates, separately 17/26 restricted responses with forbidden UI proposals. Grok Low: nine of 72 deadline failures, all parked; 5.45-second median for live responses, not timeouts. Nemotron: four live responses, insufficient for quality/latency conclusions. Hard gates (e.g. length cap or unsupported action claims), transport/deadline failures and proposal emissions are distinct. Not a certification. Separate earlier Muse-only AAOS comparison used five prompt configurations of one model.
 
-## 8. Architecture
+## 7. Probabilistic UI. Deterministic policy.
 
 Q&A · 45 words · 20.8s estimated
 
 The model composes an A2UI proposal from the component catalog. The runtime takes trusted vehicle state independently and decides what to admit. The native Android Automotive host renders the allowed result. Continuous Assurance checks models and policy separately. Native QNX was tested separately in QEMU.
 
-**Cue (not spoken):** Point to the state path entering policy, not the model. Diagram adapted from the polished cut at 0:36.
+**Cue (not spoken):** Point to the state path entering policy, not the model. If asked about pilot, autonomy, safety limits or economics, use the Q&A prompts in the runbook.
 
-## 9. Defect remediation
-
-Q&A · 44 words · 20.3s estimated
-
-The assurance suites uncovered the tag and malformed-child issues. A sealed challenge uncovered the raw NUL parser issue. Each competition fix was verified by an agent other than its author. The driving touch fix was on hardening only; the separate human-reported fix is excluded.
-
-**Cue (not spoken):** Open an authorized PR only if asked. Do not mix branch evidence.
-
-**Evidence / qualifiers (not spoken):** QNX #40 is the hardening fix counted in submission; QNX #37 in sessions.md is not the counted defect. Source: frozen METRICS.md and polished evidence manifest.
-
-## 10. Autonomy boundaries
-
-Q&A · 45 words · 20.8s estimated
-
-Mike set the mission and constraints and retained direction and approvals. Dartbot delegated, and the Product Engineer coordinated engineering and verification. People also helped with setup. Zero manual steps refers only to execution of the reported assurance workflow. It does not mean no human involvement.
-
-**Cue (not spoken):** Use when asked about humans in the loop. Keep the workflow denominator explicit.
-
-**Evidence / qualifiers (not spoken):** Frozen submission separately records hands-on Outpost setup/restart and one externally authored guest-client commit.
-
-## 11. Commercialization
-
-Q&A · 44 words · 20.3s estimated
-
-We’d propose a narrow parked pilot, agree thresholds up front, and compare task completion and integration effort against the existing experience. We’d also measure deadline performance and policy regressions. If the evidence supports it, the same safeguards could extend to more features and programs.
-
-**Cue (not spoken):** Do not name an OEM or imply a signed commitment.
-
-## 12. Safety limitations
-
-Q&A · 42 words · 19.4s estimated
-
-This is simulated and emulated evidence, not vehicle validation or certification. An OEM integration would need trustworthy vehicle signals, native testing on the target, and vehicle-specific distraction validation. The applicable cybersecurity, functional safety, and homologation processes would still have to be completed.
-
-**Cue (not spoken):** Do not extrapolate a passing test corpus to safety guarantees.
-
-## 13. Devin economics
-
-Q&A · 45 words · 20.8s estimated
-
-The observed output is a prototype and an assurance workflow with independent checks. We don’t have a publishable credit total or measured manual baseline here. For a fair comparison, count implementation, review, setup and retest hours against the same acceptance criteria and include tooling costs.
-
-**Cue (not spoken):** If approved verified consumption becomes available, give the dated scope, not a budget or a dollar conversion. Do not present a speculative estimate as measured.
-
-**Evidence / qualifiers (not spoken):** [VERIFY] Approved scoped Devin consumption from the account consumption page; the repo explicitly does not publish it. [VERIFY] Manual comparison inputs: same scope, staffing, quality bar and comparable human time logs. Estimate person-hours as the sum of task, review, setup and rerun hours, excluding parallel overlap only for calendar-time comparisons; no empirical inputs are supplied.
+**Evidence / qualifiers (not spoken):** Original diagram from the 0:36 video frame; cut removes only the lower scope note and caption. Integrated demo: portable Linux policy runtime. Validation: JVM, Linux, AAOS emulator, native QNX binaries in QEMU only. No claims of vehicle validation or certification. The assurance workflow had zero manual execution steps; direction, setup, and approvals remained human. The release gate re-checks recorded committed evidence; passing the gate is not a fresh execution of the tests.
