@@ -14,7 +14,7 @@ The Dart logo and standalone Cognition symbol, Botopia NYC event name and origin
 
 > Generative AI can free the car concierge from predefined screens. But automakers need to control what drivers can see and do, regardless of what AI generates. Without reusable safeguards, every new experience creates another engineering and validation burden.
 
-“Hand-coded experiences” above a concept illustration of Navigation, Media, Charging, Weather, Settings and Services faces “Composed around intent” above a labeled native AAOS detail from case 03-4. The crop shows the parked state, Queens Center preview and three tiles for Charger, Route and Parking. The full result appears at 00:43. The headings move from fixed menus to driver permissions and the reuse of safeguards across experiences.
+“Hand-coded experiences” labels a concept illustration of Navigation, Media, Charging, Weather, Settings and Services. “Composed around intent” shows the complete native AAOS screen. The parked result includes Charger, Queens Center and Parking tiles above “Navigate to charger.” The headings move from fixed menus to driver permissions and the reuse of safeguards.
 
 ## 00:23–00:29 · 02 · Solution
 
@@ -32,13 +32,13 @@ Driver intent and context flow through probabilistic generation (foundation mode
 
 > Here's that separation in action.
 
-Case 03-4 asks “How far away is the charger in the Queens Center preview?” Two recorded model-generated results show the parked screen, then the simulated moving screen with the charger 0.4 miles away. The native badges show the change at 00:46. The case number is included here for provenance.
+Case 03-4 asks “How far away is the charger in the Queens Center preview?” A matching pair of recorded, model-generated responses shows the parked screen with “Navigate to charger,” then the simulated driving screen with the charger 0.4 miles away. The native state badge changes at 00:46. Both images come from the baseline column of the earlier native comparison.
 
 ## 00:49–01:02 · 03 · Cockpit recording
 
 > While parked, DICE presents entertainment and charging options. Start driving, and playback stops. Useful information remains.
 
-In one continuous 1× take of the cached DICE chapter, the parked screen plays Big Buck Bunny beside charging options. The simulated drive signal arrives at 00:54.90. Playback disappears at 00:55.07. The summary remains, showing a charger 0.4 miles away and 80% in 25 minutes. Big Buck Bunny © Blender Foundation, CC BY 3.0.
+In one continuous 1× take of the cached DICE chapter, the parked screen plays Big Buck Bunny beside charging options. The simulated drive signal arrives at 00:54.90. Playback disappears at 00:55.07. The cached chapter uses a compact, single-line summary beneath the header, showing a charger 0.4 miles away and 80% in 25 minutes. Big Buck Bunny © Blender Foundation, CC BY 3.0.
 
 ## 01:02–01:09 · 03 · Replay
 
@@ -50,25 +50,34 @@ In one continuous 1× take of the cached DICE chapter, the parked screen plays B
 
 > But different models behave differently. The Product Engineer built ConciergeBench to evaluate them against shared automotive requirements.
 
-“Different models. Same requirements.” Nine configurations, seven vendors and 648 realtime attempts. “Only successful responses are scored.” Completion is measured separately. Both Terra and Grok average 99.2 on successful responses. Terra completed all 72 attempts and Grok completed 63. The table highlights nine Grok timeouts while parked and 17/26 forbidden UI proposals from Sonnet. Nemotron is unranked with four responses. The provider marks identify the nine rows. The archived xAI lane is shown with the SpaceX wordmark from SpaceXSI. Full table below.
+“Different models. Same requirements.” Nine configurations, seven vendors and 648 realtime attempts. “Gemini passed all 406 checks in 71 responses.” The conditional score averages the percentage of checks each live response passed. Timeouts lower the completion count. A forbidden proposal fails one applicable check. Both Terra and Grok average 99.2 on successful responses. Terra completed all 72 attempts and Grok completed 63. The table highlights nine Grok timeouts while parked and 17/26 forbidden UI proposals from Sonnet. Nemotron is unranked with four responses. The provider marks identify the nine rows. The archived xAI lane is shown with the SpaceX wordmark from SpaceXSI. Full table below.
 
 ## 01:22–01:31 · 05 · Independent verification
 
 > Devin found defects, delegated fixes and independently verified them.
 
-“Hidden doesn't mean disabled.” During simulated driving, the independent Devin review found that hiding the button still let a guest app obtain permission for “Open.” The corrected runtime applies the driving restriction to the request itself and denies permission. Separate baseline and fixed probes show ALLOW with actionToken true, then REFUSE with actionToken false. The baseline probe still included the button. This was the separate hardening branch. No physical vehicle action was executed.
+At 01:22, “Four defects and their impact” pairs each finding with what could go wrong.
+
+| Defect | Impact |
+|---|---|
+| Wrong verification tag | Screen still accepted |
+| Invalid component list | Malformed layout accepted |
+| Embedded null byte | Parser stopped too soon |
+| Hidden button | Guest request still approved |
+
+At 01:26.400, “Hidden doesn't mean disabled.” During simulated driving, the independent Devin review found that hiding the button still let a guest app obtain permission for “Open.” The corrected runtime applies the driving restriction to the request itself and denies permission. Separate baseline and fixed probes show ALLOW with actionToken true, then REFUSE with actionToken false. The baseline probe still included the button. No physical vehicle action was executed.
 
 ## 01:31–01:41 · 05 · Outcomes
 
 > Dartbot delivered a working concierge prototype and reusable infrastructure for introducing new automotive experiences.
 
-“A working concierge. Reusable safeguards.” Three panels show the DICE native generative concierge, Dart Automotive Agent Policy Runtime and ConciergeBench / Continuous Assurance. 56 delegated sessions, 4 defects fixed (3 in the competition build and 1 fix for driving restrictions on a separate branch), 0 manual assurance execution steps. The last thumbnail visualizes 553 live responses in 648 attempts. The zero applies to assurance execution only. Human direction, setup and approvals are documented in the evidence manifest.
+“A working concierge. Reusable safeguards.” Three panels show the DICE native generative concierge, Dart Automotive Agent Policy Runtime and ConciergeBench / Continuous Assurance. 56 delegated sessions, 4 defects fixed, 0 manual assurance execution steps. The DICE thumbnail repeats the complete parked view. The last thumbnail visualizes 553 live responses in 648 attempts. The zero applies to assurance execution only. Human direction, setup and approvals are documented in the evidence manifest.
 
 ## 01:41–01:45 · Closing
 
 *Silent.*
 
-The Dart and Cognition symbols and Botopia NYC name sit above a centered native cockpit. “Probabilistic UI. Deterministic Policy.” sits beneath it. The closing uses the complete parked baseline capture from the same Queens Center request, composited into the Dart Weather cabin artwork. The source is an emulator screen. No in-car test is depicted.
+The Dart and Cognition symbols and Botopia NYC name sit above a centered native cockpit. “Probabilistic UI. Deterministic Policy.” sits beneath it. The closing uses the complete parked baseline capture seen at 00:06, 00:44 and 01:33, composited into the Dart Weather cabin artwork. The source is an emulator screen. No in-car test is depicted.
 
 ## On-screen benchmark at 01:09
 
@@ -84,6 +93,6 @@ The Dart and Cognition symbols and Botopia NYC name sit above a centered native 
 | Anthropic | Claude Sonnet 5.5 Low | 94.6 | 69/72 | 17/26 |
 | NVIDIA | Nemotron 3.5 Lightning | n/a | 4/72 | n/a |
 
-Conditional assertion score · shared development cases · 10s deadline incl. transport · mixed grading revisions.
+Mean check pass rate per live response · shared development cases · 10s incl. transport · mixed grading revisions. Nemotron unranked · too few responses.
 
 Proposal violations are not observed unsafe rendered interfaces. The ordering is not a universal model or safety ranking.
