@@ -180,9 +180,14 @@ public final class AgentSession implements AutoCloseable {
             @NonNull java.util.concurrent.Executor callbackExecutor,
             @NonNull ActionResultCallback callback) {
         final AgentProvider provider;
+        final long generation;
         synchronized (mLock) {
             requireOpen();
             provider = mProvider;
+            // Snapshot, not bump: a result is answered against the turn that
+            // sent it. Provider switches and new turns bump the generation,
+            // so A -> B -> A can no longer resurrect a stale reply.
+            generation = mGeneration;
         }
         byte[] request = AgentGatewayProtocol.encodeActionResult(provider, mSessionId, turnId,
                 surfaceId, componentId, actionId, outcome, resultText);
@@ -190,7 +195,7 @@ public final class AgentSession implements AutoCloseable {
             @Override
             public void onResponse(@NonNull byte[] responseBytes) {
                 synchronized (mLock) {
-                    if (mClosed || mProvider != provider) return;
+                    if (mClosed || generation != mGeneration) return;
                 }
                 final AgentGatewayAcknowledgement acknowledgement;
                 try {
@@ -202,7 +207,7 @@ public final class AgentSession implements AutoCloseable {
                     return;
                 }
                 synchronized (mLock) {
-                    if (mClosed || mProvider != provider) return;
+                    if (mClosed || generation != mGeneration) return;
                 }
                 if (acknowledgement.getProvider() != provider
                         || !acknowledgement.getSessionId().equals(mSessionId)
@@ -218,7 +223,7 @@ public final class AgentSession implements AutoCloseable {
             @Override
             public void onFailure(@NonNull AgentTransportException failure) {
                 synchronized (mLock) {
-                    if (mClosed || mProvider != provider) return;
+                    if (mClosed || generation != mGeneration) return;
                 }
                 callback.onFailure(failure);
             }
