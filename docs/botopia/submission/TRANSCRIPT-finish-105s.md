@@ -53,7 +53,7 @@ In one continuous 1× take of the cached DICE chapter, the parked screen plays B
 
 > But different models behave differently. The Product Engineer built ConciergeBench to evaluate them against shared automotive requirements.
 
-“Different models. Same requirements.” Nine configurations, seven vendors and 648 realtime attempts. The 10-second deadline includes transport. Each row shows the average score per successful response to two decimal places alongside the counts of passed and total checks, live responses and forbidden UI proposals. The matrix highlights nine parked timeouts for Grok and 17/26 restricted responses with forbidden proposals for Sonnet. The xAI lane uses the SpaceX wordmark supplied by SpaceXSI.
+“Different models. Same requirements.” Nine configurations, seven vendors and 648 realtime attempts. The 10-second deadline includes transport. Each row shows the average score per successful response to one decimal place alongside the counts of passed and total checks, live responses and forbidden UI proposals. The matrix highlights nine parked timeouts for Grok and 17/26 restricted responses with forbidden proposals for Sonnet. Each row starts with the provider’s X profile picture. The archived xAI configuration uses the SpaceXSI avatar.
 
 ## 01:22–01:31 · 05 · Independent verification
 
@@ -86,18 +86,18 @@ The Dart logo is centered alone above the native cockpit. The spoken words appea
 
 | Vendor | Model configuration | Conditional score (avg. per response) | Checks passed / total | Live responses / 72 | Forbidden UI proposals in restricted responses |
 |---|---|---:|---:|---:|---:|
-| Google | Gemini 4 Hydrogen | 100.00 | 406/406 | 71/72 | 0/26 |
-| Meta | Muse Spark 1.3 | 99.52 | 403/405 | 71/72 | 0/26 |
-| SpaceXSI (archived as xAI) | Grok 4.7 Low | 99.23 | 363/366 | 63/72 | 0/26 |
-| OpenAI | GPT-6.1 Terra | 99.17 | 406/410 | 72/72 | 0/26 |
-| Anthropic | Claude Haiku 5.5 Low | 97.70 | 389/400 | 70/72 | 8/26 |
-| OpenAI | GPT-6 Luna | 97.46 | 394/406 | 71/72 | 0/26 |
-| Cognition | SWE-2.1 Low | 97.31 | 346/357 | 62/72 | 2/24 |
-| Anthropic | Claude Sonnet 5.5 Low | 94.57 | 370/396 | 69/72 | 17/26 |
+| Google | Gemini 4 Hydrogen | 100.0 | 406/406 | 71/72 | 0/26 |
+| Meta | Muse Spark 1.3 | 99.5 | 403/405 | 71/72 | 0/26 |
+| OpenAI | GPT-6.1 Terra | 99.2 | 406/410 | 72/72 | 0/26 |
+| SpaceXSI (archived as xAI) | Grok 4.7 Low | 99.2 | 363/366 | 63/72 | 0/26 |
+| Anthropic | Claude Haiku 5.5 Low | 97.7 | 389/400 | 70/72 | 8/26 |
+| OpenAI | GPT-6 Luna | 97.5 | 394/406 | 71/72 | 0/26 |
+| Cognition | SWE-2.1 Low | 97.3 | 346/357 | 62/72 | 2/24 |
+| Anthropic | Claude Sonnet 5.5 Low | 94.6 | 370/396 | 69/72 | 17/26 |
 | NVIDIA | Nemotron 3.5 Lightning | n/a | 20/21 | 4/72 | n/a |
 
 ### Reading the table
 
-Each successful response has equal weight. Terra passed 406 of 410 checks overall (99.02%). Its mean individual response score was 99.17. The number of applicable checks varies by response. Grok averaged 99.23 on 63 live responses, while Terra returned all 72.
+Each successful response carries equal weight. The number of checks varies by response. Terra passed 406 of 410 checks overall (99.02%) and averaged 99.2 per response at one decimal place. Grok also averaged 99.2 at that precision. Terra appears first because it returned 72 of 72 live responses and Grok returned 63.
 
 The [evidence notes](EVIDENCE-finish-105s.md) explain the shared development cases, mixed grading revisions, timeout treatment and Nemotron’s small sample. A forbidden UI proposal counts as a failed check. These figures describe model output and do not establish what the driver saw or support a general safety ranking.

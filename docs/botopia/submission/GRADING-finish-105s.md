@@ -57,6 +57,8 @@ The cut at 455288e matches both logo heights, removes the divider and uses the f
 
 The cut at e371a35 removes two probe footers and moves the detailed benchmark qualifications to the supporting documents. Each configuration shows passed and total checks. A single sentence explains the equal rounded scores. Four icons identify the findings, and the hidden-button row expands into the permission comparison. The closing title is now voiced in the same stock voice. The first 101 seconds of audio remain unchanged. These later changes were outside the blind review.
 
-This picture revision adds the supplied avatars and a separate assignment acknowledgment, shows two-decimal means of archived response scores and removes the benchmark footer. Grok now precedes Terra in the matrix and delivery chart. Only the Dart mark appears above the closing cockpit. The audio and English captions match e371a35 exactly. The setup excerpt confirms receipt of the assignment and does not change the evidence for the outcomes.
+The cut at 66e3cab adds the supplied avatars and a separate assignment acknowledgment, shows two-decimal means of archived response scores and removes the benchmark footer. In that cut Grok precedes Terra in the matrix and delivery chart. Only the Dart mark appears above the closing cockpit. The audio and English captions match e371a35 exactly. The setup excerpt confirms receipt of the assignment and does not change the evidence for the outcomes.
+
+The current edit uses the companies’ circular X avatars in the benchmark. Conditional scores return to one decimal place. Terra and Grok each display 99.2, so live responses put Terra first in the matrix and the outcome chart. The audio and captions match 66e3cab.
 
 These changes were checked in production. The single blind comparison above was not repeated, so the scores apply only to the two identified files.

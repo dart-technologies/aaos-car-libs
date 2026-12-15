@@ -1,9 +1,8 @@
 # DICE · Botopia NYC
 
-[Watch the film](botopia-finish-105s.mp4) · [21-frame contact sheet](contact-sheet-finish-105s.png) · [Previous finish](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@e371a35ab701a970262ed7e6ce4105136d04cb5a/docs/botopia/submission/botopia-finish-105s.mp4) · [Approved fallback](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/botopia-polish-105s.mp4)
+[Watch the film](botopia-finish-105s.mp4) · [21-frame contact sheet](contact-sheet-finish-105s.png) · [Previous finish](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@66e3cab404f6e028d7741eb2b5de04d92e0ccb4f/docs/botopia/submission/botopia-finish-105s.mp4) · [Approved fallback](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/botopia-polish-105s.mp4)
 
-- At 00:23, added the two supplied role avatars. The original bot creation request is paired with a separate crop of AIDV’s acknowledgment.
-- At 01:09, displayed the mean score per response to two decimals and removed the footer. Grok (99.23) now precedes Terra (99.17). The [evidence notes](EVIDENCE-finish-105s.md) explain why Terra’s 406/410 pooled check rate differs from its conditional score.
-- At 01:31, matched the response chart to the new table order.
-- At 01:41, centered the Dart logo alone above the cockpit. Cover branding stays unchanged.
-- Preserved the complete audio, all 29 [caption cues](botopia-finish-105s.en.srt), the uncut cockpit recording and previous versions. The [blind review](GRADING-finish-105s.md) applies to the original pair.
+- Used each provider’s X profile picture in the 01:09 matrix. All seven source images are linked in the [evidence manifest](EVIDENCE-finish-105s.md).
+- Restored the archive’s one-decimal conditional scores. Terra and Grok both show 99.2, with Terra first on 72/72 live responses versus 63/72.
+- Matched the response chart at 01:31 to the matrix order. The benchmark footer stays off.
+- Preserved all audio, 29 [caption cues](botopia-finish-105s.en.srt), cockpit footage and prior candidates. The [blind review](GRADING-finish-105s.md) applies to the original pair.
