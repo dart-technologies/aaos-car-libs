@@ -66,9 +66,10 @@ class Layout:
     def center(self, x, y, w, label, size, color=WHITE, **kwargs):
         self.text(x, y, w, label, size, color, align=PP_ALIGN.CENTER, **kwargs)
 
-    def box(self, x, y, w, h, fill, radius, border=None, weight=2):
+    def box(self, x, y, w, h, fill, radius, border=None, weight=2, *, group=None):
         kind = MSO_SHAPE.ROUNDED_RECTANGLE if radius else MSO_SHAPE.RECTANGLE
-        shape = self.shapes.add_shape(kind, px(x), px(y), px(w), px(h))
+        shapes = self.shapes if group is None else group.shapes
+        shape = shapes.add_shape(kind, px(x), px(y), px(w), px(h))
         shape.fill.solid()
         shape.fill.fore_color.rgb = RGBColor.from_string(fill)
         shape.line.fill.background()
@@ -134,6 +135,21 @@ def cover(c, _):
     c.crop("Devin otter photograph", 1074, 120, 750, 840, radius=26)
 
 
+def problem(c, _, *, title):
+    c.chapter("01", "PROBLEM", title)
+    c.text(96, 255, 650, "Hand-coded experiences", 41, bold=True)
+    c.text(816, 255, 1008, "Composed around intent", 41, MINT, bold=True)
+    for i, label in enumerate(("Navigation", "Media", "Charging", "Weather", "Settings", "Services")):
+        x, y = 96 + 315 * (i % 2), 309 + 195 * (i // 2)
+        c.box(x, y, 299, 177, PANEL, 16).name = f"{label} card"
+        c.crop(f"{label} icon", x + 120, y + 26, 60, 62, ink=MUTED, backdrop=PANEL)
+        c.center(x, y + 126, 299, label, 36)
+    c.center(710, 589, 98, "vs", 30, MUTED, bold=True)
+    c.crop("Parked native AAOS emulator capture", 816, 309, 1008, 567)
+    c.text(96, 905, 614, "Concept illustration", 25, MUTED)
+    c.text(816, 905, 1008, "Native AAOS capture  ·  Simulated vehicle state", 25, MUTED)
+
+
 def mission(c, _):
     c.chapter("02", "SOLUTION", "A generative concierge with reusable safeguards")
     c.crop("Dartbot avatar", 96, 305, 192, 192, radius=38)
@@ -179,9 +195,9 @@ def architecture(c, _):
     c.center(96, 905, 1728, "Prototype on portable Linux  ·  Native QNX tested separately in QEMU", 26, MUTED)
 
 
-def cockpit(c, _):
-    c.crop("Cached parked DICE AAOS recording", 240, 64, 1440, 810)
-    c.text(96, 907, 200, "Parked", 28, MINT, bold=True)
+def cockpit(c, _, *, state):
+    c.crop(f"Cached DICE AAOS recording · {state}", 240, 64, 1440, 810)
+    c.text(96, 907, 200, state, 28, MINT, bold=True)
     c.text(328, 905, 900, "Cached DICE recording  ·  AAOS emulator  ·  Simulated driving  ·  1×", 25, MUTED)
     c.text(1200, 906, 624, "Big Buck Bunny © Blender Foundation, CC BY 3.0", 24, MUTED, align=PP_ALIGN.RIGHT)
 
@@ -202,6 +218,38 @@ def defects(c, _):
         c.text(932, y - 3, 890, impact, 44)
         if i < len(rows) - 1:
             c.line(96, y + 75, 1824, y + 75)
+
+
+def probe_line(first_key, value, second_key, outcome, outcome_color):
+    return (
+        ("{", WHITE, False), (f'"{first_key}"', "645AF8", True), (":", WHITE, False),
+        (f'"{value}"', "00D514", False), (",", WHITE, False),
+        (f'"{second_key}"', "645AF8", True), (":", WHITE, False),
+        (outcome, outcome_color, False), ("}", WHITE, False),
+    )
+
+
+def hardening(c, _):
+    c.chapter("05", "OUTCOMES", "Hidden doesn't mean disabled.", 62)
+    c.text(96, 243, 1728, "A guest app requests “Open” during simulated driving.", 36, MUTED)
+    cards = (
+        (96, AMBER, "Before · Devin review", "The rule only hid the button.", "ALLOW",
+         "Permission granted", "Baseline probe  ·  Button still present", "true"),
+        (980, MINT, "After · Verified fix", "The rule now blocks the request too.", "REFUSE",
+         "Permission denied", "Fixed probe  ·  Button removed", "false"),
+    )
+    for x, ink, label, finding, decision, permission, qualifier, token in cards:
+        c.box(x, 298, 844, 328, PANEL, 20).name = label
+        c.crop(f"{label} icon", x + 38, 327, 48, 48, ink=ink, backdrop=PANEL)
+        c.text(x + 108, 350, 696, label, 36, ink, bold=True)
+        c.text(x + 40, 441, 764, finding, 38)
+        c.text(x + 36, 545, 320, decision, 76, ink, bold=True)
+        c.text(x + 364, 544, 454, permission, 34)
+        c.center(x, 687, 844, qualifier, 27, MUTED, bold=True)
+        c.box(x + 8, 728, 828, 70, "0B0F13", 10).name = f"{decision} probe background"
+        c.center(x + 8, 763, 828, probe_line("decision", decision, "actionToken", token, WHITE),
+                 30, font="Courier New", name=f"Recorded probe: {decision}")
+    c.center(96, 862, 1728, "Independent review   →   Fix   →   Verification", 34, bold=True)
 
 
 def benchmark(c, _):
@@ -242,6 +290,44 @@ def benchmark(c, _):
     c.text(1310, 595, 240, "9 parked timeouts", 23, AMBER, bold=True)
 
 
+def outcome(c, _):
+    c.chapter("05", "OUTCOMES", "A working concierge. Reusable safeguards.", 59)
+    columns = (
+        (96, "DICE native", "generative concierge"),
+        (684, "Dart Automotive Agent", "Policy Runtime"),
+        (1272, "ConciergeBench /", "Continuous Assurance"),
+    )
+    for x, first, second in columns:
+        c.center(x, 289, 552, first, 38, bold=True)
+        c.center(x, 340, 552, second, 38, bold=True)
+    c.crop("Parked native AAOS emulator capture", 96, 389, 552, 310)
+    c.box(684, 389, 552, 310, "000000", 9).name = "QNX test terminal"
+    c.text(708, 497, 504, "/proc/boot/test_endpoint: PASS", 27, font="Courier New")
+    c.text(708, 530, 504, "QNX-ITEST PASS", 27, font="Courier New")
+    c.center(684, 617, 552, "Separate QNX / QEMU test", 25, MUTED)
+    c.box(1272, 389, 552, 310, PANEL, 9).name = "Live responses chart background"
+    c.text(1302, 431, 300, "Live responses", 29, bold=True)
+    counts = (71, 71, 72, 63, 70, 71, 62, 69, 4)
+    attempts = 72
+    c.text(1584, 431, 208, f"{sum(counts)} / {len(counts) * attempts}", 33, MINT,
+           bold=True, align=PP_ALIGN.RIGHT)
+    chart = c.shapes.add_group_shape()
+    chart.name = "Live responses chart · one tick per attempt"
+    for row, live in enumerate(counts):
+        for attempt in range(attempts):
+            c.box(1299 + attempt * 7, 474 + row * 17, 5, 12,
+                  MINT if attempt < live else "526A77", 2, group=chart)
+    c.center(1272, 659, 552, f"{len(counts)} configurations × {attempts} attempts", 26)
+    c.line(96, 743, 1824, 743)
+    for x, count, label, start, width in (
+        (96, "56", "delegated sessions", 209, 450),
+        (718, "4", "defects fixed", 788, 340),
+        (1200, "0", "manual assurance execution steps", 1269, 555),
+    ):
+        c.text(x, 836, 116, count, 73, MINT, bold=True)
+        c.text(start, 839, width, label, 30, bold=True)
+
+
 def close(c, media):
     with Image.open(media / "close-cabin.webp") as image:
         cabin = image.crop((0, 100, 2400, 1450)).resize((1920, 1080), Image.Resampling.LANCZOS)
@@ -254,10 +340,10 @@ def close(c, media):
     ), 75.5, name="Closing title")
 
 
-def generation(c, _):
+def generation(c, _, *, state):
     c.chapter("03", "DEMO")
     c.center(390, 78, 1140, "“How far away is the charger in the Queens Center preview?”", 36, bold=True)
-    c.crop("Moving model-generated AAOS capture", 288, 117, 1344, 756)
+    c.crop(f"{state} model-generated AAOS capture", 288, 117, 1344, 756)
     c.center(96, 905, 1728, "Model-generated response  ·  AAOS emulator  ·  Simulated vehicle state", 26, MUTED)
 
 
@@ -272,12 +358,5 @@ def refusal(c, _):
     c.center(96, 651, 1728, "The state changed. The parked approval no longer applies.", 39)
     c.box(179, 732, 1562, 138, "0B0F13", 16).name = "Recorded probe background"
     for y, step, admit in [(778, "parked-admit", "allow"), (826, "replayed-parked-admit", "superseded-state")]:
-        c.text(233, y, 1465, (
-            ("{", WHITE, False), ('"step"', "645AF8", True), (":", WHITE, False),
-            (f'"{step}"', "00D514", False), (",", WHITE, False),
-            ('"admit"', "645AF8", True), (":", WHITE, False),
-            (f'"{admit}"', "00D514", False), ("}", WHITE, False),
-        ), 40.7, font="Courier New", name=f"Recorded probe: {step}")
-
-
-LAYOUTS = (cover, mission, architecture, cockpit, defects, benchmark, close, generation, refusal)
+        c.text(233, y, 1465, probe_line("step", step, "admit", f'"{admit}"', "00D514"),
+               40.7, font="Courier New", name=f"Recorded probe: {step}")
