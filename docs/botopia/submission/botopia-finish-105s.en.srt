@@ -109,3 +109,7 @@ prototype and reusable infrastructure for
 28
 00:01:36,527 --> 00:01:38,980
 introducing new automotive experiences.
+
+29
+00:01:41,577 --> 00:01:44,180
+Probabilistic UI. Deterministic Policy.

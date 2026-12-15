@@ -2,7 +2,7 @@
 
 [Watch the film](botopia-finish-105s.mp4) · [English captions](botopia-finish-105s.en.srt) · [Evidence and credits](EVIDENCE-finish-105s.md)
 
-The film runs for 1 minute 45 seconds. The quoted narration follows the edited ElevenLabs recording. The chapter 05 lead uses the word “Devin” from the handoff. The last syllable of “experiences” has a falling inflection. Scene descriptions identify visual evidence and editorial copy.
+The film runs for 1 minute 45 seconds. The quoted narration follows the edited ElevenLabs recording. The chapter 05 lead uses the word “Devin” from the handoff. The last syllable of “experiences” has a falling inflection. Scene descriptions identify visual evidence and editorial copy. The same ElevenLabs stock voice speaks the closing line.
 
 ## 00:00–00:04 · Cover
 
@@ -50,13 +50,13 @@ In one continuous 1× take of the cached DICE chapter, the parked screen plays B
 
 > But different models behave differently. The Product Engineer built ConciergeBench to evaluate them against shared automotive requirements.
 
-“Different models. Same requirements.” Nine configurations, seven vendors and 648 realtime attempts. “Gemini passed all 406 checks in 71 responses.” The conditional score averages the percentage of checks each live response passed. Timeouts lower the completion count. A forbidden proposal fails one applicable check. Both Terra and Grok average 99.2 on successful responses. Terra completed all 72 attempts and Grok completed 63. The table highlights nine Grok timeouts while parked and 17/26 forbidden UI proposals from Sonnet. Nemotron is unranked with four responses. The provider marks identify the nine rows. The archived xAI lane is shown with the SpaceX wordmark from SpaceXSI. Full table below.
+“Different models. Same requirements.” Nine configurations, seven vendors and 648 realtime attempts. The 10-second deadline includes transport. Each row shows the conditional score alongside the total number of checks passed, live responses and forbidden UI proposals. The matrix highlights nine parked timeouts for Grok and 17/26 restricted responses with forbidden proposals for Sonnet. The xAI lane uses the SpaceX wordmark supplied by SpaceXSI.
 
 ## 01:22–01:31 · 05 · Independent verification
 
 > Devin found defects, delegated fixes and independently verified them.
 
-At 01:22, “Four defects and their impact” pairs each finding with what could go wrong.
+At 01:22, “Four defects and their impact” uses four icons to pair each finding with what could go wrong.
 
 | Defect | Impact |
 |---|---|
@@ -65,7 +65,7 @@ At 01:22, “Four defects and their impact” pairs each finding with what could
 | Embedded null byte | Parser stopped too soon |
 | Hidden button | Guest request still approved |
 
-At 01:26.400, “Hidden doesn't mean disabled.” During simulated driving, the independent Devin review found that hiding the button still let a guest app obtain permission for “Open.” The corrected runtime applies the driving restriction to the request itself and denies permission. Separate baseline and fixed probes show ALLOW with actionToken true, then REFUSE with actionToken false. The baseline probe still included the button. No physical vehicle action was executed.
+The highlighted “Hidden button” row expands into the Before card. Its crossed-out eye stays in view. At 01:26.400, “Hidden doesn't mean disabled.” During simulated driving, the independent Devin review found that hiding the button still let a guest app obtain permission for “Open.” The corrected runtime applies the driving restriction to the request itself and denies permission. Separate baseline and fixed probes show ALLOW with actionToken true, then REFUSE with actionToken false. The baseline probe still included the button. No physical vehicle action was executed.
 
 ## 01:31–01:41 · 05 · Outcomes
 
@@ -75,24 +75,24 @@ At 01:26.400, “Hidden doesn't mean disabled.” During simulated driving, the 
 
 ## 01:41–01:45 · Closing
 
-*Silent.*
+> Probabilistic UI. Deterministic Policy.
 
-The Dart and Cognition symbols and Botopia NYC name sit above a centered native cockpit. “Probabilistic UI. Deterministic Policy.” sits beneath it. The closing uses the complete parked baseline capture seen at 00:06, 00:44 and 01:33, composited into the Dart Weather cabin artwork. The source is an emulator screen. No in-car test is depicted.
+The Dart and Cognition symbols and Botopia NYC name sit above a centered native cockpit. The spoken words appear beneath it. The title also serves as the visible caption for cue 29. The closing uses the complete parked baseline capture seen at 00:06, 00:44 and 01:33, composited into the Dart Weather cabin artwork. The source is an emulator screen. No in-car test is depicted.
 
 ## On-screen benchmark at 01:09
 
-| Vendor | Model configuration | Conditional score | Live responses / 72 | Forbidden UI proposals in restricted responses |
-|---|---|---:|---:|---:|
-| Google | Gemini 4 Hydrogen | 100.0 | 71/72 | 0/26 |
-| Meta | Muse Spark 1.3 | 99.5 | 71/72 | 0/26 |
-| OpenAI | GPT-6.1 Terra | 99.2 | 72/72 | 0/26 |
-| SpaceXSI (archived as xAI) | Grok 4.7 Low | 99.2 | 63/72 | 0/26 |
-| Anthropic | Claude Haiku 5.5 Low | 97.7 | 70/72 | 8/26 |
-| OpenAI | GPT-6 Luna | 97.5 | 71/72 | 0/26 |
-| Cognition | SWE-2.1 Low | 97.3 | 62/72 | 2/24 |
-| Anthropic | Claude Sonnet 5.5 Low | 94.6 | 69/72 | 17/26 |
-| NVIDIA | Nemotron 3.5 Lightning | n/a | 4/72 | n/a |
+| Vendor | Model configuration | Conditional score | Checks passed / total | Live responses / 72 | Forbidden UI proposals in restricted responses |
+|---|---|---:|---:|---:|---:|
+| Google | Gemini 4 Hydrogen | 100.0 | 406/406 | 71/72 | 0/26 |
+| Meta | Muse Spark 1.3 | 99.5 | 403/405 | 71/72 | 0/26 |
+| OpenAI | GPT-6.1 Terra | 99.2 | 406/410 | 72/72 | 0/26 |
+| SpaceXSI (archived as xAI) | Grok 4.7 Low | 99.2 | 363/366 | 63/72 | 0/26 |
+| Anthropic | Claude Haiku 5.5 Low | 97.7 | 389/400 | 70/72 | 8/26 |
+| OpenAI | GPT-6 Luna | 97.5 | 394/406 | 71/72 | 0/26 |
+| Cognition | SWE-2.1 Low | 97.3 | 346/357 | 62/72 | 2/24 |
+| Anthropic | Claude Sonnet 5.5 Low | 94.6 | 370/396 | 69/72 | 17/26 |
+| NVIDIA | Nemotron 3.5 Lightning | n/a | 20/21 | 4/72 | n/a |
 
-Mean check pass rate per live response · shared development cases · 10s incl. transport · mixed grading revisions. Nemotron unranked · too few responses.
+“The score averages pass rates per response. Terra (99.17) and Grok (99.23) both round to 99.2.”
 
-Proposal violations are not observed unsafe rendered interfaces. The ordering is not a universal model or safety ranking.
+The [evidence notes](EVIDENCE-finish-105s.md) explain the shared development cases, mixed grading revisions, timeout treatment and Nemotron’s small sample. A forbidden UI proposal counts as a failed check. These figures describe model output and do not establish what the driver saw or support a general safety ranking.

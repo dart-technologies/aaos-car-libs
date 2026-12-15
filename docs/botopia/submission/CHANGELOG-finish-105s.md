@@ -1,10 +1,9 @@
 # DICE · Botopia NYC
 
-[Watch the film](botopia-finish-105s.mp4) · [18-frame contact sheet](contact-sheet-finish-105s.png) · [Previous finish](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@d81fcb0101d896edd72d3caa85f94d935f0594e6/docs/botopia/submission/botopia-finish-105s.mp4) · [Approved fallback](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/botopia-polish-105s.mp4)
+[Watch the film](botopia-finish-105s.mp4) · [21-frame contact sheet](contact-sheet-finish-105s.png) · [Previous finish](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@455288eef7111d487defddcf0fd11c0a381f0773/docs/botopia/submission/botopia-finish-105s.mp4) · [Approved fallback](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/botopia-polish-105s.mp4)
 
-- Matched the Dart and Cognition marks at 92 px high and removed the divider before Botopia NYC.
-- Used the complete archived “Navigate to charger” screen in the problem, native demonstration, delivery summary and closing. Its matching driving response appears at 00:46.
-- Distinguished the model-generated response from the cached DICE chapter. The 13-second recording retains its native layout and timing.
-- Explained Gemini’s 100.0 with 406 passed checks across 71 live responses. The [manifest](EVIDENCE-finish-105s.md) explains how timeouts and forbidden proposals affect the results.
-- Paired the four defects with their consequences, then showed the guest permission fix. The branch breakdown remains in the manifest.
-- Preserved all audio packets, captions and previous candidates. The [blind review](GRADING-finish-105s.md) applies to its original pair.
+- Removed the replay and guest probe footers. The recorded verdicts stay visible and the [manifest](EVIDENCE-finish-105s.md) preserves their provenance.
+- Added checks passed and total checks for every configuration. The matrix keeps the 10-second deadline and explains how two different averages round to 99.2. Detailed qualifications accompany the [table](TRANSCRIPT-finish-105s.md).
+- Added four defect icons. The hidden-button row expands into the Before card in the guest permission comparison.
+- Voiced “Probabilistic UI. Deterministic Policy.” in ElevenLabs Brian. The closing title doubles as the visible caption. Cue 29 is in the [English SRT](botopia-finish-105s.en.srt).
+- Preserved the prior audio through 01:41, all 28 earlier cues, the uncut driving evidence and all previous versions. The [paired review](GRADING-finish-105s.md) applies only to the original pair.
