@@ -14,14 +14,21 @@
 
 from pathlib import Path
 import re
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
 
 import pymupdf
+from PIL import Image
 from pptx import Presentation
 from pptx.util import Pt
 
+from editable_layouts import LAYOUTS, Layout
+
 
 ROOT = Path(__file__).resolve().parent
-FRAMES = ROOT / "media" / "frames"
+MEDIA = ROOT / "media"
+FRAMES = MEDIA / "frames"
 SLIDES = (
     ("01-cover", "0:02"),
     ("02-mission", "0:26"),
@@ -52,11 +59,12 @@ def word_count(words):
 
 
 def note(title, slot, words, cue, evidence):
-    file, stamp = SLIDES[len(NOTES)]
+    index = len(NOTES)
+    file, stamp = SLIDES[index]
     NOTES.append((title, slot, words, cue, evidence, file, stamp))
     s = DECK.slides.add_slide(DECK.slide_layouts[6])
-    image = s.shapes.add_picture(str(FRAMES / f"{file}.png"), 0, 0, DECK.slide_width, DECK.slide_height)
-    image.name = title
+    with Image.open(FRAMES / f"{file}.png") as frame:
+        LAYOUTS[index](Layout(s, frame), MEDIA)
     s.notes_slide.notes_text_frame.text = (
         f"{slot} • {word_count(words)} words • Submitted film frame: {stamp}\n\nNARRATION\n{words}\n\n"
         f"CUE (not spoken)\n{cue}\n\nEVIDENCE / QUALIFIERS (not spoken)\n{evidence}"
@@ -65,7 +73,7 @@ def note(title, slot, words, cue, evidence):
 
 note("DICE", "0:00–0:15",
      "AI can generate almost any interface. In a moving vehicle, that’s the problem. We asked our Devin Product Engineer to build a generative car concierge without giving the model authority over policy.",
-     "Open on the submitted cover. Advance at 0:15.",
+     "Open on the rebuilt submission cover. Advance at 0:15.",
      f"Cover and brand marks from the final 105-second cut at 777ba9c4 ({P120}); Devin otter plushie photo via Cognition, supplied by Mike.")
 
 note("The mission", "0:15–0:45",
@@ -122,6 +130,7 @@ def write_script():
     rows = ["# DICE — speaker script", "",
             "Spoken text only counts toward timing; cues and evidence are not spoken.",
             "Estimates use 130 words/minute. Stopwatch rehearsal is still required.", "",
+            "The film-frame links are visual references, not the slides. The editable deck omits the film's narration subtitles.", "",
             "| Slide | Film frame | Stage slot | Words | Estimated speaking time |",
             "| --- | --- | --- | ---: | ---: |"]
     for i, (title, slot, words, _, _, file, stamp) in enumerate(NOTES[:CORE_SLIDES], 1):
@@ -137,15 +146,36 @@ def write_script():
     (ROOT / "SPEAKER-NOTES.md").write_text("\n".join(rows), encoding="utf-8")
 
 
-def write_pdf():
-    with pymupdf.open() as pdf:
-        for file, _ in SLIDES:
-            page = pdf.new_page(width=PAGE_WIDTH, height=PAGE_HEIGHT)
-            page.insert_image(page.rect, filename=str(FRAMES / f"{file}.png"))
-        pdf.save(ROOT / "DICE-BOTOPIA-finalist.pdf", deflate=True)
+def write_pdf(deck_path):
+    with TemporaryDirectory(prefix="botopia-lo-") as work_dir:
+        work = Path(work_dir)
+        subprocess.run(
+            ["libreoffice", f"-env:UserInstallation={(work / 'profile').as_uri()}", "--headless",
+             "--convert-to", "pdf:impress_pdf_Export", "--outdir", str(work), str(deck_path)],
+            check=True,
+        )
+        pdf_path = deck_path.with_suffix(".pdf")
+        shutil.move(work / pdf_path.name, pdf_path)
+
+
+def write_comparison(pdf_path):
+    width, height = 720, 405
+    sheet = Image.new("RGB", (width * 2, height * len(SLIDES)))
+    with pymupdf.open(pdf_path) as pdf:
+        if len(pdf) != len(SLIDES):
+            raise ValueError(f"Expected {len(SLIDES)} rendered slides, got {len(pdf)}")
+        for i, ((file, _), page) in enumerate(zip(SLIDES, pdf)):
+            with Image.open(FRAMES / f"{file}.png") as frame:
+                sheet.paste(frame.resize((width, height), Image.Resampling.LANCZOS), (0, i * height))
+            pixmap = page.get_pixmap(matrix=pymupdf.Matrix(width / page.rect.width, height / page.rect.height))
+            rendered = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+            sheet.paste(rendered.resize((width, height), Image.Resampling.LANCZOS), (width, i * height))
+    sheet.save(MEDIA / "editable-comparison.png")
 
 
 if __name__ == "__main__":
-    DECK.save(ROOT / "DICE-BOTOPIA-finalist.pptx")
-    write_pdf()
+    deck_path = ROOT / "DICE-BOTOPIA-finalist.pptx"
+    DECK.save(deck_path)
+    write_pdf(deck_path)
+    write_comparison(deck_path.with_suffix(".pdf"))
     write_script()

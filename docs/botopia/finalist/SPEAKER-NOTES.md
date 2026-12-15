@@ -3,6 +3,8 @@
 Spoken text only counts toward timing; cues and evidence are not spoken.
 Estimates use 130 words/minute. Stopwatch rehearsal is still required.
 
+The film-frame links are visual references, not the slides. The editable deck omits the film's narration subtitles.
+
 | Slide | Film frame | Stage slot | Words | Estimated speaking time |
 | --- | --- | --- | ---: | ---: |
 | 1. DICE | [0:02](media/frames/01-cover.png) | 0:00–0:15 | 32 | 14.8s |
@@ -20,7 +22,7 @@ Estimates use 130 words/minute. Stopwatch rehearsal is still required.
 
 AI can generate almost any interface. In a moving vehicle, that’s the problem. We asked our Devin Product Engineer to build a generative car concierge without giving the model authority over policy.
 
-**Cue (not spoken):** Open on the submitted cover. Advance at 0:15.
+**Cue (not spoken):** Open on the rebuilt submission cover. Advance at 0:15.
 
 **Evidence / qualifiers (not spoken):** Cover and brand marks from the final 105-second cut at 777ba9c4 (https://github.com/dart-technologies/aaos-car-libs/pull/120); Devin otter plushie photo via Cognition, supplied by Mike.
 
