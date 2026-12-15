@@ -15,7 +15,7 @@ CARD, LINE, MINT, GOLD = "1D303E", "3A5669", "70DEC4", "FFBD73"
 W, H = 13.333333, 7.5
 DECK = Presentation()
 DECK.slide_width, DECK.slide_height = Inches(W), Inches(H)
-LOG = (ROOT / "sessions.md").read_text()
+LOG = (ROOT / "sessions.md").read_text(encoding="utf-8")
 CHIEF, BOT, DISCOVERY, QNX, AAOS, *_ = re.findall(r"https://app\.devin\.ai/sessions/\w+", LOG)
 REPO = "https://github.com/dart-technologies/"
 P20, P113, P44, P120 = (
