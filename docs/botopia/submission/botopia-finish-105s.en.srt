@@ -91,8 +91,8 @@ The Product Engineer built ConciergeBench to
 evaluate them against shared automotive requirements.
 
 24
-00:01:22,300 --> 00:01:24,494
-The Product Engineer found defects,
+00:01:23,099 --> 00:01:24,494
+Devin found defects,
 
 25
 00:01:24,494 --> 00:01:28,201

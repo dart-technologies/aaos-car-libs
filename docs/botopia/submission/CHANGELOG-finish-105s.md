@@ -1,14 +1,12 @@
-# DICE — Botopia NYC
+# DICE · Botopia NYC
 
-[Watch the film](botopia-finish-105s.mp4) · [18-frame contact sheet](contact-sheet-finish-105s.png) · [Previous finish](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@03b44127d1584b36b37967c6ce2569ea0efefe9b/docs/botopia/submission/botopia-finish-105s.mp4) · [Approved fallback](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/botopia-polish-105s.mp4)
+[Watch the film](botopia-finish-105s.mp4) · [18-frame contact sheet](contact-sheet-finish-105s.png) · [Previous finish](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@e9b6b49e138b157cb213ae8e4a504d9aacc87523/docs/botopia/submission/botopia-finish-105s.mp4) · [Approved fallback](https://cdn.jsdelivr.net/gh/dart-technologies/aaos-car-libs@bdc0e09eab9f659d8f90b35ce203034f641daf9c/docs/botopia/submission/botopia-polish-105s.mp4)
 
-- Replaced the Devin text lockup with the Cognition logo and retained Dart and Botopia NYC on both silent bookends.
-- Added six menu icons and removed the case number and duplicate state captions from the charging captures. Kept the native badges and simulation notice.
-- Preserved the continuous 13-second cockpit recording. Explained why a parked approval is rejected after the driving state changes.
-- Added official marks for all seven providers. Rechecked the nine rows against the pinned aggregates and preserved their ordering and qualifications.
-- Explained the guest permission defect in plain language. Kept the review finding distinct from both recorded probes.
-- Replaced the repeated cockpit thumbnail with a chart of 553 live responses across 648 attempts. Moved the summary and human-input context into the evidence notes.
-- Closed on the real generative interface in Dart Weather’s cabin artwork, with no footnotes.
-- Removed only three incomplete narration sounds. Preserved the 105-second timeline, 28 caption cues and the corrected caption boundary at 00:38.000.
+- Paired Dart with the larger standalone Cognition symbol on the cover and close.
+- Enlarged the three-tile native detail in the problem chapter. The unaltered parked and moving captures and the uninterrupted driving sequence remain in the demonstration.
+- Aligned the company marks, expanded Muse Spark 1.3 and explained why timeouts affect completions but do not enter the conditional score. All nine rows retain their original results and order.
+- Reused the narrator’s own “Devin” for chapter 05 and synchronized cue 24. Lowered the final inflection on “experiences” without regenerating speech.
+- Changed the takeaway to “A working concierge. Reusable safeguards.” Clarified that three fixes are in the competition build and the fourth is on the separate hardening branch.
+- Centered the parked native display above the closing thesis. The alternate capture shows “Navigate to charger” for the same Queens Center request.
 
 [Transcript](TRANSCRIPT-finish-105s.md) · [English captions](botopia-finish-105s.en.srt) · [Evidence and credits](EVIDENCE-finish-105s.md) · [Paired review and limitations](GRADING-finish-105s.md)
