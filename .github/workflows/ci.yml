@@ -58,12 +58,12 @@ jobs:
         # tracked jar (the flutter example's is gitignored); min-wrapper-count keeps that asserted.
         # distributionSha256Sum pins the download, not the wrapper; neither catches a genuine jar
         # of the wrong version. Same pinned action as setup-gradle: one review covers both.
-        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           min-wrapper-count: 1
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Assemble
         working-directory: aaos-apps-gradle-project
@@ -334,12 +334,12 @@ jobs:
         run: sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Validate Gradle wrapper jars
-        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           min-wrapper-count: 1
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Lint fork modules
         # Fork-authored modules only, mirroring the CodeQL quality tier: the fork owns
@@ -381,12 +381,12 @@ jobs:
         run: sdkmanager --install "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Validate Gradle wrapper jars
-        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         with:
           min-wrapper-count: 1
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       - name: Generate host SBOMs
         # CycloneDX per shippable host (debug variant: same dependency graph the APK ships,
